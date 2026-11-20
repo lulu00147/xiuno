@@ -114,7 +114,7 @@ if(empty($action) || $action == 'list') {
 	$op = param(2);
 	$tids = array();
 	// hook admin_thread_operation_start.php
-	for($i = 0; $i <= $pagesize; $i++) {
+	for($i = 0; $i < $pagesize; $i++) {
 		$tid = queue_pop($queueid);
 		if(!$tid) {
 			//queue_destory($queueid);
