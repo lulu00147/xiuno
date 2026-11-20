@@ -177,7 +177,7 @@ function thread_read_cache($tid) {
 
 // 删除主题
 function thread_delete($tid) {
-	global $conf;
+	global $conf, $time;
 	$thread = thread__read($tid);
 	if(empty($thread)) return TRUE;
 	$fid = $thread['fid'];
@@ -190,6 +190,10 @@ function thread_delete($tid) {
 	
 	// 删除我的主题
 	$uid AND mythread_delete($uid, $tid);
+	
+	// 删除置顶记录
+	thread_top_delete($tid);
+	thread_top_cache_delete();
 	
 	// 清除相关缓存
 	forum_list_cache_delete();
