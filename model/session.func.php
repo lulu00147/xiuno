@@ -43,7 +43,14 @@ function sess_read($sid) {
 	}
 	if($arr['bigdata'] == 1) {
 		$arr2 = db_find_one('session_data', array('sid'=>$sid));
-		$arr['data'] = $arr2['data'];
+		if(empty($arr2)) {
+			// session_data 行缺失，回退为空数据并修复 bigdata 标记
+			$arr['data'] = '';
+			$arr['bigdata'] = 0;
+			db_update('session', array('sid'=>$sid), array('bigdata'=>0));
+		} else {
+			$arr['data'] = $arr2['data'];
+		}
 	}
 	$g_session = $arr;
 	// 在 php 5.6.29 版本，需要返回 session_decode()
