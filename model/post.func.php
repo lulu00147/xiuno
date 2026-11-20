@@ -133,7 +133,7 @@ function post_read_cache($pid) {
 
 // $tid 用来清理缓存
 function post_delete($pid) {
-	global $conf;
+	global $conf, $time;
 	$post = post_read_cache($pid);
 	if(empty($post)) return TRUE; // 已经不存在了。
 	
@@ -148,6 +148,15 @@ function post_delete($pid) {
 		thread__update($tid, array('posts-'=>1));
 		$uid AND user__update($uid, array('posts-'=>1));
 		runtime_set('posts-', 1);
+		// 删除当天回帖时同步当天统计
+		if($post['create_date'] >= strtotime('today', $time)) {
+			$todayposts = runtime_get('todayposts');
+			$todayposts > 0 AND runtime_set('todayposts-', 1);
+			$forum = forum__read($fid);
+			if(!empty($forum) && !empty($forum['todayposts'])) {
+				forum__update($fid, array('todayposts-'=>1));
+			}
+		}
 	} else {
 		//post_list_cache_delete($tid);
 	}

@@ -202,7 +202,17 @@ function thread_delete($tid) {
 	if($r === FALSE) return FALSE;
 	
 	// 更新统计
-	forum__update($fid, array('threads-'=>1));
+	$update = array('threads-'=>1);
+	// 删除当天主题时同步当天统计
+	if($thread['create_date'] >= strtotime('today', $time)) {
+		$todaythreads = runtime_get('todaythreads');
+		$todaythreads > 0 AND runtime_set('todaythreads-', 1);
+		$forum = forum__read($fid);
+		if(!empty($forum) && !empty($forum['todaythreads'])) {
+			$update['todaythreads-'] = 1;
+		}
+	}
+	forum__update($fid, $update);
 	user__update($uid, array('threads-'=>1));
 	
 	// 全站统计
