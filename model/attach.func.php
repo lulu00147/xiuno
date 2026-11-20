@@ -77,27 +77,44 @@ function attach_delete($aid) {
 
 function attach_delete_by_pid($pid) {
 	global $conf;
-	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
+	$n = 0;
 	// hook model_attach_delete_by_pid_start.php
-	foreach($attachlist as $attach) {
-		$path = $conf['upload_path'].'attach/'.$attach['filename'];
-		file_exists($path) AND unlink($path);
-		attach__delete($attach['aid']);
+	while(TRUE) {
+		list($attachlist) = attach_find_by_pid($pid);
+		if(empty($attachlist)) break;
+		$deleted = 0;
+		foreach($attachlist as $attach) {
+			$path = $conf['upload_path'].'attach/'.$attach['filename'];
+			file_exists($path) AND unlink($path);
+			$r = attach__delete($attach['aid']);
+			$r !== FALSE AND $deleted++;
+		}
+		$n += $deleted;
+		if($deleted == 0 || count($attachlist) < 1000) break;
 	}
 	// hook model_attach_delete_by_pid_end.php
-	return count($attachlist);
+	return $n;
 }
 
 function attach_delete_by_uid($uid) {
 	global $conf;
+	$n = 0;
 	// hook model_attach_delete_by_uid_start.php
-	$attachlist = db_find('attach', array('uid'=>$uid), array(), 1, 9000);
-	foreach ($attachlist as $attach) {
-		$path = $conf['upload_path'].'attach/'.$attach['filename'];
-		file_exists($path) AND unlink($path);
-		attach__delete($attach['aid']);
+	while(TRUE) {
+		$attachlist = attach__find(array('uid'=>$uid), array(), 1, 1000);
+		if(empty($attachlist)) break;
+		$deleted = 0;
+		foreach($attachlist as $attach) {
+			$path = $conf['upload_path'].'attach/'.$attach['filename'];
+			file_exists($path) AND unlink($path);
+			$r = attach__delete($attach['aid']);
+			$r !== FALSE AND $deleted++;
+		}
+		$n += $deleted;
+		if($deleted == 0 || count($attachlist) < 1000) break;
 	}
 	// hook model_attach_delete_by_uid_end.php
+	return $n;
 }
 
 function attach_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
