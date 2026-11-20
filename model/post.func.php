@@ -233,7 +233,7 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
 function user_post_message_format(&$s) {
 	if(xn_strlen($s) < 100) return;
 	$s = preg_replace('#<blockquote\s+class="blockquote">.*?</blockquote>#is', '', $s);
-	$s = str_ireplace(array('<br>', '<br />', '<br/>', '</p>', '</tr>', '</div>', '</li>', '</dd>'. '</dt>'), "\r\n", $s);
+	$s = str_ireplace(array('<br>', '<br />', '<br/>', '</p>', '</tr>', '</div>', '</li>', '</dd>', '</dt>'), "\r\n", $s);
 	$s = str_ireplace(array('&nbsp;'), " ", $s);
 	$s = strip_tags($s);
 	$s = preg_replace('#[\r\n]+#', "\n", $s);
