@@ -67,7 +67,19 @@ function group_read($gid) {
 }
 
 function group_delete($gid) {
+	global $grouplist;
 	// hook model_group_delete_start.php
+	// 删除用户组前，将组内用户迁移到默认用户组，避免遗留无效 gid
+	if($gid != 101 && !empty($grouplist[101])) {
+		while($userlist = user_find(array('gid'=>$gid), array(), 1, 1000)) {
+			$n = 0;
+			foreach($userlist as $user) {
+				$r = user_update($user['uid'], array('gid'=>101));
+				$r !== FALSE AND $n++;
+			}
+			if($n == 0 || count($userlist) < 1000) break;
+		}
+	}
 	$r = group__delete($gid);
 	group_list_cache_delete();
 	forum_access_padding($gid, FALSE); // 删除
