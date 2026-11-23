@@ -238,8 +238,8 @@ function user_guest() {
 // 根据积分来调整用户组
 function user_update_group($uid) {
 	global $conf, $grouplist;
-	$user = user_read_cache($uid);
-	if($user['gid'] < 100) return FALSE;
+	$user = user__read($uid);
+	if(empty($user) || $user['gid'] < 100) return FALSE;
 	
 	// hook model_user_update_group_start.php
 	
