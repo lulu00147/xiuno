@@ -120,7 +120,7 @@ function thread_create($arr, &$pid) {
 
 // 不要在大循环里调用此函数！比较耗费资源。
 function thread_update($tid, $arr) {
-	global $conf;
+	global $conf, $time;
 	$thread = thread__read($tid);
 	
 	// hook model_thread_update_start.php
@@ -133,6 +133,14 @@ function thread_update($tid, $arr) {
 	if(isset($arr['fid']) && $arr['fid'] != $thread['fid']) {
 		forum__update($arr['fid'], array('threads+'=>1));
 		forum__update($thread['fid'], array('threads-'=>1));
+		// 移动当天主题时同步当天统计
+		if($thread['create_date'] >= strtotime('today', $time)) {
+			forum__update($arr['fid'], array('todaythreads+'=>1));
+			$forum = forum__read($thread['fid']);
+			if(!empty($forum) && !empty($forum['todaythreads'])) {
+				forum__update($thread['fid'], array('todaythreads-'=>1));
+			}
+		}
 		thread_top_update_by_tid($tid, $arr['fid']);
 	}
 	
