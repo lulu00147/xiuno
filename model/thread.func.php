@@ -94,6 +94,7 @@ function thread_create($arr, &$pid) {
 	
 	// 更新统计数据
 	$uid AND user__update($uid, array('threads+'=>1));
+	$uid AND user_update_group($uid);
 	forum__update($fid, array('threads+'=>1, 'todaythreads+'=>1));
 	
 	// 关联
