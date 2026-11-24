@@ -214,10 +214,8 @@ if(empty($action) || $action == 'list') {
 	
 	// hook admin_forum_delete_start.php
 	
-	$threadlist = thread_find_by_fid($_fid, 1, 20);
-	if(!empty($threadlist)) {
-		message(-1, lang('forum_delete_thread_before_delete_forum'));
-	}
+	$n = thread_count(array('fid'=>$_fid));
+	$n AND message(-1, lang('forum_delete_thread_before_delete_forum'));
 	
 	$sublist = function_exists('forum_find_son_list') ? forum_find_son_list($forumlist, $_fid) : array();
 	if(!empty($sublist)) {
