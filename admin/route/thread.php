@@ -93,7 +93,7 @@ if(empty($action) || $action == 'list') {
 		if($cond['fid'] && $thread['fid'] != $cond['fid']) continue; 
 		if($cond['create_date_start'] && $thread['create_date'] < $cond['create_date_start']) continue; 
 		if($cond['create_date_end'] && $thread['create_date'] > $cond['create_date_end']) continue; 
-		if($cond['uid'] && $thread['uid'] != $cond['uid']) continue; 
+		if($_uid !== '' && $thread['uid'] != $cond['uid']) continue; 
 		if($cond['userip'] && $thread['userip'] != $cond['userip']) continue; 
 		//if($cond['views_start'] && $thread['views'] > $cond['views_start']) continue; 
 		//if($cond['views_end'] && $thread['views'] > $cond['views_end']) continue; 
