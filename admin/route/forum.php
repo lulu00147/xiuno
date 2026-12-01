@@ -236,6 +236,7 @@ function user_names_to_ids($names, $sep = ',') {
 	$namearr = explode($sep, $names);
 	$r = array();
 	foreach($namearr as $name) {
+		$name = trim($name);
 		$user = user_read_by_username($name);
 		if(empty($user)) continue;
 		$r[] = $user ? $user['uid'] : 0;
