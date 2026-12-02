@@ -54,6 +54,9 @@ if(empty($action) || $action == 'create') {
 	
 	empty($_SESSION['tmp_files']) AND $_SESSION['tmp_files'] = array();
 	$n = count($_SESSION['tmp_files']);
+	while(isset($_SESSION['tmp_files'][$n])) {
+		$n++;
+	}
 	$filesize = filesize($tmpfile);
 	$attach = array(
 		'url'=>$tmpurl, 
