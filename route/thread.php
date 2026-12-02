@@ -99,6 +99,8 @@ if($action == 'create') {
 	$postlist = post_find_by_tid($tid, $page, $pagesize);
 	empty($postlist) AND message(4, lang('post_not_exists'));
 	
+	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
+	
 	if($page == 1) {
 		empty($postlist[$thread['firstpid']]) AND message(-1, lang('data_malformation'));
 		$first = $postlist[$thread['firstpid']];
@@ -121,8 +123,6 @@ if($action == 'create') {
 	$allowpost = forum_access_user($fid, $gid, 'allowpost') ? 1 : 0;
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate') ? 1 : 0;
 	$allowdelete = forum_access_mod($fid, $gid, 'allowdelete') ? 1 : 0;
-	
-	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	
 	$pagination = pagination(url("thread-$tid-{page}$keywordurl"), $thread['posts'] + 1, $page, $pagesize);
 	
