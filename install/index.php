@@ -135,7 +135,7 @@ if(empty($action)) {
 					mysql_query("CREATE DATABASE $name");
 					$r = db_connect($db);
 				} elseif($type == 'pdo_mysql') {
-					if(strpos(':', $host) !== FALSE) {
+					if(strpos($host, ':') !== FALSE) {
 						$arr = explode(':', $host);
 						$host = $arr[0];
 						$port = $arr[1];
