@@ -1359,6 +1359,7 @@ function http_referer() {
 	$len = strlen(http_url_path());
 	$referer = param('referer');
 	empty($referer) AND $referer = _SERVER('HTTP_REFERER');
+	$referer = str_replace("'", '', $referer); // 单引号会截断模板中的 JS 字符串，导致 XSS
 	$referer2 = substr($referer, $len);
 	if(strpos($referer, url('user-login')) !== FALSE || strpos($referer, url('user-logout')) !== FALSE || strpos($referer, url('user-create')) !== FALSE) {
 		$referer = './';
