@@ -127,6 +127,7 @@ if(empty($action) || $action == 'create') {
 	$tid = $attach['tid'];
 	$thread = thread_read($tid);
 	$fid = $thread['fid'];
+	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('insufficient_visit_forum_privilege'));
 	$allowdown = forum_access_user($fid, $gid, 'allowdown');
 	empty($allowdown) AND message(-1, lang('insufficient_privilege_to_download'));	
 	
