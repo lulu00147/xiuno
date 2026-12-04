@@ -248,7 +248,7 @@ function user_update_group($uid) {
 		if($group['gid'] < 100) continue;
 		$n = $user['posts'] + $user['threads']; // 根据发帖数
 		// hook model_user_update_group_policy_start.php
-		if($n > $group['creditsfrom'] && $n < $group['creditsto']) {
+		if($n >= $group['creditsfrom'] && $n <= $group['creditsto']) {
 			if($user['gid'] != $group['gid']) {
 				user_update($uid, array('gid'=>$group['gid']));
 				return TRUE;
