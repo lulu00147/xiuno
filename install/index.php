@@ -104,8 +104,9 @@ if(empty($action)) {
 		empty($host) AND message('host', lang('dbhost_is_empty'));
 		empty($name) AND message('name', lang('dbname_is_empty'));
 		empty($user) AND message('user', lang('dbuser_is_empty'));
-		empty($adminpass) AND message('adminpass', lang('adminuser_is_empty'));
-		empty($adminemail) AND message('adminemail', lang('adminpass_is_empty'));
+		empty($adminuser) AND message('adminuser', lang('adminuser_is_empty'));
+		empty($adminpass) AND message('adminpass', lang('adminpass_is_empty'));
+		empty($adminemail) AND message('adminemail', lang('adminemail_is_empty'));
 
 
 
