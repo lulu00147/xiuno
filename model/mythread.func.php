@@ -40,7 +40,10 @@ function mythread_delete_by_uid($uid) {
 
 function mythread_delete_by_fid($fid) {
 	// hook model_mythread_delete_by_fid_start.php
-	$r = db_delete('mythread', array('fid'=>$fid));
+	$threadlist = db_find('thread', array('fid'=>$fid), array(), 1, 1000000, 'tid', array('tid'));
+	if(empty($threadlist)) return TRUE;
+	$tidarr = arrlist_values($threadlist, 'tid');
+	$r = db_delete('mythread', array('tid'=>$tidarr));
 	// hook model_mythread_delete_by_fid_end.php
 	return $r;
 }

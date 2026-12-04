@@ -25,7 +25,7 @@ function get_env(&$env, &$write) {
 	);
 
 	$write = array();
-	foreach($writedir as &$dir) {
+	foreach($writedir as $dir) {
 		$write[$dir] = xn_is_writable('./'.$dir);
 	}
 }
@@ -39,7 +39,6 @@ function install_sql_file($sqlfile) {
 	foreach ($arr as $sql) {
 		$sql = trim($sql);
 		if(empty($sql)) continue;
-		$arr = explode(";\n", $s);
 		db_exec($sql) === FALSE AND message(-1, "sql: $sql, errno: $errno, errstr: $errstr");
 	}
 }

@@ -9,9 +9,6 @@ $action = param(1);
 // 初始化插件变量 / init plugin var
 plugin_init();
 
-// 插件依赖的环境检查
-plugin_env_check();
-
 empty($action) AND $action = 'local';
 
 if($action == 'local') {
@@ -507,11 +504,6 @@ function plugin_lock_start() {
 function plugin_lock_end() {
 	global $route, $action;
 	xn_lock_end($route.'_'.$action);
-}
-
-// 依赖
-function plugin_env_check() {
-	//!class_exists('ZipArchive') AND message(-1, 'ZipArchive does not exists! require PHP version > 5.2.0');
 }
 
 ?>

@@ -98,7 +98,7 @@ function thread_create($arr, &$pid) {
 	forum__update($fid, array('threads+'=>1, 'todaythreads+'=>1));
 	
 	// 关联
-	post__update($pid, array('tid'=>$tid), $tid);
+	post__update($pid, array('tid'=>$tid));
 
 	// 我参与的发帖
 	$uid AND mythread_create($uid, $tid);

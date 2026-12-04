@@ -239,7 +239,7 @@ function user_names_to_ids($names, $sep = ',') {
 		$name = trim($name);
 		$user = user_read_by_username($name);
 		if(empty($user)) continue;
-		$r[] = $user ? $user['uid'] : 0;
+		$r[] = $user['uid'];
 	}
 	return implode($sep, $r);
 }
@@ -250,7 +250,7 @@ function user_ids_to_names($ids, $sep = ',') {
 	foreach($idarr as $id) {
 		$user = user_read($id);
 		if(empty($user)) continue;
-		$r[] = $user ? $user['username'] : '';
+		$r[] = $user['username'];
 	}
 	return implode($sep, $r);
 }

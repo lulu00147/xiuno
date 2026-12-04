@@ -56,7 +56,7 @@ function cron_run($force = 0) {
 			
 			list($y, $n, $d) = explode(' ', date('Y n j', $time)); 	// 0 点
 			$today = mktime(0, 0, 0, $n, $d, $y);			// -8 hours
-			runtime_set('cron_2_last_date', $today, TRUE);		// 加到1天后
+			runtime_set('cron_2_last_date', $today);		// 加到1天后
 			
 			// 往前推8个小时，尽量保证在前一天
 			// 如果是升级过来和采集的数据，这里会很卡。

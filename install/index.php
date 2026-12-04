@@ -83,8 +83,6 @@ if(empty($action)) {
 		$succeed = 1;
 		$mysql_support = function_exists('mysql_connect');
 		$pdo_mysql_support = extension_loaded('pdo_mysql');
-		$myisam_support = extension_loaded('pdo_mysql');
-		$innodb_support = extension_loaded('pdo_mysql');
 
 		(!$mysql_support && !$pdo_mysql_support) AND message(-1, lang('evn_not_support_php_mysql'));
 
@@ -98,7 +96,6 @@ if(empty($action)) {
 		$name = param('name');
 		$user = param('user');
 		$password = param('password', '', FALSE);
-		$force = param('force');
 
 		$adminemail = param('adminemail');
 		$adminuser = param('adminuser');

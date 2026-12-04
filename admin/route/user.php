@@ -116,6 +116,7 @@ if(empty($action) || $action == 'list') {
 		$header['mobile_title'] = lang('user_edit');
 		
 		$_user = user_read($_uid);
+		empty($_user) AND message(-1, lang('user_not_exists'));
 		
 		$input['email'] = form_text('email', $_user['email']);
 		$input['username'] = form_text('username', $_user['username']);

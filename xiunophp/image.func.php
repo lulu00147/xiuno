@@ -156,7 +156,7 @@ function image_thumb($sourcefile, $destfile, $forcedwidth = 80, $forcedheight = 
 		case 'gif': imagegif($img_dst, $tmpfile); break;
 		case 'png': imagepng($img_dst, $tmpfile); break;
 	}
-	$r = array('filesize'=>filesize($tmpfile), 'width'=>$des_width, 'height'=>$des_height);;
+	$r = array('filesize'=>filesize($tmpfile), 'width'=>$des_width, 'height'=>$des_height);
 	copy($tmpfile, $destfile);
 	is_file($tmpfile) && unlink($tmpfile);
 	imagedestroy($img_dst);

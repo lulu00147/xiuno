@@ -44,6 +44,7 @@ if($action == 'base') {
 		$postlist_pagesize = max(1, param('postlist_pagesize', 0));
 		
 		$_lang = param('lang');
+		!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = $conf['lang'];
 		
 		// hook admin_setting_base_post_start.php
 		
