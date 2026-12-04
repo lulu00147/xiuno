@@ -142,6 +142,7 @@ function thread_update($tid, $arr) {
 			}
 		}
 		thread_top_update_by_tid($tid, $arr['fid']);
+		forum_list_cache_delete();
 	}
 	
 	if(!$arr) return TRUE;
