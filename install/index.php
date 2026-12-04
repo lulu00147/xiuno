@@ -9,8 +9,14 @@ define('MESSAGE_HTM_PATH', INSTALL_PATH.'view/htm/message.htm');
 // 切换到上一级目录，操作很方便。
 
 $conf = (include APP_PATH.'conf/conf.default.php');
-$lang = include APP_PATH."lang/$conf[lang]/bbs.php";
-$lang += include APP_PATH."lang/$conf[lang]/bbs_install.php";
+
+// 安装界面语言：优先使用上一步选择的语言
+$_lang = isset($_COOKIE['lang']) ? $_COOKIE['lang'] : $conf['lang'];
+!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = $conf['lang'];
+$conf['lang'] = $_lang;
+
+$lang = include APP_PATH."lang/$_lang/bbs.php";
+$lang += include APP_PATH."lang/$_lang/bbs_install.php";
 $conf['log_path'] = APP_PATH.$conf['log_path'];
 $conf['tmp_path'] = APP_PATH.$conf['tmp_path'];
 
@@ -27,9 +33,6 @@ $action = param('action');
 
 // 安装初始化检测,放这里
 is_file(APP_PATH.'conf/conf.php') AND message(0, jump(lang('installed_tips'), '../'));
-
-// 从 cookie 中获取数据，默认为中文
-$_lang = param('lang', 'zh-cn');
 
 
 
@@ -192,6 +195,7 @@ if(empty($action)) {
 
 		$replace = array();
 		$replace['db'] = $conf['db'];
+		$replace['lang'] = $_lang;
 		$replace['auth_key'] = xn_rand(64);
 		$replace['installed'] = 1;
 		file_replace_var(APP_PATH.'conf/conf.php', $replace);
