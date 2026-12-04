@@ -167,7 +167,7 @@ if($action == 'create') {
 			}
 			if($subject != $thread['subject']) {
 				empty($subject) AND message('subject', lang('please_input_subject'));
-				mb_strlen($subject, 'UTF-8') > 80 AND message('subject', lang('subject_max_length', array('max'=>80)));
+				xn_strlen($subject) > 128 AND message('subject', lang('subject_max_length', array('max'=>128)));
 				$arr['subject'] = $subject;
 			}
 			$arr AND thread_update($tid, $arr) === FALSE AND message(-1, lang('update_thread_failed'));
