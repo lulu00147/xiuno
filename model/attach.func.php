@@ -71,6 +71,17 @@ function attach_delete($aid) {
 	file_exists($path) AND unlink($path);
 	
 	$r = attach__delete($aid);
+
+	// 删除后重新统计所在帖子的附件数量，首帖同步更新主题
+	if($r !== FALSE && !empty($attach['pid'])) {
+		list($attachlist, $imagelist, $filelist) = attach_find_by_pid($attach['pid']);
+		$arr = array('images'=>count($imagelist), 'files'=>count($filelist));
+		$post = post__read($attach['pid']);
+		if($post) {
+			post__update($attach['pid'], $arr);
+			$post['isfirst'] AND thread__update($attach['tid'], $arr);
+		}
+	}
 	// hook model_attach_delete_end.php
 	return $r;
 }
