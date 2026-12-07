@@ -9,6 +9,7 @@ class db_pdo_sqlite {
 	public $errno = 0;
 	public $errstr = '';
 	public $tablepre = '';
+	public $sqls = array();
 	
 	public function __construct($conf) {
 		$this->conf = $conf;
@@ -51,8 +52,7 @@ class db_pdo_sqlite {
 				PDO::ATTR_TIMEOUT => 5,
 				PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
 			);
-			$link = new PDO($sqlitedb, $attr);//连接sqlite
-			//new PDO($sqlitedb,'','',$attr);//连接sqlite
+			$link = new PDO($sqlitedb, '', '', $attr);//连接sqlite
 		} catch (Exception $e) {
 			$this->error($e->getCode(), '连接数据库服务器失败:'.$e->getMessage());
 			return FALSE;
@@ -138,7 +138,7 @@ class db_pdo_sqlite {
 	}
 	
 	public function truncate($table) {
-		return $this->exec("TRUNCATE $table");
+		return $this->exec("DELETE FROM $table");
 	}
 	
 	public function last_insert_id() {
@@ -201,7 +201,7 @@ class db_pdo_sqlite {
 	*/
 	
 	public function version() {
-		$r = $this->sql_find_one("SELECT VERSION() AS v");
+		$r = $this->sql_find_one("SELECT sqlite_version() AS v");
 		return $r['v'];
 	}
 	
