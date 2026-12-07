@@ -45,7 +45,7 @@ function mythread_delete_by_fid($fid) {
 	$n = 0;
 	$found = FALSE;
 	while(TRUE) {
-		$threadlist = db_find('thread', array('fid'=>$fid, 'tid >'=>$lasttid), array('tid'=>1), 1, $pagesize, 'tid', array('tid'));
+		$threadlist = db_find('thread', array('fid'=>$fid, 'tid'=>array('>'=>$lasttid)), array('tid'=>1), 1, $pagesize, 'tid', array('tid'));
 		if(empty($threadlist)) break;
 		$found = TRUE;
 		$tidarr = arrlist_values($threadlist, 'tid');
