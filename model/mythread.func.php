@@ -40,12 +40,22 @@ function mythread_delete_by_uid($uid) {
 
 function mythread_delete_by_fid($fid) {
 	// hook model_mythread_delete_by_fid_start.php
-	$threadlist = db_find('thread', array('fid'=>$fid), array(), 1, 1000000, 'tid', array('tid'));
-	if(empty($threadlist)) return TRUE;
-	$tidarr = arrlist_values($threadlist, 'tid');
-	$r = db_delete('mythread', array('tid'=>$tidarr));
+	$pagesize = 1000;
+	$lasttid = 0;
+	$n = 0;
+	$found = FALSE;
+	while(TRUE) {
+		$threadlist = db_find('thread', array('fid'=>$fid, 'tid >'=>$lasttid), array('tid'=>1), 1, $pagesize, 'tid', array('tid'));
+		if(empty($threadlist)) break;
+		$found = TRUE;
+		$tidarr = arrlist_values($threadlist, 'tid');
+		$r = db_delete('mythread', array('tid'=>$tidarr));
+		if($r === FALSE) return FALSE;
+		$n += $r;
+		$lasttid = end($tidarr);
+	}
 	// hook model_mythread_delete_by_fid_end.php
-	return $r;
+	return $found ? $n : TRUE;
 }
 
 function mythread_delete_by_tid($tid) {
