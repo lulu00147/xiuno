@@ -1360,7 +1360,10 @@ function http_referer() {
 	$referer = param('referer');
 	empty($referer) AND $referer = _SERVER('HTTP_REFERER');
 	$referer = str_replace("'", '', $referer); // 单引号会截断模板中的 JS 字符串，导致 XSS
-	$referer2 = substr($referer, $len);
+	// 只有以本站地址开头时才截取，否则按完整地址过滤，防止短地址或外部地址绕过
+	$referer2 = strpos($referer, http_url_path()) === 0 ? substr($referer, $len) : $referer;
+	// 禁止 //host 形式的协议相对地址，浏览器会把它当成外部站点
+	substr($referer2, 0, 2) == '//' AND $referer = './';
 	if(strpos($referer, url('user-login')) !== FALSE || strpos($referer, url('user-logout')) !== FALSE || strpos($referer, url('user-create')) !== FALSE) {
 		$referer = './';
 	}
