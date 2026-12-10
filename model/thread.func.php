@@ -257,6 +257,7 @@ function thread__find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid'
 	$limitpage = 50000; // 如果需要防止 CC 攻击，可以调整为 5000
 	if($page > 100) {
 		$totalpage = ceil($threads / $pagesize);
+		if($page > $totalpage) return array();
 		$halfpage = ceil($totalpage / 2);
 		if($halfpage > $limitpage && $page < ($totalpage - $limitpage)) {
 			$page = $limitpage;
