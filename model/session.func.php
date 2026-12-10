@@ -154,7 +154,7 @@ function sess_write($sid, $data) {
 	// 判断数据是否超长
 	$len = strlen($data);
 	if($len > 255 && $g_session['bigdata'] == 0) {
-		db_insert('session_data', array('sid'=>$sid));
+		db_insert('session_data', array('sid'=>$sid, 'last_date'=>$time));
 	}
 	if($len <= 255) {
 		$update = array_diff_value($arr, $g_session);
