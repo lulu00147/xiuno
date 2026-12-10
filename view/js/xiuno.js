@@ -1678,7 +1678,7 @@ $.fn.reset = function() {
 // 用来代替 <base href="../" /> 的功能
 $.fn.base_href = function(base) {
 	function replace_url(url) {
-		if(url.match('/^https?:\/\//i')) {
+		if(url.match(/^https?:\/\//i)) {
 			return url;
 		} else {
 			return base + url;
