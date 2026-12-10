@@ -1222,7 +1222,7 @@ xn.image_resize = function(file_base64_data, callback, options) {
 			// img_width, img_height: 原始图片宽高
 			// canvas_width, canvas_height: 画布宽高
 			if(action == 'thumb') {
-				if(img_width < thumb_width && img_height && thumb_height) {
+				if(img_width < thumb_width && img_height < thumb_height) {
 					width = img_width;
 					height = img_height;
 				} else {
@@ -1239,14 +1239,9 @@ xn.image_resize = function(file_base64_data, callback, options) {
 				canvas_width = width;
 				canvas_height = height;
 			} else if(action == 'clip') {
-				if(img_width < thumb_width && img_height && thumb_height) {
-					if(img_height > thumb_height) {
-						thumb_width = width = img_width;
-						// thumb_height = height = thumb_height;
-					} else {
-						thumb_width = width = img_width;
-						thumb_height = height = img_height;
-					}
+				if(img_width < thumb_width && img_height < thumb_height) {
+					thumb_width = width = img_width;
+					thumb_height = height = img_height;
 				} else {
 					// 横形
 					if(img_width / img_height > thumb_width / thumb_height) {
