@@ -32,7 +32,7 @@
 					<?php if(!empty($plugin['pluginid'])) { ?>
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('price');?></span>：
-						<span class="price"><?php echo $plugin['official']['price']; ?>元</span>
+						<span class="price"><?php echo isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>元</span>
 					</div>
 					
 					<div class="col-md-6">
@@ -103,7 +103,7 @@
 						<div id="qrcode_rabbit" data-thanks="感谢开发者(兔兔)提供解决方案！"></div>
 						
 						<br><?php echo lang('plugin_wechat_qrcode_pay');?>
-						<br><span class="price"><?php echo $plugin['official']['price']; ?>元</span>
+						<br><span class="price"><?php echo isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>元</span>
 					</div>
 				</div>
 				<?php } ?>

@@ -49,7 +49,7 @@
 								<?php } ?>
 							</td>
 							<td width="100">
-								<?php $price = $plugin['official']['price']; ?>
+								<?php $price = isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>
 								<span class="price" <?php echo $price == 0 ? 'style="color: #aaa"' : ''; ?>><?php echo $price; ?>元</span>
 							</td>
 							<td>

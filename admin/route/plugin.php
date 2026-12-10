@@ -68,7 +68,7 @@ if($action == 'local') {
 		// 如果之前免费，后来收费，则判断是否已经支付。
 		
 		// 如果收费，判断是否购买过。
-		if(!empty($plugin['official']) && $plugin['official']['price'] > 0) {
+		if(isset($plugin['official']['price']) && $plugin['official']['price'] > 0) {
 			$url = plugin_order_buy_qrcode_url($siteid, $dir);
 			// 如果已经购买过，或者发生错误。
 			if($url === FALSE) {
@@ -101,7 +101,7 @@ if($action == 'local') {
 		
 	}
 	
-	$tab = !$islocal ? ($plugin['price'] > 0 ? 'official_fee' : 'official_free') : 'local';
+	$tab = !$islocal ? ((isset($plugin['price']) && $plugin['price'] > 0) ? 'official_fee' : 'official_free') : 'local';
 	$header['title']    = lang('plugin_detail').'-'.$plugin['name'];
 	$header['mobile_title'] = $plugin['name'];
 	include _include(ADMIN_PATH."view/htm/plugin_read.htm");
@@ -114,7 +114,8 @@ if($action == 'local') {
 	plugin_check_exists($dir, FALSE);
 	$plugin = plugin_read_by_dir($dir);
 	
-	if($plugin['official']['price'] == 0) {
+	$price = isset($plugin['official']['price']) ? $plugin['official']['price'] : 0;
+	if($price == 0) {
 		message(1, lang('plugin_is_free'));
 	}
 	if(plugin_is_bought($dir)) {
