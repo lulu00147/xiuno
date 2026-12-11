@@ -31,8 +31,8 @@ if(empty($action) || $action == 'list') {
 	// hook admin_user_list_cond_after.php
 	$n = user_count($cond);
 	$userlist = user_find($cond, array('uid'=>-1), $page, $pagesize);
-	$pagination = pagination(url("user-list-$srchtype-".urlencode($keyword).'-{page}'), $n, $page, $pagesize);
-	$pager = pager(url("user-list-$srchtype-".urlencode($keyword).'-{page}'), $n, $page, $pagesize);
+	$pagination = pagination(url("user-list-$srchtype-".xn_urlencode($keyword).'-{page}'), $n, $page, $pagesize);
+	$pager = pager(url("user-list-$srchtype-".xn_urlencode($keyword).'-{page}'), $n, $page, $pagesize);
 
 	foreach ($userlist as &$_user) {
 		$_user['group'] = array_value($grouplist, $_user['gid'], '');
