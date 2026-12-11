@@ -403,7 +403,8 @@ function user_http_referer() {
 	$referer = str_replace(array('\"', '"', '<', '>', ' ', '*', "\t", "\r", "\n"), '', $referer); // 干掉特殊字符 strip special chars
 	
 	if(
-		!preg_match('#^(http|https)://[\w\-=/\.]+/[\w\-=.%\#?]*$#is', $referer) 
+		strpos($referer, http_url_path()) !== 0
+		|| !preg_match('#^(http|https)://[\w\-=/\.]+/[\w\-=.%\#?]*$#is', $referer)
 		|| strpos($referer, 'user-login.htm') !== FALSE 
 		|| strpos($referer, 'user-logout.htm') !== FALSE 
 		|| strpos($referer, 'user-create.htm') !== FALSE 
