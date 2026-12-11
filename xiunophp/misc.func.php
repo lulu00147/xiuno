@@ -127,7 +127,6 @@ function xn_safe_word($s, $len) {
 	param_force($arr, array(0));
 */
 function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALSE) {
-	$get_magic_quotes_gpc = _SERVER('get_magic_quotes_gpc');
 	if(is_array($defval)) {
 		$defval = empty($defval) ? '' : $defval[0]; // 数组的第一个元素，如果没有则为空字符串
 		if(is_array($val)) {
@@ -137,8 +136,7 @@ function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALS
 				} else {
 					if(is_string($defval)) {
 						//$v = trim($v);
-						$addslashes AND !$get_magic_quotes_gpc && $v = addslashes($v);
-						!$addslashes AND $get_magic_quotes_gpc && $v = stripslashes($v);
+						$addslashes AND $v = addslashes($v);
 						$htmlspecialchars AND $v = htmlspecialchars($v);
 					} else {
 						$v = intval($v);
@@ -154,8 +152,7 @@ function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALS
 		} else {
 			if(is_string($defval)) {
 				//$val = trim($val);
-				$addslashes AND !$get_magic_quotes_gpc && $val = addslashes($val);
-				!$addslashes AND $get_magic_quotes_gpc && $val = stripslashes($val);
+				$addslashes AND $val = addslashes($val);
 				$htmlspecialchars AND $val = htmlspecialchars($val);
 			} else {
 				$val = intval($val);
@@ -226,49 +223,7 @@ function xn_urldecode($s) {
 }
 
 function xn_json_encode($data, $pretty = FALSE, $level = 0) {
-	if(version_compare(PHP_VERSION, '5.4.0') >= 0) {
-		return json_encode($data, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE);
-	}
-	
-	$tab = $pretty ? str_repeat("\t", $level) : '';
-	$tab2 = $pretty ? str_repeat("\t", $level + 1) : '';
-	$br = $pretty ? "\r\n" : '';
-	switch($type = gettype($data)) {
-		case 'NULL':
-			return 'null';
-		case 'boolean':
-			return ($data ? 'true' : 'false');
-		case 'integer':
-		case 'double':
-		case 'float':
-			return $data;
-		case 'string':
-			$data = '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $data).'"';
-			$data = str_replace("\r", '\\r', $data);
-			$data = str_replace("\n", '\\n', $data);
-			$data = str_replace("\t", '\\t', $data);
-			return $data;
-		case 'object':
-			$data = get_object_vars($data);
-		case 'array':
-			$output_index_count = 0;
-			$output_indexed = array();
-			$output_associative = array();
-			foreach($data as $key => $value) {
-				$output_indexed[] = xn_json_encode($value, $pretty, $level + 1);
-				$output_associative[] = $tab2.'"'.$key.'":' . xn_json_encode($value, $pretty, $level + 1);
-				if ($output_index_count !== NULL && $output_index_count++ !== $key) {
-					$output_index_count = NULL;
-				}
-			}
-			if($output_index_count !== NULL) {
-				return '[' . implode(",$br", $output_indexed) . ']';
-			} else {
-				return "{{$br}" . implode(",$br", $output_associative) . "{$br}{$tab}}";
-			}
-		default:
-			return ''; // Not supported
-	}
+	return json_encode($data, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE);
 }
 
 function xn_json_decode($json) {
@@ -276,89 +231,6 @@ function xn_json_decode($json) {
 	$json = trim($json, "\xFE\xFF");
 	return json_decode($json, 1);
 }
-
-/*
-function xn_json_encode($arg) {
-	$r = '';
-	switch (gettype($arg)) {
-		case 'array':
-			$r = is_number_array($arg) ? xn_json_number_array_to_string($arg) : xn_json_assoc_array_to_string($arg);
-		break;
-		case 'object':
-			return xn_json_encode(get_object_vars($arg));
-		break;
-		case 'integer':
-		case 'double':
-			$r = is_numeric($arg) ? (string)$arg : 'null';
-		break;
-		case 'string':
-		$r = '"' . strtr($arg, array(
-			"\r"   => '\\r',    "\n"   => '\\n',    "\t"   => '\\t',     "\b"   => '\\b',
-			"\f"   => '\\f',    '\\'   => '\\\\',   '"'    => '\"',
-			"\x00" => '\u0000', "\x01" => '\u0001', "\x02" => '\u0002', "\x03" => '\u0003',
-			"\x04" => '\u0004', "\x05" => '\u0005', "\x06" => '\u0006', "\x07" => '\u0007',
-			"\x08" => '\b',     "\x0b" => '\u000b', "\x0c" => '\f',     "\x0e" => '\u000e',
-			"\x0f" => '\u000f', "\x10" => '\u0010', "\x11" => '\u0011', "\x12" => '\u0012',
-			"\x13" => '\u0013', "\x14" => '\u0014', "\x15" => '\u0015', "\x16" => '\u0016',
-			"\x17" => '\u0017', "\x18" => '\u0018', "\x19" => '\u0019', "\x1a" => '\u001a',
-			"\x1b" => '\u001b', "\x1c" => '\u001c', "\x1d" => '\u001d', "\x1e" => '\u001e',
-			"\x1f" => '\u001f'
-			)) . '"';
-		break;
-		case 'boolean':
-			$r = $arg ? 1 : 0;
-		break;
-		default:
-			$r = 'null';
-	}
-	return $r;
-}
-
-function xn_json_number_array_to_string($arr) {
-	$s = '';
-	foreach ($arr as $k=>$v) {
-		$s .= ','.xn_json_encode($v);
-	}
-	$s = substr($s, 1);
-	$r = '['.$s.']';
-	return $r;
-}
-
-function xn_json_assoc_array_to_string($arr) {
-	$s = '';
-	foreach ($arr as $k=>$v) {
-		$s .= ',"'.$k.'":'.xn_json_encode($v);
-	}
-	$s = substr($s, 1);
-	$r = '{'.$s.'}';
-	return $r;
-}
-function is_number_array($arr) {
-	$i = 0;
-	foreach ($arr as $k=>$v) {
-		if(!is_numeric($k) || $k != $i++) return FALSE; // 如果从0 开始，并且连续，则为数字数组
-	}
-	return TRUE;
-}*/
-
-
-/*
-// 此函数太耗费资源已经废弃。
-function xn_json_encode($json) {
-	if(version_compare(PHP_VERSION, '5.4.0') == 1) {
-		return json_encode($json, JSON_UNESCAPED_UNICODE);
-	} else {
-		$json = json_encode($json);
-		return ucs2_to_utf8($json);
-	}
-}
-// 此函数仅仅在工具中使用！不允许在主程序调用。不利于APC，并且可能有安全问题。
-function ucs2_to_utf8($s) {
-	$s = preg_replace("#\\\u([0-9a-f]+)#ie", "iconv('UCS-2', 'UTF-8', pack('H4', '\\1'))", $s);
-	return $s;
-}
-*/
-
 
 // ---------------------> encrypt function end
 
@@ -820,7 +692,7 @@ function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $
 	}
 	curl_setopt($ch, CURLOPT_HTTPHEADER, $header);
 	
-	(!ini_get('safe_mode') && !ini_get('open_basedir')) && curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1); // 使用自动跳转, 安全模式不允许
+	!ini_get('open_basedir') && curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1); // 使用自动跳转, open_basedir 下不允许
 	curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
 	$data = curl_exec($ch);
 	if(curl_errno($ch)) {
@@ -971,7 +843,7 @@ function file_put_contents_try($file, $s, $times = 3) {
 		$fp = fopen($file, 'wb');
 		if($fp AND flock($fp, LOCK_EX)){
 			$n = fwrite($fp, $s);
-			version_compare(PHP_VERSION, '5.3.2', '>=') AND flock($fp, LOCK_UN);
+			flock($fp, LOCK_UN);
 			fclose($fp);
 			clearstatcache();
 			return $n;

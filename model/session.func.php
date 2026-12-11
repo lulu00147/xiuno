@@ -53,8 +53,6 @@ function sess_read($sid) {
 		}
 	}
 	$g_session = $arr;
-	// 在 php 5.6.29 版本，需要返回 session_decode()
-	//return $arr ? session_decode($arr['data']) : '';
 	return $arr ? $arr['data'] : '';
 }
 

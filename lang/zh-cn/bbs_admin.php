@@ -59,7 +59,6 @@ return array(
 	'post_max_size'=>'最大 POST 数据大小',
 	'upload_max_filesize'=>'最大文件上传大小',
 	'allow_url_fopen'=>'允许开启远程 URL',
-	'safe_mode'=>'安全模式（safe_mode）',
 	'max_execution_time'=>'最长执行时间',
 	'memory_limit'=>'内存上限',
 	'client_ip'=>'客户端 IP',

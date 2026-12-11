@@ -59,7 +59,6 @@ return array(
 	'post_max_size'=>'Max POST data size',
 	'upload_max_filesize'=>'Max upload file size',
 	'allow_url_fopen'=>'Allow open remote URL',
-	'safe_mode'=>'Safe Mode',
 	'max_execution_time'=>'Max execution time',
 	'memory_limit'=>'Memroy limit',
 	'client_ip'=>'Client IP',
