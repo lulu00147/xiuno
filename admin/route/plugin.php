@@ -158,9 +158,6 @@ if($action == 'local') {
 	plugin_check_exists($dir);
 	$name = $plugins[$dir]['name'];
 	
-	// 检查目录可写 / check directory writable
-	//plugin_check_dir_is_writable();
-	
 	// 插件依赖检查 / check plugin dependency
 	plugin_check_dependency($dir, 'install');
 	
@@ -206,9 +203,6 @@ if($action == 'local') {
 	plugin_check_exists($dir);
 	$name = $plugins[$dir]['name'];
 	
-	// 检查目录可写
-	// plugin_check_dir_is_writable();
-	
 	// 插件依赖检查
 	plugin_check_dependency($dir, 'unstall');
 	
@@ -236,9 +230,6 @@ if($action == 'local') {
 	plugin_check_exists($dir);
 	$name = $plugins[$dir]['name'];
 	
-	// 检查目录可写
-	//plugin_check_dir_is_writable();
-	
 	// 插件依赖检查
 	plugin_check_dependency($dir, 'install');
 	
@@ -257,9 +248,6 @@ if($action == 'local') {
 	$dir = param_word(2);
 	plugin_check_exists($dir);
 	$name = $plugins[$dir]['name'];
-	
-	// 检查目录可写
-	//plugin_check_dir_is_writable();
 	
 	// 插件依赖检查
 	plugin_check_dependency($dir, 'unstall');
@@ -283,9 +271,6 @@ if($action == 'local') {
 	// 判断插件版本
 	$plugin = plugin_read_by_dir($dir);
 	//!$plugin['have_upgrade'] AND message(-1, lang('plugin_not_need_update'));
-	
-	// 检查目录可写
-	//plugin_check_dir_is_writable();
 	
 	// 插件依赖检查
 	plugin_check_dependency($dir, 'install');
@@ -320,34 +305,6 @@ if($action == 'local') {
 	
 	include _include(APP_PATH."plugin/$dir/setting.php");
 }
-
-
-	
-
-// 检查目录是否可写，插件要求 model view admin 目录文件可写。
-/*
-function plugin_check_dir_is_writable() {
-	// 检测目录和文件可写
-	$dirs = array(
-		APP_PATH.'model', 
-		APP_PATH.'plugin', 
-		APP_PATH.'view', 
-		APP_PATH.'route', 
-		APP_PATH.'view/js', 
-		APP_PATH.'view/htm', 
-		APP_PATH.'view/css', 
-		APP_PATH.'plugin', 
-		ADMIN_PATH.'route', 
-		ADMIN_PATH.'view/htm');
-	$dirarr = array();
-	foreach($dirs as $dir) {
-		if(!xn_is_writable($dir)) {
-			$dirarr[] = $dir;
-		}
-	}
-	$msg = lang('plugin_set_relatied_dir_writable', array('dir'=>implode(', ', $dirarr)));
-	!empty($dirarr) AND message(-1, $msg);
-}*/
 
 function plugin_check_dependency($dir, $action = 'install') {
 	global $plugins;

@@ -131,10 +131,6 @@ function arrlist_cond_orderby($arrlist, $cond = array(), $orderby = array(), $pa
 	}
 
 	if($orderby) {
-		
-		// php 7.2 deprecated each()
-		//list($k, $v) = each($orderby);
-		
 		$k = key($orderby);
 		$v = current($orderby);
 		
@@ -167,12 +163,6 @@ function arrlist_key_values($arrlist, $key, $value = NULL, $pre = '') {
 	}
 	return $return;
 }
-
-/* php 5.5:
-function array_column($arrlist, $key) {
-	return arrlist_values($arrlist, $key);
-}
-*/
 
 // 从一个二维数组中取出一个 values() 格式的一维数组，某一列key
 function arrlist_values($arrlist, $key) {

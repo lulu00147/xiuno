@@ -14,7 +14,6 @@ function mythread_create($uid, $tid) {
 	} else {
 		return TRUE;
 	}
-	// hook model_mythread_create_end.php
 }
 
 function mythread_read($uid, $tid) {

@@ -45,7 +45,6 @@ function runtime_set($k, $v) {
 	
 	$runtime[$k] = $v;
 	return TRUE;
-	// hook model_runtime_set_end.php
 }
 
 function runtime_delete($k) {
@@ -54,7 +53,6 @@ function runtime_delete($k) {
 	unset($runtime[$k]);
 	runtime_save();
 	return TRUE;
-	// hook model_runtime_delete_end.php
 }
 
 function runtime_save() {
