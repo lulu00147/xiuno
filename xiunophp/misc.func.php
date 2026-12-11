@@ -1231,6 +1231,7 @@ function http_referer() {
 	$len = strlen(http_url_path());
 	$referer = param('referer', '', FALSE);
 	empty($referer) AND $referer = _SERVER('HTTP_REFERER');
+	empty($referer) AND $referer = './';
 	$referer = str_replace("'", '', $referer); // 单引号会截断模板中的 JS 字符串，导致 XSS
 	// 只有以本站地址开头时才截取，否则按完整地址过滤，防止短地址或外部地址绕过
 	$referer2 = strpos($referer, http_url_path()) === 0 ? substr($referer, $len) : $referer;
