@@ -397,14 +397,14 @@ function user_login_check() {
 // 获取用户来路
 function user_http_referer() {
 	// hook user_http_referer_start.php
-	$referer = param('referer'); // 优先从参数获取 | GET is priority
+	$referer = param('referer', '', FALSE); // 优先从参数获取 | GET is priority
 	empty($referer) AND $referer = array_value($_SERVER, 'HTTP_REFERER', '');
 	
 	$referer = str_replace(array('\"', '"', '<', '>', ' ', '*', "\t", "\r", "\n"), '', $referer); // 干掉特殊字符 strip special chars
 	
 	if(
 		strpos($referer, http_url_path()) !== 0
-		|| !preg_match('#^(http|https)://[\w\-=/\.]+/[\w\-=.%\#?]*$#is', $referer)
+		|| !preg_match('#^(http|https)://[\w\-=/\.]+/[\w\-=.%\#?&]*$#is', $referer)
 		|| strpos($referer, 'user-login.htm') !== FALSE 
 		|| strpos($referer, 'user-logout.htm') !== FALSE 
 		|| strpos($referer, 'user-create.htm') !== FALSE 

@@ -1229,7 +1229,7 @@ function http_location($url) {
 // 获取 referer
 function http_referer() {
 	$len = strlen(http_url_path());
-	$referer = param('referer');
+	$referer = param('referer', '', FALSE);
 	empty($referer) AND $referer = _SERVER('HTTP_REFERER');
 	$referer = str_replace("'", '', $referer); // 单引号会截断模板中的 JS 字符串，导致 XSS
 	// 只有以本站地址开头时才截取，否则按完整地址过滤，防止短地址或外部地址绕过
@@ -1241,7 +1241,7 @@ function http_referer() {
 	}
 	// 安全过滤，只支持站内跳转，不允许跳到外部，否则可能会被 XSS
 	// $referer = str_replace('\'', '', $referer);
-	if(!preg_match('#^\\??[\w\-/]+\.htm$#', $referer2) && !preg_match('#^[\w\/]*$#', $referer2)) {
+	if(!preg_match('#^\\??[\w\-/]+\.htm(?:[?&][\w\-=.%\#&]*)?$#', $referer2) && !preg_match('#^[\w\/]*$#', $referer2)) {
 		$referer = './';
 	}
 	return $referer;
