@@ -36,13 +36,11 @@ foreach ($files as $file) {
 function png2jpg($originalFile, $outputFile, $quality = 80) {
 	$image = imagecreatefrompng($originalFile);
 	imagejpeg($image, $outputFile, $quality);
-	imagedestroy($image);
 }
 
 function gif2jpg($originalFile, $outputFile, $quality = 80) {
 	$image = imagecreatefromgif($originalFile);
 	imagejpeg($image, $outputFile, $quality);
-	imagedestroy($image);
 }
 
 
