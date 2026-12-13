@@ -7,7 +7,8 @@ class cache_yac {
 	public $errstr = '';
         public function __construct($conf = array()) {
                 if(!class_exists('Yac')) {
-                        return $this->error(1, 'yac 扩展没有加载，请检查您的 PHP 版本');
+                        $this->error(1, 'yac 扩展没有加载，请检查您的 PHP 版本');
+                        return;
                 }
 		$this->cachepre = isset($conf['cachepre']) ? $conf['cachepre'] : 'pre_';
 		$this->yac = new Yac($this->cachepre);

@@ -10,7 +10,8 @@ class cache_redis {
 	
         public function __construct($conf = array()) {
                 if(!extension_loaded('Redis')) {
-                        return $this->error(-1, ' Redis 扩展没有加载');
+                        $this->error(-1, ' Redis 扩展没有加载');
+                        return;
                 }
                 $this->conf = $conf;
 		$this->cachepre = isset($conf['cachepre']) ? $conf['cachepre'] : 'pre_';

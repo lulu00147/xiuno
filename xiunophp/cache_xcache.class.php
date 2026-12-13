@@ -10,7 +10,8 @@ class cache_xcache {
 	
         public function __construct($conf = array()) {
                 if(!function_exists('xcache_set')) {
-                        return $this->error(1, 'Xcache 扩展没有加载，请检查您的 PHP 版本');
+                        $this->error(1, 'Xcache 扩展没有加载，请检查您的 PHP 版本');
+                        return;
                 }
                 $this->conf = $conf;
 		$this->cachepre = isset($conf['cachepre']) ? $conf['cachepre'] : 'pre_';
