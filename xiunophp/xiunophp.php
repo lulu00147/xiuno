@@ -36,8 +36,8 @@ if(IN_CMD) {
 
 // ----------------------------------------------------------> db cache class
 
-include XIUNOPHP_PATH.'db_mysql.class.php';
 include XIUNOPHP_PATH.'db_pdo_mysql.class.php';
+include XIUNOPHP_PATH.'db_mysql.class.php';
 include XIUNOPHP_PATH.'db_pdo_sqlite.class.php';
 include XIUNOPHP_PATH.'cache_apc.class.php';
 include XIUNOPHP_PATH.'cache_memcached.class.php';

@@ -4,8 +4,8 @@
 $dir = '../xiunophp/';
 
 
-$s = php_strip_whitespace($dir.'db_mysql.class.php');
-$s .= php_strip_whitespace($dir.'db_pdo_mysql.class.php');
+$s = php_strip_whitespace($dir.'db_pdo_mysql.class.php');
+$s .= php_strip_whitespace($dir.'db_mysql.class.php');
 $s .= php_strip_whitespace($dir.'db_pdo_sqlite.class.php');
 $s .= php_strip_whitespace($dir.'cache_apc.class.php');
 $s .= php_strip_whitespace($dir.'cache_memcached.class.php');
