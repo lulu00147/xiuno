@@ -189,6 +189,46 @@ function sess_gc($maxlifetime) {
 	return TRUE; 
 }
 
+class xn_session_handler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {
+
+	public function open($path, $name): bool {
+		return sess_open($path, $name);
+	}
+
+	public function close(): bool {
+		return sess_close();
+	}
+
+	public function read($id): string|false {
+		return sess_read($id);
+	}
+
+	public function write($id, $data): bool {
+		return sess_write($id, $data);
+	}
+
+	public function destroy($id): bool {
+		return sess_destroy($id);
+	}
+
+	public function gc($max_lifetime): int|false {
+		sess_gc($max_lifetime);
+		return 0;
+	}
+
+	public function create_sid(): string {
+		return bin2hex(random_bytes(16));
+	}
+
+	public function validateId($id): bool {
+		return $id !== '';
+	}
+
+	public function updateTimestamp($id, $data): bool {
+		return sess_write($id, $data);
+	}
+}
+
 function sess_start() {
 	global $conf, $sid, $g_session;
 	ini_set('session.name', 'bbs_sid');
@@ -205,7 +245,7 @@ function sess_start() {
 	ini_set('session.gc_probability', 1); 	// 垃圾回收概率 = gc_probability/gc_divisor
 	ini_set('session.gc_divisor', 500); 	// 垃圾回收时间 5 秒，在线人数 * 10 
 	
-	session_set_save_handler('sess_open', 'sess_close', 'sess_read', 'sess_write', 'sess_destroy', 'sess_gc'); 
+	session_set_save_handler(new xn_session_handler(), true);
 	
 	// register_shutdown_function 会丢失当前目录，需要 chdir(APP_PATH)
 	
