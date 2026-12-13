@@ -12,8 +12,8 @@ function get_env(&$env, &$write) {
 	$env['php_version']['name'] = lang('php_version');
 	$env['php_version']['must'] = TRUE;
 	$env['php_version']['current'] = PHP_VERSION;
-	$env['php_version']['need'] = '7.0';
-	$env['php_version']['status'] = version_compare(PHP_VERSION, '7.0', '>=');
+	$env['php_version']['need'] = '8.6';
+	$env['php_version']['status'] = version_compare(PHP_VERSION, '8.6', '>=');
 
 	// 目录可写
 	$writedir = array(

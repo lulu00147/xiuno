@@ -10,6 +10,8 @@ define('APP_PATH', dirname(__FILE__).'/'); // __DIR__
 !defined('ADMIN_PATH') AND define('ADMIN_PATH', APP_PATH.'admin/');
 !defined('XIUNOPHP_PATH') AND define('XIUNOPHP_PATH', APP_PATH.'xiunophp/');
 
+version_compare(PHP_VERSION, '8.6', '<') AND exit('Xiuno BBS requires PHP 8.6 or later.');
+
 // !ini_get('zlib.output_compression') AND ob_start('ob_gzhandler');
 
 //ob_start('ob_gzhandler');
