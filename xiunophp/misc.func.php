@@ -631,7 +631,7 @@ function http_get($url, $cookie = '', $timeout = 30, $times = 3) {
 	);
 	$stream = stream_context_create($arr);
 	while($times-- > 0) {
-		$s = file_get_contents($url, NULL, $stream, 0, 4096000);
+		$s = file_get_contents($url, false, $stream, 0, 4096000);
 		if($s !== FALSE) return $s;
 	}
 	return FALSE;
@@ -645,7 +645,7 @@ function http_post($url, $post = '', $cookie='', $timeout = 30, $times = 3) {
 	is_array($cookie) AND $cookie = http_build_query($cookie);
 	$stream = stream_context_create(array('http' => array('header' => "Content-type: application/x-www-form-urlencoded\r\nx-requested-with: XMLHttpRequest\r\nCookie: $cookie\r\n", 'method' => 'POST', 'content' => $post, 'timeout' => $timeout)));
 	while($times-- > 0) {
-		$s = file_get_contents($url, NULL, $stream, 0, 4096000);
+		$s = file_get_contents($url, false, $stream, 0, 4096000);
 		if($s !== FALSE) return $s;
 	}
 	return FALSE;
@@ -669,7 +669,7 @@ function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $
 	$allow_url_fopen = (empty($allow_url_fopen) || $allow_url_fopen == 'off') ? 0 : 1;
 	if(extension_loaded('openssl') && in_array('https', $w) && $allow_url_fopen) {
 		$stream = stream_context_create(array('http' => array('header' => "Content-type: application/x-www-form-urlencoded\r\nx-requested-with: XMLHttpRequest\r\nCookie: $cookie\r\n", 'method' => $method, 'content' => $post, 'timeout' => $timeout)));
-		$s = file_get_contents($url, NULL, $stream, 0, 4096000);
+		$s = file_get_contents($url, false, $stream, 0, 4096000);
 		return $s;
 	} elseif (!function_exists('curl_init')) {
 		return xn_error(-1, 'server not installed curl.');
@@ -699,7 +699,6 @@ function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $
 		return xn_error(-1, 'Errno'.curl_error($ch));
 	}
 	if(!$data) {
-		curl_close($ch);
 		return '';
 	}
 
@@ -713,7 +712,6 @@ function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $
 		curl_setopt($ch, CURLOPT_HEADER, false);
 		$data = curl_exec($ch);
 	}
-	curl_close($ch);
 	return $data;
 }
 
@@ -752,7 +750,6 @@ function http_multi_get($urls) {
 	foreach($urls as $i => $url) {
 		$data[$i] = curl_multi_getcontent($conn[$i]);
 		curl_multi_remove_handle($multi_handle, $conn[$i]);
-		curl_close($conn[$i]);
 	}
 	return $data;
 }
