@@ -6,6 +6,7 @@
  * - 使用「运行本脚本的 PHP 二进制」及其同目录 ext/，无需手工配置 ini。
  * - 每个测试在独立子进程运行（各测试的 DEBUG 常量不同，必须隔离）。
  * - 以 exit code 汇总：全部通过返回 0，任一失败返回 1。
+ * - 百万随机帖子压力测试较慢，不纳入默认套件，单独运行：php test/stress_test.php
  */
 
 if(PHP_SAPI !== 'cli') exit('CLI only.');
