@@ -72,16 +72,16 @@ function forum_read($fid) {
 
 // 关联数据删除
 function forum_delete($fid) {
-	//  把板块下所有的帖子都查找出来，此处数据量大可能会超时，所以不要删除帖子特别多的板块
+	// 分批删除板块下的主题，避免一次拉取全部数据导致超时
 	$cond = array('fid'=>$fid);
-	$threadlist = db_find('thread', $cond, array(), 1, 1000000, '', array('tid', 'uid'));
-	
+
 	// hook model_forum_delete_start.php
-	
-	foreach ($threadlist as $thread) {
-		thread_delete($thread['tid']);
+	while(TRUE) {
+		$threadlist = db_find('thread', $cond, array(), 1, 500, '', array('tid', 'uid'));
+		if(empty($threadlist)) break;
+		foreach($threadlist as $thread) thread_delete($thread['tid']);
 	}
-	
+
 	$r = forum__delete($fid);
 	
 	forum_access_delete_by_fid($fid);
@@ -172,9 +172,10 @@ function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
 	// hook model_forum_list_access_filter_start.php
 	
 	foreach($forumlist_filter as $fid=>$forum) {
-		if(empty($forum['accesson']) && empty($group[$allow]) || !empty($forum['accesson']) && empty($forum['accesslist'][$gid][$allow])) {
-			unset($forumlist_filter[$fid]);
-		}
+		$deny = empty($forum['accesson'])
+			? empty($group[$allow])
+			: empty($forum['accesslist'][$gid][$allow]);
+		if($deny) unset($forumlist_filter[$fid]);
 		unset($forumlist_filter[$fid]['accesslist']);
 	}
 	// hook model_forum_list_access_filter_end.php

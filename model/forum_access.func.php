@@ -144,9 +144,9 @@ function forum_access_mod($fid, $gid, $access) {
 	// hook model_forum_access_mod_start.php
 	global $uid, $conf, $grouplist, $forumlist;
 	
-	// 结果缓存，加速判断！
+	// 结果缓存，加速判断；gid 3/4/5 的判断依赖 uid，缓存键必须包含 uid
 	static $result = array();
-	$k = "$fid-$gid-$access";
+	$k = "$fid-$gid-$uid-$access";
 	if(isset($result[$k])) return $result[$k];
 	
 	if($gid == 1 || $gid == 2) return TRUE; // 管理员有所有权限
@@ -160,6 +160,11 @@ function forum_access_mod($fid, $gid, $access) {
 	$result[$k] = $r;
 	// hook model_forum_access_mod_end.php
 	return $r;
+}
+
+// 关闭主题没有独立的 allowclose 字段，统一沿用版主置顶权限；权限策略集中在此处定义
+function forum_access_close($fid, $gid) {
+	return forum_access_mod($fid, $gid, 'allowtop');
 }
 
 function forum_is_mod($fid, $gid, $uid) {

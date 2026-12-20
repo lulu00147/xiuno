@@ -2,18 +2,25 @@
 
 // hook model_attach_start.php
 
+// 请求内缓存，避免帖子列表逐条查询附件；任何写操作都会整体失效
+$g_static_attach_by_pid = array();
+
 // ------------> 最原生的 CURD，无关联其他数据。
 
 function attach__create($arr) {
+	global $g_static_attach_by_pid;
 	// hook model_attach__create_start.php
 	$r = db_create('attach', $arr);
+	$g_static_attach_by_pid = array();
 	// hook model_attach__create_end.php
 	return $r;
 }
 
 function attach__update($aid, $arr) {
+	global $g_static_attach_by_pid;
 	// hook model_attach__update_start.php
 	$r = db_update('attach', array('aid'=>$aid), $arr);
+	$g_static_attach_by_pid = array();
 	// hook model_attach__update_end.php
 	return $r;
 }
@@ -26,8 +33,10 @@ function attach__read($aid) {
 }
 
 function attach__delete($aid) {
+	global $g_static_attach_by_pid;
 	// hook model_attach__delete_start.php
 	$r = db_delete('attach', array('aid'=>$aid));
+	$g_static_attach_by_pid = array();
 	// hook model_attach__delete_end.php
 	return $r;
 }
@@ -138,6 +147,10 @@ function attach_find($cond = array(), $orderby = array(), $page = 1, $pagesize =
 
 // 获取 $filelist $imagelist
 function attach_find_by_pid($pid) {
+	global $g_static_attach_by_pid;
+	$pid = intval($pid);
+	if(isset($g_static_attach_by_pid[$pid])) return $g_static_attach_by_pid[$pid];
+
 	$attachlist = $imagelist = $filelist = array();
 	// hook model_attach_find_by_pid_start.php
 	$attachlist = attach__find(array('pid'=>$pid), array(), 1, 1000);
@@ -148,7 +161,8 @@ function attach_find_by_pid($pid) {
 		}
 	}
 	// hook model_attach_find_by_pid_end.php
-	return array($attachlist, $imagelist, $filelist);
+	$g_static_attach_by_pid[$pid] = array($attachlist, $imagelist, $filelist);
+	return $g_static_attach_by_pid[$pid];
 }
 
 // ------------> 其他方法
@@ -243,7 +257,7 @@ function attach_assoc_post($pid) {
 			$r = xn_copy($file['path'], $destfile);
 			!$r AND xn_log("xn_copy($file[path]), $destfile) failed, pid:$pid, tid:$tid", 'php_error');
 			if(is_file($destfile) && filesize($destfile) == filesize($file['path'])) {
-				@unlink($file['path']);
+				if(is_file($file['path'])) unlink($file['path']);
 			}
 			$arr = array(
 				'tid'=>$tid,

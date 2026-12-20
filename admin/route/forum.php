@@ -214,15 +214,12 @@ if(empty($action) || $action == 'list') {
 	in_array($_fid, $system_forum) AND message(-1, 'Not allowed');;
 	
 	// hook admin_forum_delete_start.php
-	
+
 	$n = thread_count(array('fid'=>$_fid));
 	$n AND message(-1, lang('forum_delete_thread_before_delete_forum'));
-	
-	$sublist = function_exists('forum_find_son_list') ? forum_find_son_list($forumlist, $_fid) : array();
-	if(!empty($sublist)) {
-		message(-1, lang('forum_please_delete_sub_forum'));
-	}
-	
+
+	// 二级版块（fup）为已下线的插件功能，当前 schema 无层级字段，无需检查子版块。
+
 	forum_delete($_fid);
 	
 	forum_list_cache_delete();

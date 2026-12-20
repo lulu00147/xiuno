@@ -1,48 +1,46 @@
 <?php
 
-// 脚本执行完，如果过一段时间如果没有问题，则清理掉备份文件
-// cd /home/wwwroot/bbs.xiuno.com/  你的 web 目录
-// find ./upload/ -name "*.backup_png"|xargs rm -rf 
+/*
+	PNG/GIF 转 JPEG（仅命令行）
 
-include '../xiunophp/xiunophp.php';
+	用法：php tool/png2jpg.php
+	原图备份为 *.backup_png，确认无误后可执行：
+	find ./upload/ -name "*.backup_png" -delete
+	为保持帖子中已有的图片 URL 不变，转换后的 JPEG 仍写回原文件名。
+*/
 
-if(!function_exists('imagecreatefrompng')) {
-	exit('请安装 GD 库。');
-}
-if(!function_exists('glob')) {
-	exit('不支持 glob() 函数');
-}
+if(PHP_SAPI !== 'cli') exit('CLI only.');
 
-$files = glob_recursive('../upload/*.png');
-foreach ($files as $file) {
-	list($width, $height, $type, $attr) = getimagesize($file);
-	$size = filesize($file);
-	$file2 = str_pad($file, 64, ' ');
-	$width2 = str_pad($width, 16, ' ');
-	$height2 = str_pad($height, 16, ' ');
-	//echo "$file $width $height $size ".IMAGETYPE_PNG." ".$type." <br>\r\n";
-	if($type == IMAGETYPE_PNG) {
-		echo "$file2 $width2 $height2 $size \r\n";
-		xn_copy($file, $file.'.backup_png');
-		png2jpg($file, $file);
-	} elseif($type == IMAGETYPE_GIF && $size > 12000) {
-		echo "$file2 $width2 $height2 $size \r\n";
-		xn_copy($file, $file.'.backup_png');
-		gif2jpg($file, $file);
+include __DIR__.'/../xiunophp/xiunophp.php';
+
+if(!extension_loaded('gd')) exit("需要 GD 库。\n");
+
+$upload = __DIR__.'/../upload/';
+$files = array_merge(glob_recursive($upload.'*.png'), glob_recursive($upload.'*.gif'));
+$count = 0;
+
+foreach($files as $file) {
+	if(str_ends_with($file, '.backup_png')) continue;
+
+	$info = getimagesize($file);
+	if($info === FALSE) continue;
+
+	$backup = $file.'.backup_png';
+	if(!is_file($backup) && !xn_copy($file, $backup)) continue;
+
+	if($info[2] === IMAGETYPE_PNG) {
+		$image = imagecreatefrompng($file);
+	} elseif($info[2] === IMAGETYPE_GIF && filesize($file) > 12000) {
+		$image = imagecreatefromgif($file);
+	} else {
+		continue;
 	}
+
+	if($image === FALSE) continue;
+	imagepalettetotruecolor($image);
+	imagejpeg($image, $file, 80);
+	imagedestroy($image);
+	$count++;
 }
 
-
-function png2jpg($originalFile, $outputFile, $quality = 80) {
-	$image = imagecreatefrompng($originalFile);
-	imagejpeg($image, $outputFile, $quality);
-}
-
-function gif2jpg($originalFile, $outputFile, $quality = 80) {
-	$image = imagecreatefromgif($originalFile);
-	imagejpeg($image, $outputFile, $quality);
-}
-
-
-
-?>
+echo "已转换 $count 个文件。\n";

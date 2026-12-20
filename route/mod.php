@@ -74,7 +74,8 @@ if($action == 'top') {
 		foreach($threadlist as &$thread) {
 			$fid = $thread['fid'];
 			$tid = $thread['tid'];
-			if(forum_access_mod($fid, $gid, 'allowtop')) {
+			// 关闭权限统一由 forum_access_close() 定义（当前沿用 allowtop）
+			if(forum_access_close($fid, $gid)) {
 				thread_update($tid, array('closed'=>$close));
 				$arr = array(
 					'uid' => $uid,
