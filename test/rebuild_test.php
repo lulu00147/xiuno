@@ -38,10 +38,12 @@ $code = 'define("DEBUG",0);define("APP_PATH",'.var_export($root.'/', TRUE).');'
 	.'include '.var_export($root.'/model.inc.php', TRUE).';'
 	.'echo (is_file('.var_export($min, TRUE).') && filesize('.var_export($min, TRUE).')>1000) ? "ok" : "no";';
 
+$extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
+$extfile = PHP_OS_FAMILY === 'Windows' ? 'php_pdo_sqlite.dll' : 'pdo_sqlite.so';
 $cmd = array(
 	PHP_BINARY,
-	'-d', 'extension_dir='.dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext',
-	'-d', 'extension=php_pdo_sqlite.dll',
+	'-d', 'extension_dir='.$extdir,
+	'-d', 'extension='.$extfile,
 	'-r', $code,
 );
 $desc = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));

@@ -1,0 +1,6 @@
+/_php861/
+/php861.zip
+/.workbuddy/
+/conf/conf.php
+/db/*.sqlite
+/db/*.sqlite-*

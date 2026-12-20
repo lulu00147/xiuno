@@ -18,6 +18,7 @@ $conf = array(
 	),
 	'cache' => array('enable' => true, 'type' => 'db', 'db' => array('cachepre' => 'bbs_')),
 	'tmp_path' => $tmp, 'log_path' => $tmp, 'timezone' => 'Asia/Shanghai',
+	'postlist_pagesize' => 100, 'upload_url' => 'upload/', 'upload_path' => $tmp.'upload/',
 );
 include $root.'/xiunophp/xiunophp.php';
 
@@ -43,7 +44,7 @@ ck('busy_timeout = 5000', (int)($bt['timeout'] ?? 0) === 5000);
 // 2. SQLite 安装脚本（事务内执行）
 install_sql_file($root.'/install/install_sqlite.sql');
 $r = $db->sql_find_one("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name LIKE 'bbs_%'");
-ck('安装脚本创建 17 张表', (int)($r['n'] ?? 0) === 17);
+ck('安装脚本创建 16 张表', (int)($r['n'] ?? 0) === 16);
 $r = $db->sql_find_one("SELECT COUNT(*) AS n FROM bbs_group");
 ck('用户组初始化 8 条', (int)($r['n'] ?? 0) === 8);
 $u = db_find_one('user', array('uid' => 1));
@@ -107,7 +108,7 @@ ck('嵌套事务外层提交', db_count('thread', array('subject' => 'outer')) =
 // 6. 官方密码散列可完整存入 TEXT 字段
 $hash = user_password_hash('SqliteTest-2026');
 ck('password_hash 长度 > 32', strlen($hash) > 32);
-db_update('user', array('uid' => 1), array('password' => $hash, 'salt' => ''));
+db_update('user', array('uid' => 1), array('password' => $hash));
 $u = db_find_one('user', array('uid' => 1));
 ck('散列完整读回', $u['password'] === $hash);
 
@@ -145,6 +146,30 @@ ck('runtime 变化时写库一次', $fake->sets === 1);
 $runtime = NULL;
 runtime_save();
 ck('runtime 为 NULL 时安全退出', $fake->sets === 1);
+
+// 10. kv 过期与 thread_find_by_tids 键/顺序
+include $root.'/model/kv.func.php';
+include $root.'/model/group.func.php';
+include $root.'/model/thread.func.php';
+kv_set('kv_exp', 'v', -1);
+ck('kv_set 过期后读取返回 NULL', kv_get('kv_exp') === NULL);
+kv_set('kv_ok', array('a'=>1), 60);
+ck('kv_set/get 往返', kv_get('kv_ok') === array('a'=>1));
+kv_delete('kv_ok');
+ck('kv_delete 后为 NULL', kv_get('kv_ok') === NULL);
+
+$GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'));
+db_truncate('thread');
+$t1 = db_insert('thread', array('fid'=>1, 'uid'=>1, 'subject'=>'t1', 'create_date'=>100, 'last_date'=>100));
+$t2 = db_insert('thread', array('fid'=>1, 'uid'=>1, 'subject'=>'t2', 'create_date'=>200, 'last_date'=>200));
+$t3 = db_insert('thread', array('fid'=>1, 'uid'=>1, 'subject'=>'t3', 'create_date'=>300, 'last_date'=>300));
+$list = thread_find_by_tids(array($t3, $t1));
+ck('thread_find_by_tids 按 tid 建键且保持输入顺序', array_keys($list) === array($t3, $t1) && $list[$t1]['subject'] === 't1');
+$list2 = thread_find_by_tids(array($t1, $t2, $t3), array('tid'=>-1));
+ck('thread_find_by_tids 支持自定义排序', array_keys($list2) === array($t3, $t2, $t1));
+$top = array($t2 => $list2[$t2]);
+$merged = $top + $list2;
+ck('置顶合并按键去重', count($merged) === 3 && $merged[$t2]['tid'] === $t2 && array_keys($merged) === array($t2, $t3, $t1));
 
 $db->close();
 rmdir_recusive($tmp, 0);

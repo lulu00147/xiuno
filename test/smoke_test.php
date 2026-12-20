@@ -18,19 +18,23 @@ ck('PHP 8.6.1+', version_compare(PHP_VERSION, '8.6.1', '>='));
 $route = xn_url_parse('/thread-create-1.htm');
 ck('xn_url_parse', ($route[0] ?? '') === 'thread' && ($route[1] ?? '') === 'create' && ($route[2] ?? '') === '1');
 
-$sql = db_cond_to_sqladd(array('tid'=>array(2, 3)));
-ck('db_cond_to_sqladd 多值', str_contains($sql, '`tid`=2 OR `tid`=3'));
-ck('db_cond_to_sqladd 空值', str_contains(db_cond_to_sqladd(array('tid'=>array())), '1=0'));
+$p = array();
+$sql = db_cond_to_params(array('tid'=>array(2, 3)), $p);
+ck('db_cond_to_params 多值', str_contains($sql, '`tid`=? OR `tid`=?') && $p === array(2, 3));
+$p = array();
+ck('db_cond_to_params 空值', str_contains(db_cond_to_params(array('tid'=>array()), $p), '1=0'));
+$_REQUEST['raw'] = "a'\"<b>";
+ck('param 默认返回原始值', param('raw') === "a'\"<b>");
 
 ck('ip_valid', ip_valid('1.2.3.4') && !ip_valid('999.1.1.1'));
 ck('ip_in_list CIDR', ip_in_list('10.0.1.2', array('10.0.0.0/8')) && !ip_in_list('11.0.0.1', array('10.0.0.0/8')));
 
 $pwd = 'SmokeTest-2026';
 $hash = user_password_hash($pwd);
-ck('password_hash', password_get_info($hash)['algo'] > 0);
-ck('password_verify', user_password_verify($pwd, array('password'=>$hash, 'salt'=>'')));
-ck('旧散列兼容 md5(md5+salt)', user_password_verify($pwd, array('password'=>md5(md5($pwd).'abc'), 'salt'=>'abc')));
-ck('错误密码拒绝', !user_password_verify('bad', array('password'=>$hash, 'salt'=>'')));
+ck('password_hash', password_get_info($hash)['algoName'] !== 'unknown');
+ck('password_verify', user_password_verify($pwd, array('password'=>$hash)));
+ck('旧 md5 散列不再接受', !user_password_verify($pwd, array('password'=>md5(md5($pwd).'abc'))));
+ck('错误密码拒绝', !user_password_verify('bad', array('password'=>$hash)));
 
 ck('form 输出转义', str_contains(form_text('x', '"><script>'), '&quot;&gt;&lt;script&gt;'));
 

@@ -1,6 +1,6 @@
 <?php
 
-// 行为回归：密码兼容、表单转义、可信代理 IP、mtime 失效判定、CLI 守卫
+// 行为回归：密码散列、表单转义、可信代理 IP、mtime 失效判定、CLI 守卫
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -15,12 +15,12 @@ include $root.'/xiunophp/xiunophp.php';
 include $root.'/model/form.func.php';
 include $root.'/model/user.func.php';
 
-// 1. 密码：官方散列 + 旧 md5(md5+salt) 透明兼容
+// 1. 密码：仅官方散列，旧 md5 一律拒绝
 $h = user_password_hash('PlainText123');
-ck('password_hash 使用官方算法', password_get_info($h)['algo'] > 0);
-ck('新散列校验', user_password_verify('PlainText123', array('password'=>$h, 'salt'=>'')));
-ck('旧双重md5兼容', user_password_verify('PlainText123', array('password'=>md5(md5('PlainText123').'salty'), 'salt'=>'salty')));
-ck('错误密码拒绝', !user_password_verify('wrong', array('password'=>$h, 'salt'=>'')));
+ck('password_hash 使用官方算法', password_get_info($h)['algoName'] !== 'unknown');
+ck('新散列校验', user_password_verify('PlainText123', array('password'=>$h)));
+ck('旧 md5 散列被拒绝', !user_password_verify('PlainText123', array('password'=>md5(md5('PlainText123').'salty'))));
+ck('错误密码拒绝', !user_password_verify('wrong', array('password'=>$h)));
 
 // 2. 表单转义全覆盖
 ck('form_text 转义', str_contains(form_text('k', '"><script>'), '&quot;&gt;&lt;script&gt;'));

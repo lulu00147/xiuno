@@ -1,0 +1,221 @@
+<?php
+
+// HTTP 端到端集成测试：临时副本 + PHP 内置服务器，覆盖安装、登录、CSRF、发帖、后台转义回归
+if(PHP_SAPI !== 'cli') exit('CLI only.');
+include __DIR__.'/bootstrap.php';
+
+if(!extension_loaded('curl') || !extension_loaded('pdo_sqlite')) {
+	echo "SKIP 需要 curl 与 pdo_sqlite 扩展\n";
+	test_finish();
+}
+
+function e2e_copy_tree(string $src, string $dst): void {
+	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
+	foreach(scandir($src) as $item) {
+		if($item === '.' || $item === '..') continue;
+		$s = $src.'/'.$item;
+		$d = $dst.'/'.$item;
+		if(is_dir($s)) e2e_copy_tree($s, $d);
+		else copy($s, $d);
+	}
+}
+
+function e2e_rmdir(string $dir): void {
+	if(!is_dir($dir)) return;
+	foreach(scandir($dir) as $item) {
+		if($item === '.' || $item === '..') continue;
+		$p = $dir.'/'.$item;
+		is_dir($p) ? e2e_rmdir($p) : (is_file($p) && unlink($p));
+	}
+	rmdir($dir);
+}
+
+function e2e_req(string $method, string $url, ?array $data = null, bool $ajax = false): array {
+	global $cookie_file;
+	$ch = curl_init($url);
+	$headers = array();
+	if($ajax) $headers[] = 'X-Requested-With: XMLHttpRequest';
+	curl_setopt_array($ch, array(
+		CURLOPT_RETURNTRANSFER => TRUE,
+		CURLOPT_HEADER => FALSE,
+		CURLOPT_COOKIEJAR => $cookie_file,
+		CURLOPT_COOKIEFILE => $cookie_file,
+		CURLOPT_FOLLOWLOCATION => FALSE,
+		CURLOPT_TIMEOUT => 20,
+		CURLOPT_HTTPHEADER => $headers,
+		CURLOPT_SSL_VERIFYPEER => FALSE,
+	));
+	if($method === 'POST') {
+		curl_setopt($ch, CURLOPT_POST, TRUE);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data ?? array()));
+	}
+	$body = curl_exec($ch);
+	$code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+	$err = curl_error($ch);
+	return array($code, (string)$body, $err);
+}
+
+function e2e_token(string $html, string $name = 'token'): string {
+	if($name === 'token') {
+		if(preg_match('/name="_token" value="([a-f0-9]{64})"/', $html, $m)) return $m[1];
+	}
+	if(preg_match('/var csrf_token = "([a-f0-9]{64})"/', $html, $m)) return $m[1];
+	return '';
+}
+
+$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_e2e_'.getmypid().DIRECTORY_SEPARATOR;
+is_dir($tmp) || mkdir($tmp, 0777, TRUE);
+// 复制运行所需目录（不含测试、运行时与本地配置）
+foreach(array('admin', 'install', 'lang', 'model', 'route', 'tool', 'xiunophp') as $dir) {
+	e2e_copy_tree($root.'/'.$dir, $tmp.$dir);
+}
+e2e_copy_tree($root.'/view/htm', $tmp.'view/htm');
+foreach(array('conf', 'db', 'upload', 'log', 'tmp', 'plugin') as $dir) {
+	is_dir($tmp.$dir) || mkdir($tmp.$dir, 0777, TRUE);
+}
+foreach(glob($root.'/conf/*.php') as $f) {
+	basename($f) !== 'conf.php' AND copy($f, $tmp.'conf/'.basename($f));
+}
+foreach(array('index.php', 'index.inc.php', 'model.inc.php') as $f) copy($root.'/'.$f, $tmp.$f);
+
+$extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
+$cmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir);
+foreach(array('pdo_sqlite', 'mbstring', 'gd', 'openssl', 'curl') as $name) {
+	$file = PHP_OS_FAMILY === 'Windows' ? 'php_'.$name.'.dll' : $name.'.so';
+	is_file($extdir.DIRECTORY_SEPARATOR.$file) AND $cmd = array_merge($cmd, array('-d', 'extension='.$file));
+}
+// 找一个空闲端口
+$probe = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+$addr = stream_socket_get_name($probe, FALSE);
+fclose($probe);
+$port = (int)substr($addr, strrpos($addr, ':') + 1);
+$cmd = array_merge($cmd, array('-S', '127.0.0.1:'.$port, '-t', $tmp));
+$log = $tmp.'server.log';
+$proc = proc_open($cmd, array(0=>array('pipe','r'), 1=>array('file',$log,'a'), 2=>array('file',$log,'a')), $pipes);
+$ready = FALSE;
+set_error_handler(function() { return TRUE; });
+for($i = 0; $i < 60; $i++) {
+	$s = stream_socket_client('tcp://127.0.0.1:'.$port, $e, $m, 0.2);
+	if($s) { fclose($s); $ready = TRUE; break; }
+	usleep(100000);
+}
+restore_error_handler();
+ck('内置服务器启动', $ready);
+if(!$ready) {
+	if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
+	e2e_rmdir($tmp);
+	test_finish();
+}
+
+$base = 'http://127.0.0.1:'.$port;
+$cookie_file = $tmp.'cookies.txt';
+$dbfile = $tmp.'db/xiuno.sqlite';
+
+// 1. 安装（安装入口不走前台 CSRF）
+list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(
+	'path' => './db/xiuno.sqlite', 'adminemail' => 'admin@example.com',
+	'adminuser' => 'admin', 'adminpass' => 'Passw0rd!2026',
+));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$admin = $pdo->query('SELECT * FROM bbs_user WHERE uid=1')->fetch();
+ck('安装向导创建站点', $code === 200 && is_file($tmp.'conf/conf.php') && !empty($admin));
+ck('管理员密码为官方散列', !empty($admin) && password_verify('Passw0rd!2026', $admin['password']));
+$pdo->exec("INSERT INTO bbs_user (gid,email,username,password,create_ip,create_date,login_ip,login_date,logins) VALUES (101,'user1@example.com','user1',".$pdo->quote(password_hash('UserPass!2026', PASSWORD_DEFAULT)).",0,0,0,0,1)");
+$pdo = NULL;
+
+// 2. 首页
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+ck('首页 200', $code === 200 && str_contains($body, 'Xiuno BBS'));
+
+// 3. 登录：无 CSRF 拒绝，有 CSRF 成功并重建 session
+list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$token = e2e_token($loginhtml);
+$sid_before = '';
+foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
+	$cols = explode("\t", trim($line));
+	if(count($cols) >= 7 && $cols[5] === 'bbs_sid') $sid_before = $cols[6];
+}
+ck('登录页输出 CSRF token', strlen($token) === 64);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'user1@example.com', 'password' => 'UserPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('缺少 CSRF 的登录被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'user1@example.com', 'password' => 'UserPass!2026', '_token' => $token), TRUE);
+$j = json_decode($body, TRUE);
+ck('带头部/表单 CSRF 登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$sess = $pdo->query('SELECT * FROM bbs_session WHERE uid=2 ORDER BY last_date DESC LIMIT 1')->fetch();
+ck('登录后会话记录 uid=2', !empty($sess));
+$sid_after = '';
+foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
+	$cols = explode("\t", trim($line));
+	if(count($cols) >= 7 && $cols[5] === 'bbs_sid') $sid_after = $cols[6];
+}
+ck('会话 ID 登录后重建', !empty($sess) && $sid_after !== '' && $sid_after === ($sess['sid'] ?? '') && $sid_before !== $sid_after);
+$pdo = NULL;
+
+// 4. 发主题：原始入库、输出转义、HTML 过滤
+list($code, $formhtml) = e2e_req('GET', $base.'/index.php?thread-create.htm');
+$token2 = e2e_token($formhtml);
+ck('登录态可访问发帖页', $code === 200 && strlen($token2) === 64);
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array(
+	'fid' => 1, 'subject' => '<b>XSS?</b>', 'message' => 'Hello <script>alert(1)</script>', 'doctype' => 0, '_token' => $token2,
+), TRUE);
+$j = json_decode($body, TRUE);
+ck('带 CSRF 发主题成功', is_array($j) && ($j['code'] ?? '') === '0');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$thread = $pdo->query('SELECT t.*, p.message, p.message_fmt FROM bbs_thread t JOIN bbs_post p ON p.pid=t.firstpid WHERE t.tid=1')->fetch();
+ck('主题标题按原始值入库', !empty($thread) && $thread['subject'] === '<b>XSS?</b>');
+ck('正文 HTML 过滤掉 script', !empty($thread) && !str_contains($thread['message_fmt'], '<script'));
+$pdo = NULL;
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('主题页输出转义不出现原始标签', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;') && !str_contains($body, '<b>XSS?</b>'));
+ck('主题页不执行脚本标签', !str_contains($body, '<script>alert(1)</script>'));
+
+// 5. 后台：退出后以管理员登录，二次密码登录 + 版块编辑原始入库/输出转义无二次转义
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm');
+list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$token = e2e_token($loginhtml);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);
+$j = json_decode($body, TRUE);
+ck('管理员前台登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $adminhtml) = e2e_req('GET', $base.'/admin/index.php');
+$atoken = e2e_token($adminhtml);
+ck('后台二次登录页输出 CSRF token', $code === 200 && str_contains($adminhtml, 'name="password"') && strlen($atoken) === 64);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?index-login.htm', array('password' => 'Passw0rd!2026', '_token' => $atoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('后台二次登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $formhtml) = e2e_req('GET', $base.'/admin/index.php?forum-update-1.htm');
+$itoken = e2e_token($formhtml);
+ck('后台版块编辑页可访问', $code === 200 && strlen($itoken) === 64);
+$forum_name = 'A&B "quote" <x>';
+$forum_brief = '<script>alert(1)</script>';
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-update-1.htm', array(
+	'name' => $forum_name, 'rank' => 0, 'brief' => $forum_brief, 'announcement' => 'Ann & <b>Hi</b>',
+	'modnames' => '', 'accesson' => 0, '_token' => $itoken,
+), TRUE);
+$j = json_decode($body, TRUE);
+ck('后台保存含特殊字符的版块配置', is_array($j) && ($j['code'] ?? '') === '0');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$f = $pdo->query('SELECT name, brief FROM bbs_forum WHERE fid=1')->fetch();
+ck('版块名称/简介按原始值存储', !empty($f) && $f['name'] === $forum_name && $f['brief'] === $forum_brief);
+$pdo = NULL;
+list($code, $formhtml2) = e2e_req('GET', $base.'/admin/index.php?forum-update-1.htm');
+ck('后台编辑页不再二次转义', str_contains($formhtml2, 'value="A&amp;B &quot;quote&quot; &lt;x&gt;"') && !str_contains($formhtml2, '&amp;amp;'));
+list($code, $forumhtml) = e2e_req('GET', $base.'/index.php?forum-1.htm');
+ck('前台版块名/简介输出转义', str_contains($forumhtml, 'A&amp;B &quot;quote&quot; &lt;x&gt;') && !str_contains($forumhtml, '<script>alert(1)</script>'));
+
+// 停止服务器并清理
+if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
+$logtext = (string)file_get_contents($log);
+if($GLOBALS['test_failed'] > 0 && $logtext !== '') {
+	echo "--- server.log ---\n".substr($logtext, -3000)."\n";
+}
+if(preg_match_all('/PHP (Fatal|Parse|Warning|Deprecated)[^\r\n]*/', $logtext, $mm)) {
+	foreach(array_slice($mm[0], 0, 5) as $line) echo "  服务器日志异常：$line\n";
+}
+for($i = 0; $i < 10; $i++) {
+	e2e_rmdir($tmp);
+	if(!is_dir($tmp)) break;
+	usleep(200000);
+}
+test_finish();

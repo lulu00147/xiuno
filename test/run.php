@@ -13,22 +13,23 @@ if(PHP_SAPI !== 'cli') exit('CLI only.');
 $php = PHP_BINARY;
 $ext = dirname($php).DIRECTORY_SEPARATOR.'ext';
 
-// -n 忽略系统 ini，仅加载项目所需扩展 + 最高错误级别
-$opts = array(
-	'-n',
-	'-d', 'extension_dir='.$ext,
-	'-d', 'extension=php_pdo_sqlite.dll',
-	'-d', 'extension=php_curl.dll',
-	'-d', 'extension=php_openssl.dll',
-	'-d', 'extension=php_mbstring.dll',
-	'-d', 'extension=php_gd.dll',
-	'-d', 'extension=php_fileinfo.dll',
-	'-d', 'extension=php_zip.dll',
+// -n 忽略系统 ini，仅加载项目所需扩展 + 最高错误级别（按平台拼接扩展文件名）
+$is_win = PHP_OS_FAMILY === 'Windows';
+$exts = array('pdo_sqlite', 'curl', 'openssl', 'mbstring', 'gd', 'fileinfo', 'zip', 'sodium');
+$opts = array('-n', '-d', 'extension_dir='.$ext);
+foreach($exts as $name) {
+	$file = $is_win ? 'php_'.$name.'.dll' : $name.'.so';
+	if(is_file($ext.DIRECTORY_SEPARATOR.$file)) {
+		$opts[] = '-d';
+		$opts[] = 'extension='.$file;
+	}
+}
+$opts = array_merge($opts, array(
 	'-d', 'error_reporting=-1',
 	'-d', 'display_errors=1',
 	'-d', 'log_errors=0',
 	'-d', 'date.timezone=Asia/Shanghai',
-);
+));
 
 $tests = array(
 	'smoke_test.php'     => '冒烟测试',
@@ -37,6 +38,8 @@ $tests = array(
 	'rebuild_test.php'   => '生产模式合并测试',
 	'compat_test.php'    => '官方写法收敛测试',
 	'sqlite_test.php'    => 'SQLite 集成测试',
+	'security_test.php'  => '安全与边界测试',
+	'http_e2e_test.php'  => '安装与发帖 HTTP 集成测试',
 );
 
 $failed = 0;

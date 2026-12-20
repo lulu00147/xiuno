@@ -27,6 +27,7 @@ set_error_handler(function($no, $str, $file, $line) use (&$issues, $root) {
 error_reporting(E_ALL);
 $loaded = 0;
 foreach(glob($root.'/model/*.php') as $f) {
+	if(basename($f) === 'plugin_compile.func.php') continue; // 由 plugin.func.php require_once
 	include $f;
 	$loaded++;
 }
