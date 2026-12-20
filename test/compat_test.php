@@ -42,6 +42,8 @@ ck('random_int 可用', is_int(random_int(1, 10)));
 ck('MySQL 驱动与安装脚本已删除', !is_file($root.'/xiunophp/db_pdo_mysql.class.php') && !is_file($root.'/install/install.sql'));
 ck('xn_zip_old 降级实现已删除', !is_file($root.'/xiunophp/xn_zip_old.func.php'));
 ck('md5.js 死文件已删除', !is_file($root.'/view/js/md5.js'));
+ck('未引用静态资源已删除', !is_file($root.'/view/js/upload.js') && !is_file($root.'/view/js/bootstrap-plugin.js')
+	&& !is_file($root.'/view/js/jquery.qrcode.min.js') && !is_file($root.'/view/img/water-small-xiuno.png'));
 
 // ---- 残留降支检查（源码级）----
 $encSrc = file_get_contents($root.'/xiunophp/xn_encrypt.func.php');
@@ -69,6 +71,8 @@ $threadSrc = file_get_contents($root.'/model/thread.func.php');
 ck('移除 MySQL 专有 LOW_PRIORITY', !str_contains($threadSrc, 'LOW_PRIORITY'));
 $dbSrc = file_get_contents($root.'/xiunophp/db.func.php');
 ck('SQL 全面参数化且无 addslashes', str_contains($dbSrc, 'db_cond_to_params') && !str_contains($dbSrc, 'addslashes(') && !str_contains($dbSrc, 'db_cond_to_sqladd'));
+ck('缓存/kv 共用 db_upsert 且无 db_create 别名', str_contains($dbSrc, 'function db_upsert') && !str_contains($dbSrc, 'function db_create')
+	&& !str_contains(file_get_contents($root.'/xiunophp/cache_db.class.php'), 'ON CONFLICT') && !str_contains(file_get_contents($root.'/model/kv.func.php'), 'ON CONFLICT'));
 $installSqlite = file_get_contents($root.'/install/install_sqlite.sql');
 ck('SQLite 安装脚本存在且无 MySQL DDL', str_contains($installSqlite, 'CREATE TABLE bbs_thread') && !str_contains($installSqlite, 'ENGINE='));
 

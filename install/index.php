@@ -97,7 +97,6 @@ if(empty($action)) {
 			'type' => 'pdo_sqlite',
 			'pdo_sqlite' => array(
 				'master' => array('host' => $path, 'tablepre' => 'bbs_'),
-				'slaves' => array(),
 			),
 		);
 

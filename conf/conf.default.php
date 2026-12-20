@@ -18,7 +18,6 @@ return array (
 				'tablepre' => 'bbs_',
 				// 'persistent' => TRUE,			// 持久连接：Web SAPI 默认启用、CLI 默认关闭，可显式设为 FALSE 关闭
 			),
-			'slaves' => array (),
 		),
 	),
 	'cache' => array (
@@ -48,7 +47,6 @@ return array (
 	'upload_path' => './upload/',	// 物理路径，可以用 NFS 存入到单独的文件服务器
 	
 	'logo_mobile_url' => 'view/img/logo.png',		// 手机的 LOGO URL
-	'logo_pc_url' => 'view/img/logo.png',			// PC 的 LOGO URL
 	'logo_water_url' => 'view/img/water-small.png',		// 水印的 LOGO URL
 	
 	'sitename' => 'Xiuno BBS',
@@ -64,10 +62,8 @@ return array (
 	
 	'pagesize' => 20,
 	'postlist_pagesize' => 100,
-	'cache_thread_list_pages' => 10,
 	'online_hold_time' => 3600,	// 在线的时间
 	'session_delay_update' => 60,	// 会话低优先级字段（last_date/url/fid）最多每 60 秒落库一次，期间无变化则不写库
-	'upload_image_width' => 927,	// 上传图片自动缩略的最大宽度
 	'order_default' => 'lastpid',
 	'attach_dir_save_rule' => 'Ymd',	// 附件存放规则，附件多用：Ymd，附件少：Ym
 	
