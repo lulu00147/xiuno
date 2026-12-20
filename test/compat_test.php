@@ -1,0 +1,93 @@
+<?php
+
+// 官方写法收敛测试：zip/encrypt/http 去掉低版本降级分支后行为不变
+if(PHP_SAPI !== 'cli') exit('CLI only.');
+include __DIR__.'/bootstrap.php';
+
+// ---- ZipArchive 往返 ----
+// 先加载提供 xn_unlink 的工具库（xn_zip 依赖它），避免重复声明
+include $root.'/xiunophp/array.func.php';
+include $root.'/xiunophp/misc.func.php';
+include $root.'/xiunophp/xn_zip.func.php';
+
+$tmp = sys_get_temp_dir().'/xiuno_zip_'.getmypid().'/';
+is_dir($tmp.'src/sub') || mkdir($tmp.'src/sub', 0777, TRUE);
+is_dir($tmp.'dest') || mkdir($tmp.'dest', 0777, TRUE);
+file_put_contents($tmp.'src/a.txt', 'hello');
+file_put_contents($tmp.'src/sub/b.txt', 'world');
+xn_zip($tmp.'out.zip', $tmp.'src');
+ck('xn_zip 生成压缩包', is_file($tmp.'out.zip'));
+xn_unzip($tmp.'out.zip', $tmp.'dest');
+ck('xn_unzip 还原文件', is_file($tmp.'dest/src/a.txt') && file_get_contents($tmp.'dest/src/a.txt') === 'hello');
+ck('xn_unzip 还原子目录', is_file($tmp.'dest/src/sub/b.txt') && file_get_contents($tmp.'dest/src/sub/b.txt') === 'world');
+
+// ---- 纯 PHP XXTEA 加解密往返 ----
+include $root.'/xiunophp/xn_encrypt.func.php';
+$_SERVER['conf'] = array('auth_key' => 'test-key-1234567890abcdef');
+$_SERVER['time'] = time();
+$_SERVER['useragent'] = 'SmokeUA';
+foreach(array('hello', '中文测试', '', str_repeat('x', 100), 'token:1:1234567890:abcdef') as $i => $plain) {
+	$enc = xn_encrypt($plain);
+	ck("xn_encrypt 往返 #$i", xn_decrypt($enc) === $plain);
+}
+ck('xn_key 读配置', xn_key() === 'test-key-1234567890abcdef');
+
+// ---- 官方函数写法 ----
+ck('str_starts_with 可用', str_starts_with('https://x', 'https://'));
+ck('random_int 可用', is_int(random_int(1, 10)));
+
+// ---- 已删除的低版本兼容文件不再存在 ----
+ck('MySQL 驱动与安装脚本已删除', !is_file($root.'/xiunophp/db_pdo_mysql.class.php') && !is_file($root.'/install/install.sql'));
+ck('xn_zip_old 降级实现已删除', !is_file($root.'/xiunophp/xn_zip_old.func.php'));
+ck('md5.js 死文件已删除', !is_file($root.'/view/js/md5.js'));
+
+// ---- 残留降支检查（源码级）----
+$encSrc = file_get_contents($root.'/xiunophp/xn_encrypt.func.php');
+ck('encrypt 无 xiuno.so 探测', !str_contains($encSrc, "function_exists('xiuno_"));
+$zipSrc = file_get_contents($root.'/xiunophp/xn_zip.func.php');
+ck('zip 无 ZipArchive 降级', !str_contains($zipSrc, 'class_exists'));
+$miscSrc = file_get_contents($root.'/xiunophp/misc.func.php');
+ck('http 无 curl 降级分支', !str_contains($miscSrc, "function_exists('curl_"));
+ck('custom_* 动态覆盖已移除', !str_contains($miscSrc, "function_exists('custom_"));
+$cacheSrc = file_get_contents($root.'/xiunophp/cache.func.php');
+ck('老扩展缓存类型已移除', !str_contains($cacheSrc, 'cache_xcache') && !str_contains($cacheSrc, 'cache_apc') && !str_contains($cacheSrc, 'cache_yac'));
+$dbFuncSrc = file_get_contents($root.'/xiunophp/db.func.php');
+ck('MySQL 驱动入口已移除', !str_contains($dbFuncSrc, 'pdo_mysql') && !str_contains($dbFuncSrc, 'db_pdo_mysql'));
+ck('SQLite 预处理语句路径存在', str_contains($dbFuncSrc, 'db_cond_to_params') && str_contains(file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php'), 'run_prepared'));
+$confSrc = file_get_contents($root.'/conf/conf.default.php');
+ck('默认配置使用 pdo_sqlite', str_contains($confSrc, "'type' => 'pdo_sqlite'") && !str_contains($confSrc, 'pdo_mysql'));
+ck('默认开启 session_delay_update', str_contains($confSrc, "'session_delay_update' => 60"));
+ck('默认关闭浏览计数写入', str_contains($confSrc, "'update_views_on' => 0"));
+ck('cache_mysql 已重命名为 cache_db', !is_file($root.'/xiunophp/cache_mysql.class.php') && is_file($root.'/xiunophp/cache_db.class.php'));
+$sqliteSrc = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
+ck('SQLite 默认启用 WAL + NORMAL', str_contains($sqliteSrc, 'journal_mode = WAL') && str_contains($sqliteSrc, 'synchronous = NORMAL'));
+$confSrc = file_get_contents($root.'/conf/conf.default.php');
+ck('默认配置使用 pdo_sqlite', str_contains($confSrc, "'type' => 'pdo_sqlite'"));
+$threadSrc = file_get_contents($root.'/model/thread.func.php');
+ck('移除 MySQL 专有 LOW_PRIORITY', !str_contains($threadSrc, 'LOW_PRIORITY'));
+$dbSrc = file_get_contents($root.'/xiunophp/db.func.php');
+ck('SQL 字面量改用 PDO::quote 路径', str_contains($dbSrc, "method_exists(\$d, 'quote')") && !str_contains($dbSrc, 'addslashes('));
+$installSqlite = file_get_contents($root.'/install/install_sqlite.sql');
+ck('SQLite 安装脚本存在且无 MySQL DDL', str_contains($installSqlite, 'CREATE TABLE bbs_thread') && !str_contains($installSqlite, 'ENGINE='));
+
+// ---- 代码态 @ 抑制符为 0（token 级，排除注释与字符串）----
+$suppressed = 0;
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+foreach($it as $f) {
+	$path = str_replace('\\', '/', $f->getPathname());
+	if(!str_ends_with($path, '.php') || str_contains($path, '/_php861/')) continue;
+	foreach(token_get_all(file_get_contents($path)) as $tok) {
+		if($tok === '@') $suppressed++;
+	}
+}
+ck('代码态无 @ 抑制符', $suppressed === 0);
+
+// ---- 格式化函数行为不变 ----
+$installSql = file_get_contents($root.'/install/install_sqlite.sql');
+ck('password 字段可容纳官方散列', str_contains($installSql, 'password TEXT NOT NULL'));
+ck('官方散列超过旧 char(32)', strlen(password_hash('abc', PASSWORD_DEFAULT)) > 32);
+ck('humandate 秒级', str_contains(humandate($_SERVER['time'] - 5), '秒前'));
+ck('humannumber 万', humannumber(200000) === '20万');
+ck('humansize K', humansize(2048) === '2.00K');
+
+test_finish();

@@ -1,0 +1,151 @@
+<?php
+
+// SQLite 集成测试：安装脚本、WAL/NORMAL、CRUD、引用转义、事务、缓存、runtime 写放大收敛
+if(PHP_SAPI !== 'cli') exit('CLI only.');
+include __DIR__.'/bootstrap.php';
+
+$tmp = sys_get_temp_dir().'/xiuno_sqlite_'.getmypid().'/';
+is_dir($tmp) || mkdir($tmp, 0777, TRUE);
+$dbfile = $tmp.'xiuno.sqlite';
+
+$conf = array(
+	'db' => array(
+		'type' => 'pdo_sqlite',
+		'pdo_sqlite' => array(
+			'master' => array('host' => $dbfile, 'tablepre' => 'bbs_'),
+			'slaves' => array(),
+		),
+	),
+	'cache' => array('enable' => true, 'type' => 'db', 'db' => array('cachepre' => 'bbs_')),
+	'tmp_path' => $tmp, 'log_path' => $tmp, 'timezone' => 'Asia/Shanghai',
+);
+include $root.'/xiunophp/xiunophp.php';
+
+if(!function_exists('message')) {
+	function message($code, $message, $extra = array()) {
+		echo "INSTALL FAIL [$code] $message\n";
+		exit(1);
+	}
+}
+include $root.'/install/install.func.php';
+include $root.'/model/user.func.php';
+
+ck('db_new 返回 SQLite 驱动', $db instanceof db_pdo_sqlite);
+
+// 1. WAL + NORMAL + busy_timeout
+$jm = $db->sql_find_one('PRAGMA journal_mode');
+$sync = $db->sql_find_one('PRAGMA synchronous');
+$bt = $db->sql_find_one('PRAGMA busy_timeout');
+ck('journal_mode = wal', strtolower((string)($jm['journal_mode'] ?? '')) === 'wal');
+ck('synchronous = NORMAL(1)', (int)($sync['synchronous'] ?? -1) === 1);
+ck('busy_timeout = 5000', (int)($bt['timeout'] ?? 0) === 5000);
+
+// 2. SQLite 安装脚本（事务内执行）
+install_sql_file($root.'/install/install_sqlite.sql');
+$r = $db->sql_find_one("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name LIKE 'bbs_%'");
+ck('安装脚本创建 17 张表', (int)($r['n'] ?? 0) === 17);
+$r = $db->sql_find_one("SELECT COUNT(*) AS n FROM bbs_group");
+ck('用户组初始化 8 条', (int)($r['n'] ?? 0) === 8);
+$u = db_find_one('user', array('uid' => 1));
+ck('管理员初始记录存在', !empty($u) && $u['username'] === 'admin');
+
+// 3. CRUD 与字符串转义（单引号/反斜杠/注入）
+$tid = db_insert('thread', array('fid' => 1, 'uid' => 1, 'subject' => 'hello', 'create_date' => 100, 'last_date' => 100));
+ck('db_insert 返回自增 tid=1', $tid === 1);
+$weird = "O'Reilly\\path' OR '1'='1";
+$n = db_update('thread', array('tid' => $tid), array('subject' => $weird, 'views+' => 2));
+ck('db_update 更新 1 行', $n === 1);
+$t = db_find_one('thread', array('tid' => $tid));
+ck('单引号与反斜杠原样保存', $t['subject'] === $weird && (int)$t['views'] === 2);
+ck('引号注入条件不命中', db_find_one('thread', array('subject' => "x' OR '1'='1")) === NULL);
+ck('PDO::quote 转义正确', $db->quote("a'b\\c") === "'a''b\\c'");
+$r = $db->sql_find_one('SELECT '.$db->quote($weird).' AS v');
+ck('quote 字面量往返', $r['v'] === $weird);
+
+// 预处理语句缓存：相同 SQL 复用同一个 PDOStatement
+$before = count($db->stmts);
+$a = $db->sql_find_one('SELECT * FROM bbs_thread WHERE tid=?', array(1));
+$mid = count($db->stmts);
+$b = $db->sql_find_one('SELECT * FROM bbs_thread WHERE tid=?', array(2));
+ck('预处理语句缓存复用', !empty($a) && $mid === $before + 1 && count($db->stmts) === $mid && $b === NULL);
+
+// 4. COUNT / MAXID / DELETE / TRUNCATE 重置自增
+ck('db_count', db_count('thread') === 1);
+ck('db_maxid', db_maxid('thread', 'tid') === 1);
+ck('db_delete', db_delete('thread', array('tid' => $tid)) === 1);
+$tid = db_insert('thread', array('fid' => 1, 'subject' => 'second'));
+ck('删除后自增继续', $tid === 2);
+db_truncate('thread');
+ck('db_truncate 清空表', db_count('thread') === 0);
+ck('db_truncate 重置自增序列', db_insert('thread', array('fid' => 1, 'subject' => 'third')) === 1);
+ck('参数化条件比较符与 LIKE', db_count('thread', array('tid' => array('>' => 0))) === 1 && db_count('thread', array('subject' => array('LIKE' => 'thir'))) === 1);
+db_replace('kv', array('k' => 'rk', 'v' => '1'));
+db_replace('kv', array('k' => 'rk', 'v' => '2'));
+$kv = db_find_one('kv', array('k' => 'rk'));
+ck('db_replace 预处理写入', !empty($kv) && $kv['v'] === '2');
+
+// 5. 事务提交与回滚
+ck('db_begin', db_begin() === TRUE);
+db_insert('thread', array('fid' => 1, 'subject' => 'rolled back'));
+ck('db_rollback', db_rollback() === TRUE);
+ck('回滚后数据不存在', db_count('thread', array('subject' => 'rolled back')) === 0);
+db_begin();
+db_insert('thread', array('fid' => 1, 'subject' => 'committed'));
+ck('db_commit', db_commit() === TRUE);
+ck('提交后数据存在', db_count('thread', array('subject' => 'committed')) === 1);
+
+// 嵌套事务：SAVEPOINT 回滚内层、保留外层
+db_begin();
+db_insert('thread', array('fid' => 1, 'subject' => 'outer'));
+db_begin();
+db_insert('thread', array('fid' => 1, 'subject' => 'inner'));
+db_rollback();
+ck('嵌套事务内层回滚', db_count('thread', array('subject' => 'inner')) === 0);
+db_commit();
+ck('嵌套事务外层提交', db_count('thread', array('subject' => 'outer')) === 1 && $db->tx_depth === 0);
+
+// 6. 官方密码散列可完整存入 TEXT 字段
+$hash = user_password_hash('SqliteTest-2026');
+ck('password_hash 长度 > 32', strlen($hash) > 32);
+db_update('user', array('uid' => 1), array('password' => $hash, 'salt' => ''));
+$u = db_find_one('user', array('uid' => 1));
+ck('散列完整读回', $u['password'] === $hash);
+
+// 7. cache_db 读写、过期、清空
+cache_set('k1', array('a' => 1, 'b' => "x'y"), 60);
+ck('cache_db set/get', cache_get('k1') === array('a' => 1, 'b' => "x'y"));
+cache_set('k1', array('a' => 2), 60);
+ck('cache_db upsert 覆盖旧值', cache_get('k1') === array('a' => 2));
+cache_set('k2', 'v', -1);
+ck('cache_db 过期返回 NULL', cache_get('k2') === NULL);
+ck('cache_db delete', cache_delete('k1') === TRUE && cache_get('k1') === NULL);
+cache_set('k3', 3);
+ck('cache_db truncate', cache_truncate() === TRUE && cache_get('k3') === NULL);
+
+// 8. close 后可自动重连
+$db->close();
+ck('close 后自动重连查询', db_count('forum') === 1);
+
+// 9. runtime_save 仅数据变化时写缓存
+include $root.'/model/runtime.func.php';
+class cache_fake_runtime {
+	public $cachepre = '';
+	public $sets = 0;
+	public function set($k, $v, $life = 0) { $this->sets++; return TRUE; }
+}
+$fake = new cache_fake_runtime();
+$_SERVER['cache'] = $fake;
+$runtime = array('threads' => 1);
+$g_runtime_saved = $runtime;
+runtime_save();
+ck('runtime 未变化不写库', $fake->sets === 0);
+$runtime['threads'] = 2;
+runtime_save();
+ck('runtime 变化时写库一次', $fake->sets === 1);
+$runtime = NULL;
+runtime_save();
+ck('runtime 为 NULL 时安全退出', $fake->sets === 1);
+
+$db->close();
+rmdir_recusive($tmp, 0);
+test_finish();
