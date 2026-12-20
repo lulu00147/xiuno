@@ -1,50 +1,34 @@
-<?php 
+<?php
 
-function xn_zip($zipfile, $extdir) { 
-	if(class_exists('ZipArchive')) {
-		$pathinfo = pathinfo($extdir); 
-		$parentpath = $pathinfo['dirname']; 
-		$dirname = $pathinfo['basename']; 
-	
-		xn_unlink($zipfile);
-		$z = new ZipArchive(); 
-		$z->open($zipfile, ZIPARCHIVE::CREATE); 
-		$z->addEmptyDir($dirname); 
-		xn_dir_to_zip($z, $extdir, strlen("$parentpath/")); 
-		$z->close();
-	} else {
-		
-		xn_unlink($zipfile);
-		include_once XIUNOPHP_PATH.'xn_zip_old.func.php';
-		xn_zip_old($zipfile, $extdir);
-	}
+// 依赖 PHP 官方 zip 扩展（PHP 8.6.1 标配），不再提供纯 PHP 降级实现。
+function xn_zip($zipfile, $extdir) {
+	$pathinfo = pathinfo($extdir);
+	$parentpath = $pathinfo['dirname'];
+	$dirname = $pathinfo['basename'];
+
+	xn_unlink($zipfile);
+	$z = new ZipArchive();
+	$z->open($zipfile, ZipArchive::CREATE);
+	$z->addEmptyDir($dirname);
+	xn_dir_to_zip($z, $extdir, strlen("$parentpath/"));
+	$z->close();
 }
 
 function xn_unzip($zipfile, $extdir) {
-	if(class_exists('ZipArchive')) {
-		$z = new ZipArchive;
-		if($z->open($zipfile) === TRUE) {
-			$z->extractTo($extdir);
-			$z->close();
-		}
-	} else {
-		include_once XIUNOPHP_PATH.'xn_zip_old.func.php';
-		xn_unzip_old($zipfile, $extdir);
+	$z = new ZipArchive();
+	if($z->open($zipfile) === TRUE) {
+		$z->extractTo($extdir);
+		$z->close();
 	}
-	
+
 	// 如果解压出来多了一层，则去掉一层。
 	// /path/dir1/dir1/a/b   ->   /path/dir1/a/b
-	
 	$extdirlast = substr(strrchr(substr($extdir, 0, -1), '/'), 1); // /path/dir1/ -> /dir1 -> dir1
 	$extdirp = substr(substr($extdir, 0, -1), 0, strpos($extdir, '/') + 1); // 上一级目录 /path/
 	if(is_dir($extdir.$extdirlast)) { // /path/dir1/dir1
 		$extdirtmp = substr($extdir, 0, -1).'__xn__tmp__dir__/'; // path/dir1__xn__tmp__dir__/
-		
 		rename(substr($extdir, 0, -1), substr($extdirtmp, 0, -1)); // rename('/path/dir1', '/path/dir1__xn__tmp__dir__');
 		rename($extdirtmp.$extdirlast, substr($extdir, 0, -1)); // rename('/path/dir1__xn__tmp__dir__/dir1', '/path/dir1');
-		
-		// 干掉临时目录
-		// rmdir($extdirtmp);
 	}
 }
 
@@ -52,12 +36,12 @@ function xn_dir_to_zip($z, $zippath, $prelen = 0) {
 	substr($zippath, -1) != '/' AND $zippath .= '/';
 	$filelist = glob($zippath."*");
 	foreach($filelist as $filepath) {
-		$localpath = substr($filepath, $prelen); 
-		if(is_file($filepath)) { 
-			$z->addFile($filepath, $localpath); 
-		} elseif(is_dir($filepath)) { 
-			$z->addEmptyDir($localpath); 
-			xn_dir_to_zip($z, $filepath, $prelen); 
+		$localpath = substr($filepath, $prelen);
+		if(is_file($filepath)) {
+			$z->addFile($filepath, $localpath);
+		} elseif(is_dir($filepath)) {
+			$z->addEmptyDir($localpath);
+			xn_dir_to_zip($z, $filepath, $prelen);
 		}
 	}
 }
@@ -78,8 +62,3 @@ function xn_zip_unwrap_path($zippath, $dirname = '') {
 		return array($zippath, '');
 	}
 }
-
-//xn_unzip('d:/test/yyy.zip', 'd:/test/yyy/');
-//xn_zip('d:/test/yyy.zip', 'd:/test/xxx/xxx');
-
-?>

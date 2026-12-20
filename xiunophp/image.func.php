@@ -29,7 +29,7 @@ function image_safe_name($filename, $dir) {
 	$s1 = preg_replace('#\W#', '_', $s1);
 	$s2 = preg_replace('#\W#', '_', $s2);
 	if(is_file($dir."$s1.$s2")) {
-		$newname = $s1.$time.rand(1, 1000).'.'.$s2;
+		$newname = $s1.$time.random_int(1, 1000).'.'.$s2;
 	} else {
 		$newname = "$s1.$s2";
 	}
@@ -44,7 +44,7 @@ function image_thumb_name($filename) {
 // 随即文件名
 function image_rand_name($k) {
 	$time = $_SERVER['time'];
-	return $time.'_'.rand(1000000000, 9999999999).'_'.$k;
+	return $time.'_'.random_int(1000000000, 9999999999).'_'.$k;
 }
 
 /*
@@ -99,7 +99,8 @@ function image_thumb($sourcefile, $destfile, $forcedwidth = 80, $forcedheight = 
 		return $return;
 	}
 
-	if(!function_exists('imagecreatefromjpeg')) {
+	// GD 扩展未启用时退化为原图复制（PHP 8.6 官方扩展检测）
+	if(!extension_loaded('gd')) {
 		copy($sourcefile, $destfile);
 		$return = array('filesize'=>filesize($destfile), 'width'=>$src_width, 'height'=>$src_height);
 		return $return;
@@ -186,7 +187,8 @@ function image_clip($sourcefile, $destfile, $clipx, $clipy, $clipwidth, $cliphei
 		}
 	}
 
-	if(!function_exists('imagecreatefromjpeg')) {
+	// GD 扩展未启用时退化为原图复制（PHP 8.6 官方扩展检测）
+	if(!extension_loaded('gd')) {
 		copy($sourcefile, $destfile);
 		return filesize($destfile);
 	}
@@ -216,7 +218,7 @@ function image_clip($sourcefile, $destfile, $clipx, $clipy, $clipwidth, $cliphei
 	imagejpeg($img_dst, $tmpfile, 100);
 	$n = filesize($tmpfile);
 	copy($tmpfile, $destfile);
-	is_file($tmpfile) && @unlink($tmpfile);
+	is_file($tmpfile) && unlink($tmpfile);
 	return $n;
 }
 
@@ -273,7 +275,7 @@ function image_safe_thumb($sourcefile, $id, $ext, $dir1, $forcedwidth, $forcedhe
 	$time = $_SERVER['time'];
 	$ip = $_SERVER['ip'];
 	$dir2 = image_set_dir($id, $dir1);
-	$filename = $randomname ? md5(rand(0, 1000000000).$time.$ip).$ext : $id.$ext;
+	$filename = $randomname ? md5(random_int(0, 1000000000).$time.$ip).$ext : $id.$ext;
 	$filepath = "$dir1$dir2/$filename";
 	$arr = image_thumb($sourcefile, $filepath, $forcedwidth, $forcedheight);
 	$arr['fileurl'] = "$dir2/$filename";

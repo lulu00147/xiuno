@@ -8,7 +8,7 @@ $plugins = array(); // 跟官方插件合并
 // 官方插件列表
 $official_plugins = array();
 
-define('PLUGIN_OFFICIAL_URL', DEBUG == 4 ? 'http://plugin.x.com/' : 'http://plugin.xiuno.com/');
+define('PLUGIN_OFFICIAL_URL', DEBUG == 4 ? 'https://plugin.x.com/' : 'https://plugin.xiuno.com/');
 
 // todo: 对路径进行处理 include _include(APP_PATH.'view/htm/header.inc.htm');
 $g_include_slot_kv = array();
@@ -17,7 +17,10 @@ function _include($srcfile) {
 	// 合并插件，存入 tmp_path
 	$len = strlen(APP_PATH);
 	$tmpfile = $conf['tmp_path'].substr(str_replace('/', '_', $srcfile), $len);
-	if(!is_file($tmpfile) || DEBUG > 1) {
+	clearstatcache(TRUE, $srcfile);
+	clearstatcache(TRUE, $tmpfile);
+	$stale = !is_file($tmpfile) || DEBUG > 1 || filemtime($srcfile) > filemtime($tmpfile);
+	if($stale) {
 		// 开始编译
 		$s = plugin_compile_srcfile($srcfile);
 		

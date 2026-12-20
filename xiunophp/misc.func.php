@@ -280,58 +280,6 @@ function pager($url, $totalnum, $page, $pagesize = 20) {
 	return $s;
 }
 
-/*
-// 用例：pages('user-list-{page}.htm', 100, 10, 5);
-function pages($url, $totalnum, $page, $pagesize = 20) {
-	$totalpage = ceil($totalnum / $pagesize);
-	if($totalpage < 2) return '';
-	$page = min($totalpage, $page);
-	$shownum = 5;	// 显示多少个页 * 2
-
-	$start = max(1, $page - $shownum);
-	$end = min($totalpage, $page + $shownum);
-
-	// 不足 $shownum，补全左右两侧
-	$right = $page + $shownum - $totalpage;
-	$right > 0 && $start = max(1, $start -= $right);
-	$left = $page - $shownum;
-	$left < 0 && $end = min($totalpage, $end -= $left);
-
-	$s = '';
-	$page != 1 && $s .= '<a href="'.str_replace('{page}', $page-1, $url).'">◀</a>';
-	if($start > 1) $s .= '<a href="'.str_replace('{page}', 1, $url).'">1 '.($start > 2 ? '... ' : '').'</a>';
-	for($i=$start; $i<=$end; $i++) {
-		if($i == $page) {
-			$s .= '<a href="'.str_replace('{page}', $i, $url).'" class="active">'.$i.'</a>';// active
-		} else {
-			$s .= '<a href="'.str_replace('{page}', $i, $url).'">'.$i.'</a>';
-		}
-	}
-	if($end != $totalpage) $s .= '<a href="'.str_replace('{page}', $totalpage, $url).'">'.($totalpage - $end > 1 ? '... ' : '').$totalpage.'</a>';
-	$page != $totalpage && $s .= '<a href="'.str_replace('{page}', $page+1, $url).'">▶</a>';
-	return $s;
-}
-
-// 简单的上一页，下一页，比较省资源，不用count(), 推荐使用。
-function simple_pages($url, $totalnum, $page, $pagesize = 20) {
-	$totalpage = ceil($totalnum / $pagesize);
-	if($totalpage < 2) return '';
-	$page = min($totalpage, $page);
-
-	$s = '';
-	$page > 1 AND $s .= '<a href="'.str_replace('{page}', $page-1, $url).'">上一页</a>';
-	$s .= " $page / $totalpage ";
-	$totalnum >= $pagesize AND $page != $totalpage AND $s .= '<a href="'.str_replace('{page}', $page+1, $url).'">下一页</a>';
-	return $s;
-}
-*/
-
-/*function page($page, $n, $pagesize) {
-	$total = ceil($n / $pagesize);
-	$total < 1 AND $total = 1;
-	return mid($page, 1, $total);
-}*/
-
 function mid($n, $min, $max) {
 	if($n < $min) return $min;
 	if($n > $max) return $max;
@@ -339,16 +287,9 @@ function mid($n, $min, $max) {
 }
 
 function humandate($timestamp, $lan = array()) {
-	$time = $_SERVER['time'];
-	$lang = $_SERVER['lang'];
-	
-	static $custom_humandate = NULL;
-	if($custom_humandate === NULL) $custom_humandate = function_exists('custom_humandate');
-	if($custom_humandate) return custom_humandate($timestamp, $lan);
-	
-	$seconds = $time - $timestamp;
-	$lan = empty($lang) ? $lan : $lang;
-	empty($lan) AND $lan = array(
+	$seconds = _SERVER('time') - $timestamp;
+	$lan = _SERVER('lang') ?: $lan;
+	if(!$lan) $lan = array(
 		'month_ago'=>'月前',
 		'day_ago'=>'天前',
 		'hour_ago'=>'小时前',
@@ -371,21 +312,11 @@ function humandate($timestamp, $lan = array()) {
 }
 
 function humannumber($num) {
-	
-	static $custom_humannumber = NULL;
-	if($custom_humannumber === NULL) $custom_humannumber = function_exists('custom_humannumber');
-	if($custom_humannumber) return custom_humannumber($num);
-	
 	$num > 100000 && $num = ceil($num / 10000).'万';
 	return $num;
 }
 
 function humansize($num) {
-	
-	static $custom_humansize = NULL;
-	if($custom_humansize === NULL) $custom_humansize = function_exists('custom_humansize');
-	if($custom_humansize) return custom_humansize($num);
-	
 	if($num > 1073741824) {
 		return number_format($num / 1073741824, 2, '.', '').'G';
 	} elseif($num > 1048576) {
@@ -397,56 +328,45 @@ function humansize($num) {
 	}
 }
 
-// 不安全的获取 IP 方式，在开启 CDN 的时候，如果被人猜到真实 IP，则可以伪造。
-function ip() {
-	$conf = _SERVER('conf');
-	$ip = '127.0.0.1';
-	if(empty($conf['cdn_on'])) {
-		$ip = _SERVER('REMOTE_ADDR');
-	} else {
-		if(isset($_SERVER['HTTP_CDN_SRC_IP'])) {
-			$ip = $_SERVER['HTTP_CDN_SRC_IP'];
-		} elseif(isset($_SERVER['HTTP_CLIENTIP'])) {
-			$ip = $_SERVER['HTTP_CLIENTIP'];
-		} elseif(isset($_SERVER['HTTP_CLIENT_IP'])) {
-			$ip = $_SERVER['HTTP_CLIENT_IP'];
-		} elseif(isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-			$ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-			$arr = array_filter(explode(',', $ip));
-			$ip = trim(end($arr));
-		} else {
-			$ip = _SERVER('REMOTE_ADDR');
-		}
-	}
-	return long2ip(ip2long($ip));
+// 校验 IPv4（用户表以 longip 存储，仅支持 IPv4）
+function ip_valid($ip): bool {
+	return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE;
 }
 
-// 安全获取用户IP，信任 CDN 发过来的 X-FORWARDED-FOR
-/*
+// IP 是否属于可信代理列表，支持 CIDR
+function ip_in_list($ip, array $list): bool {
+	if(!ip_valid($ip)) return FALSE;
+	$ipnum = ip2long($ip);
+	foreach($list as $item) {
+		$item = trim((string)$item);
+		if($item === $ip) return TRUE;
+		if(!str_contains($item, '/')) continue;
+		[$subnet, $bits] = explode('/', $item, 2);
+		$bits = (int)$bits;
+		if($bits < 1 || $bits > 32 || !ip_valid($subnet)) continue;
+		$mask = $bits === 32 ? 0xFFFFFFFF : (0xFFFFFFFF << (32 - $bits)) & 0xFFFFFFFF;
+		if((ip2long($subnet) & $mask) === ($ipnum & $mask)) return TRUE;
+	}
+	return FALSE;
+}
+
+// 仅在直连地址可信时采信 X-Forwarded-For，避免伪造客户端 IP
 function ip() {
 	global $conf;
-	$ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1'; // 如果有 CDN 的时候，为离服务器最近的 IP
-	if(empty($conf['cdn_ip']) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-		return $ip;
-	} else {
-		// 判断 cdnip 合法性，严格过滤 HTTP_X_FORWARDED_FOR
-		// X-Forwarded-For: client1, proxy1, proxy2, ...
-		// 离服务器最最近的为最后一个 proxy2，应该在 $conf['cdn_ip'] 当中才安全可信
-		foreach($conf['cdn_ip'] as $cdnip) {
-			$pos1 = strrpos($cdnip, '.');
-			$pos2 = strrpos($ip, '.');
-			// 合法 CDN IP 段
-			if($ip == $cdnip || ($pos1 == $pos2 && substr($cdnip, $pos1) == '.*' && substr($cdnip, 0, $pos1) == substr($ip, 0, $pos2))) {
-				$userips = !empty($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['HTTP_X_REAL_IP'];
-				if(empty($userips)) return $ip; // 此处 CDN 未转发 userip，有错误，可能需要记录日志
-				$arr = array_values(array_filter(explode(',', $userips)));
-				return long2ip(ip2long(end($arr)));
-			}
-		}
-		return $ip;
+	$remote = (string)_SERVER('REMOTE_ADDR');
+	if(!ip_valid($remote)) $remote = '127.0.0.1';
+
+	$trusted = (array)array_value($conf, 'trusted_proxy', array());
+	if(empty($conf['cdn_on']) || empty($trusted) || !ip_in_list($remote, $trusted)) return $remote;
+
+	$chain = explode(',', (string)_SERVER('HTTP_X_FORWARDED_FOR'));
+	// XFF: client, proxy1, proxy2 ... 自右向左跳过可信代理，首个不可信地址即客户端
+	for($i = count($chain) - 1; $i >= 0; $i--) {
+		$ip = trim($chain[$i]);
+		if(ip_valid($ip) && !ip_in_list($ip, $trusted)) return $ip;
 	}
+	return $remote;
 }
-*/
 
 // 日志记录
 function xn_log($s, $file = 'error') {
@@ -464,7 +384,7 @@ function xn_log($s, $file = 'error') {
 	$s = str_replace(array("\r\n", "\n", "\t"), ' ', $s);
 	$s = "<?php exit;?>\t$mtime\t$ip\t$url\t$uid\t$s\r\n";
 	
-	@error_log($s, 3, $logpath."/$file.php");
+	error_log($s, 3, $logpath."/$file.php");
 }
 
 /*
@@ -620,7 +540,7 @@ function http_get($url, $cookie = '', $timeout = 30, $times = 3) {
 //			'CN_match'      => 'secure.example.com'
 //		)
 //	);
-	if(substr($url, 0, 8) == 'https://') {
+	if(str_starts_with($url, 'https://')) {
 		return https_get($url, $cookie, $timeout, $times);
 	}
 	$arr = array(
@@ -638,7 +558,7 @@ function http_get($url, $cookie = '', $timeout = 30, $times = 3) {
 }
 
 function http_post($url, $post = '', $cookie='', $timeout = 30, $times = 3) {
-	if(substr($url, 0, 8) == 'https://') {
+	if(str_starts_with($url, 'https://')) {
 		return https_post($url, $post, $cookie, $timeout, $times);
 	}
 	is_array($post) AND $post = http_build_query($post);
@@ -652,105 +572,83 @@ function http_post($url, $post = '', $cookie='', $timeout = 30, $times = 3) {
 }
 
 function https_get($url, $cookie = '', $timeout = 30, $times = 1) {
-	if(substr($url, 0, 7) == 'http://') {
+	if(str_starts_with($url, 'http://')) {
 		return http_get($url, $cookie, $timeout, $times);
 	}
 	return https_post($url, '', $cookie, $timeout, $times, 'GET');
 }
 
 function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $method = 'POST') {
-	if(substr($url, 0, 7) == 'http://') {
+	if(str_starts_with($url, 'http://')) {
 		return http_post($url, $post, $cookie, $timeout, $times);
 	}
 	is_array($post) AND $post = http_build_query($post);
 	is_array($cookie) AND $cookie = http_build_query($cookie);
-	$w = stream_get_wrappers();
-	$allow_url_fopen = strtolower(ini_get('allow_url_fopen'));
-	$allow_url_fopen = (empty($allow_url_fopen) || $allow_url_fopen == 'off') ? 0 : 1;
-	if(extension_loaded('openssl') && in_array('https', $w) && $allow_url_fopen) {
-		$stream = stream_context_create(array('http' => array('header' => "Content-type: application/x-www-form-urlencoded\r\nx-requested-with: XMLHttpRequest\r\nCookie: $cookie\r\n", 'method' => $method, 'content' => $post, 'timeout' => $timeout)));
-		$s = file_get_contents($url, false, $stream, 0, 4096000);
-		return $s;
-	} elseif (!function_exists('curl_init')) {
-		return xn_error(-1, 'server not installed curl.');
-	}
-	$ch = curl_init();
-	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-	curl_setopt($ch, CURLOPT_HEADER, 2); // 1/2
-	curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-type: application/x-www-form-urlencoded', 'x-requested-with: XMLHttpRequest'));
-	curl_setopt($ch, CURLOPT_URL, $url);
-	curl_setopt($ch, CURLOPT_USERAGENT, _SERVER('HTTP_USER_AGENT'));
-	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0); // 对认证证书来源的检查
-	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2); // 从证书中检查SSL加密算法是否存在，默认可以省略
-	if($method == 'POST') {
-		curl_setopt($ch, CURLOPT_POST, 1);
-		curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-	}
-	$header = array('Content-type: application/x-www-form-urlencoded', 'X-Requested-With: XMLHttpRequest');
-	if($cookie) {
-		$header[] = "Cookie: $cookie";
-	}
-	curl_setopt($ch, CURLOPT_HTTPHEADER, $header);
-	
-	!ini_get('open_basedir') && curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1); // 使用自动跳转, open_basedir 下不允许
-	curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-	$data = curl_exec($ch);
-	if(curl_errno($ch)) {
-		return xn_error(-1, 'Errno'.curl_error($ch));
-	}
-	if(!$data) {
-		return '';
-	}
 
-	list($header, $data) = explode("\r\n\r\n", $data);
-	$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-	if($http_code == 301 || $http_code == 302) {
-		$matches = array();
-		preg_match('/Location:(.*?)\n/', $header, $matches);
-		$url = trim(array_pop($matches));
-		curl_setopt($ch, CURLOPT_URL, $url);
-		curl_setopt($ch, CURLOPT_HEADER, false);
+	$header = array('X-Requested-With: XMLHttpRequest');
+	if($cookie) $header[] = 'Cookie: '.$cookie;
+
+	$data = FALSE;
+	$err = '';
+	while($times-- > 0) {
+		$ch = curl_init($url);
+		curl_setopt_array($ch, array(
+			CURLOPT_RETURNTRANSFER => TRUE,
+			CURLOPT_HEADER => FALSE,
+			CURLOPT_HTTPHEADER => $header,
+			CURLOPT_USERAGENT => (string)_SERVER('HTTP_USER_AGENT'),
+			CURLOPT_SSL_VERIFYPEER => TRUE,
+			CURLOPT_SSL_VERIFYHOST => 2,
+			CURLOPT_FOLLOWLOCATION => !ini_get('open_basedir'),
+			CURLOPT_MAXREDIRS => 5,
+			CURLOPT_TIMEOUT => $timeout,
+			CURLOPT_CONNECTTIMEOUT => $timeout,
+		));
+		if($method === 'POST' && $post !== '') {
+			curl_setopt($ch, CURLOPT_POST, TRUE);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+		}
 		$data = curl_exec($ch);
+		if($data === FALSE) $err = curl_error($ch);
+		curl_close($ch);
+		if($data !== FALSE) break;
 	}
-	return $data;
+	return $data === FALSE ? xn_error(-1, 'curl error: '.$err) : $data;
 }
 
-// 多线程抓取数据，需要CURL支持，一般在命令行下执行，此函数收集于互联网，由 xiuno 整理，经过测试，会导致 CPU 100%。
-function http_multi_get($urls) {
-	// 如果不支持，则转为单线程顺序抓取
-	$data = array();
-	if(!function_exists('curl_multi_init')) {
-		foreach($urls as $k=>$url) {
-			$data[$k] = https_get($url);
-		}
-		return $data;
+// 并发抓取数据，依赖官方 curl 扩展，一般在命令行下执行。
+function http_multi_get($urls, $timeout = 3) {
+	$data = array_fill_keys(array_keys($urls), FALSE);
+	if(!$urls) return $data;
+
+	$multi = curl_multi_init();
+	$conn = array();
+	foreach($urls as $i => $url) {
+		$ch = curl_init($url);
+		curl_setopt_array($ch, array(
+			CURLOPT_RETURNTRANSFER => TRUE,
+			CURLOPT_CONNECTTIMEOUT => $timeout,
+			CURLOPT_TIMEOUT => $timeout,
+			CURLOPT_FOLLOWLOCATION => TRUE,
+		));
+		curl_multi_add_handle($multi, $ch);
+		$conn[$i] = $ch;
 	}
 
-	$multi_handle = curl_multi_init();
-	foreach ($urls as $i => $url) {
-		$conn[$i] = curl_init($url);
-		curl_setopt($conn[$i], CURLOPT_RETURNTRANSFER, 1);
-		$timeout = 3;
-		curl_setopt($conn[$i], CURLOPT_CONNECTTIMEOUT, $timeout); // 超时 seconds
-		curl_setopt($conn[$i], CURLOPT_FOLLOWLOCATION, 1);
-		//curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1);
-		curl_multi_add_handle($multi_handle, $conn[$i]);
-	}
+	// PHP 8 下 curl_multi_exec() 不再返回 CURLM_CALL_MULTI_PERFORM，只需按 active 循环。
 	do {
-		$mrc = curl_multi_exec($multi_handle, $active);
-	} while ($mrc == CURLM_CALL_MULTI_PERFORM);
-	
-	while($active and $mrc == CURLM_OK) {
-		if(curl_multi_select($multi_handle) != - 1) {
-			do {
-				$mrc = curl_multi_exec($multi_handle, $active);
-			} while ($mrc == CURLM_CALL_MULTI_PERFORM);
+		$status = curl_multi_exec($multi, $active);
+		if($active && curl_multi_select($multi) === -1) {
+			usleep(100); // 无描述符时短暂休眠，避免 CPU 空转
 		}
+	} while($status === CURLM_OK && $active > 0);
+
+	foreach($conn as $i => $ch) {
+		$data[$i] = curl_multi_getcontent($ch);
+		curl_multi_remove_handle($multi, $ch);
+		curl_close($ch);
 	}
-	foreach($urls as $i => $url) {
-		$data[$i] = curl_multi_getcontent($conn[$i]);
-		curl_multi_remove_handle($multi_handle, $conn[$i]);
-	}
+	curl_multi_close($multi);
 	return $data;
 }
 
@@ -1136,8 +1034,8 @@ function xn_rand($n = 16) {
 	$len = strlen($str);
 	$return = '';
 	for($i=0; $i<$n; $i++) {
-		$r = mt_rand(1, $len);
-		$return .= $str[$r - 1];
+		$r = random_int(0, $len - 1);
+		$return .= $str[$r];
 	}
 	return $return;
 }

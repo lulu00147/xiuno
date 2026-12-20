@@ -34,53 +34,38 @@ $include_model_files = array (
 // hook model_inc_include_before.php
 
 if(DEBUG) {
-	foreach ($include_model_files as $model_files) {
-		include _include($model_files);
+	foreach($include_model_files as $model_file) {
+		include _include($model_file);
 	}
 } else {
-	
 	$model_min_file = $conf['tmp_path'].'model.min.php';
-	$isfile = is_file($model_min_file);
-	if(!$isfile) {
-		$s = '';
-		foreach($include_model_files as $model_files) {
-			
-			// 压缩后不利于调试，有时候碰到未结束的 php 标签，会暴 500 错误
-			//$s .= php_strip_whitespace(_include($model_files));
-
-			$t = file_get_contents(_include($model_files));
-			$t = trim($t);
-			$t = ltrim($t, '<?php');
-			$t = rtrim($t, '?>');
-			$s .= "<?php\r\n".$t."\r\n?>";
-
+	$rebuild = !is_file($model_min_file);
+	if(!$rebuild) {
+		clearstatcache(TRUE, $model_min_file);
+		$mtime = filemtime($model_min_file);
+		foreach($include_model_files as $model_file) {
+			clearstatcache(TRUE, $model_file);
+			if(filemtime($model_file) > $mtime) {
+				$rebuild = TRUE;
+				break;
+			}
 		}
-		$r = file_put_contents($model_min_file, $s);
-		unset($s);
+	}
+	if($rebuild) {
+		$s = '';
+		foreach($include_model_files as $model_file) {
+			$t = file_get_contents(_include($model_file));
+			$t = trim($t);
+			$t = preg_replace('/^<\?php/', '', $t, 1);
+			$t = preg_replace('/\?>$/', '', $t, 1);
+			$s .= "<?php\r\n".$t."\r\n?>\r\n"; // 每段独立闭合，避免文件内联的闭合标签破坏拼接
+		}
+		file_put_contents($model_min_file, $s);
+		unset($s, $t);
 	}
 	include $model_min_file;
 }
 
 // hook model_inc_end.php
-
-
-
-
-
-
-
-
-
-/*
-function xn_php_strip_whitespace($file) {
-	$s = php_strip_whitespace($file);
-	if(substr($s, 0, 5) == '<?php') {
-		$s = substr($s, 5);
-	}
-	if(substr($s, -2) == '?>') {
-		$s = substr($s, 0, -2);
-	}
-	return $s;
-}*/
 
 ?>
