@@ -2,9 +2,12 @@
 
 // hook model_runtime_start.php
 
+// 上次落库的 runtime 快照：仅当数据变化时才写入，避免每个 GET 请求都 REPLACE 一次缓存表
+$g_runtime_saved = NULL;
+
 function runtime_init() {
 	// hook model_runtime_init_start.php
-	global $conf;
+	global $conf, $runtime, $g_runtime_saved;
 	$runtime = cache_get('runtime'); // 实时运行的数据，初始化！
 	if($runtime === NULL || !isset($runtime['users'])) {
 		$runtime = array();
@@ -22,6 +25,7 @@ function runtime_init() {
 		cache_set('runtime', $runtime);
 		
 	}
+	$g_runtime_saved = $runtime;
 	// hook model_runtime_init_end.php
 	return $runtime;
 }
@@ -57,11 +61,13 @@ function runtime_delete($k) {
 
 function runtime_save() {
 	// hook model_runtime_save_start.php
-	global $runtime;
+	global $runtime, $g_runtime_saved;
+	if(!is_array($runtime) || $runtime === $g_runtime_saved) return;
 	
-	function_exists('chdir') AND chdir(APP_PATH);
+	chdir(APP_PATH);
 	
 	$r = cache_set('runtime', $runtime);
+	$r !== FALSE AND $g_runtime_saved = $runtime;
 	
 	// hook model_runtime_save_end.php
 }

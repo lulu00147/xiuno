@@ -6,18 +6,17 @@ function get_env(&$env, &$write) {
 	$env['os']['current'] = PHP_OS;
 	$env['os']['need'] = lang('unix_like');
 	$env['os']['status'] = 1;
-	// glob gzip
-	//$env['os']['disable'] = 1;
 
 	$env['php_version']['name'] = lang('php_version');
 	$env['php_version']['must'] = TRUE;
 	$env['php_version']['current'] = PHP_VERSION;
-	$env['php_version']['need'] = '8.6';
-	$env['php_version']['status'] = version_compare(PHP_VERSION, '8.6', '>=');
+	$env['php_version']['need'] = '8.6.1';
+	$env['php_version']['status'] = version_compare(PHP_VERSION, '8.6.1', '>=');
 
 	// 目录可写
 	$writedir = array(
 		'../conf/',
+		'../db/',
 		'../log/',
 		'../tmp/',
 		'../upload/',
@@ -34,15 +33,20 @@ function install_sql_file($sqlfile) {
 	global $errno, $errstr;
 	$s = file_get_contents($sqlfile);
 	$s = str_replace(";\r\n", ";\n", $s);
-	//$s = preg_replace('/#(.*?)\r\n/i', "", $s);
 	$arr = explode(";\n", $s);
-	foreach ($arr as $sql) {
+	// SQLite 支持事务内 DDL，整包安装合并为一次提交
+	db_begin() === FALSE AND message(-1, "开启事务失败: $errstr (errno: $errno)");
+	foreach($arr as $sql) {
 		$sql = trim($sql);
-		if(empty($sql)) continue;
-		db_exec($sql) === FALSE AND message(-1, "sql: $sql, errno: $errno, errstr: $errstr");
+		if($sql === '') continue;
+		if(db_exec($sql) === FALSE) {
+			$e_errno = $errno;
+			$e_errstr = $errstr;
+			db_rollback();
+			message(-1, "sql: $sql, errno: $e_errno, errstr: $e_errstr");
+		}
 	}
+	db_commit() === FALSE AND message(-1, "提交事务失败: $errstr (errno: $errno)");
 }
-
-
 
 ?>

@@ -2,7 +2,7 @@
 
 /*
 	XiunoPHP 4.0 只是定义了一些函数和全局变量，方便使用，并没有要求如何组织代码。
-	采用静态语言编程风格，有利于 Zend 引擎的编译和 OPCache 缓存，要求 PHP 8.6
+	采用静态语言编程风格，有利于 Zend 引擎的编译和 OPCache 缓存，要求 PHP 8.6.1
 	1. 禁止使用 eval(), 正则表达式 e 修饰符
 	2. 尽量避免 autoload
 	3. 尽量避免 $$var 多重变量
@@ -14,13 +14,13 @@
 !defined('APP_PATH') AND define('APP_PATH', './');
 !defined('XIUNOPHP_PATH') AND define('XIUNOPHP_PATH', dirname(__FILE__).'/');
 
-function_exists('ini_set') AND ini_set('display_errors', DEBUG ? '1' : '0');
+ini_set('display_errors', DEBUG ? '1' : '0');
 error_reporting(DEBUG ? E_ALL : 0);
 $starttime = microtime(1);
 $time = time();
 
-// 头部，判断是否运行在命令行下
-define('IN_CMD', !empty($_SERVER['SHELL']) || empty($_SERVER['REMOTE_ADDR']));
+// 头部，判断是否运行在命令行下（以官方 SAPI 为准，避免伪造 REMOTE_ADDR 绕过）
+define('IN_CMD', PHP_SAPI === 'cli');
 if(IN_CMD) {
 	!isset($_SERVER['REMOTE_ADDR']) AND $_SERVER['REMOTE_ADDR'] = '';
 	!isset($_SERVER['REQUEST_URI']) AND $_SERVER['REQUEST_URI'] = '';
@@ -36,15 +36,10 @@ if(IN_CMD) {
 
 // ----------------------------------------------------------> db cache class
 
-include XIUNOPHP_PATH.'db_pdo_mysql.class.php';
-include XIUNOPHP_PATH.'db_mysql.class.php';
 include XIUNOPHP_PATH.'db_pdo_sqlite.class.php';
-include XIUNOPHP_PATH.'cache_apc.class.php';
 include XIUNOPHP_PATH.'cache_memcached.class.php';
-include XIUNOPHP_PATH.'cache_mysql.class.php';
+include XIUNOPHP_PATH.'cache_db.class.php';
 include XIUNOPHP_PATH.'cache_redis.class.php';
-include XIUNOPHP_PATH.'cache_xcache.class.php';
-include XIUNOPHP_PATH.'cache_yac.class.php';
 
 // ----------------------------------------------------------> 全局函数
 
@@ -115,13 +110,7 @@ $_SERVER['ajax'] = $ajax;
 $db = !empty($conf['db']) ? db_new($conf['db']) : NULL;
 //$db AND $db->errno AND xn_message(-1, $db->errstr); // 安装的时候检测过了，不必每次都检测。但是要考虑环境移植。
 
-$conf['cache']['mysql']['db'] = $db; // 这里直接传 $db，复用 $db；如果传配置文件，会产生新链接。
-$cache = !empty($conf['cache']) ? cache_new($conf['cache']) : NULL;
-unset($conf['cache']['mysql']['db']); // 用完清除，防止保存到配置文件
-//$cache AND $cache->errno AND xn_message(-1, $cache->errstr);
-
-// 对 key 进行安全保护，Xiuno 专用扩展
-!empty($conf) AND (function_exists('xiuno_key') ? ($conf['auth_key'] = xiuno_key()) : NULL);
+$cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 
 $_SERVER['db'] = $db;
 $_SERVER['cache'] = $cache;

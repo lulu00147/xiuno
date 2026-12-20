@@ -1,19 +1,19 @@
 <?php
 
-function cache_new($cacheconf) {
+function cache_new($cacheconf, $db = NULL) {
 	// 缓存初始化，这里并不会产生连接！在真正使用的时候才连接。
 	// 这里采用最笨拙的方式而不采用 new $classname 的方式，有利于 opcode 缓存。
 	if($cacheconf && !empty($cacheconf['enable'])) {
-		switch ($cacheconf['type']) {
+		$type = $cacheconf['type'] ?? '';
+		switch ($type) {
 			case 'redis': 	  $cache = new cache_redis($cacheconf['redis']); 	     break;
 			case 'memcached': $cache = new cache_memcached($cacheconf['memcached']); break;
-			case 'pdo_mysql': 	  
-			case 'mysql': 	  
-					$cache = new cache_mysql($cacheconf['mysql']); break;
-			case 'xcache': 	  $cache = new cache_xcache($cacheconf['xcache']); 	break;
-			case 'apc': 	  $cache = new cache_apc($cacheconf['apc']); 	break;
-			case 'yac': 	  $cache = new cache_yac($cacheconf['yac']); 	break;
-			default: return xn_error(-1, '不支持的 cache type:'.$cacheconf['type']);
+			case 'db':
+				$conf = $cacheconf['db'] ?? array();
+				$db AND $conf['db'] = $db;
+				$cache = new cache_db($conf);
+				break;
+			default: return xn_error(-1, '不支持的 cache type:'.$type);
 		}
 		return $cache;
 	}

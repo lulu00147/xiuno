@@ -68,8 +68,12 @@ function thread_create($arr, &$pid) {
 	
 	// hook model_thread_create_start.php
 	
+	if(db_begin() === FALSE) return FALSE;
 	$pid = post__create($post, $gid);
-	if($pid === FALSE) return FALSE;
+	if($pid === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
 	
 	// 创建主题
 	$thread = array (
@@ -87,7 +91,7 @@ function thread_create($arr, &$pid) {
 	
 	$tid = thread__create($thread);
 	if($tid === FALSE) {
-		post__delete($pid);
+		db_rollback();
 		return FALSE;
 	}
 	// 板块总数+1, 用户发帖+1
@@ -112,6 +116,11 @@ function thread_create($arr, &$pid) {
 	
 	// 更新板块信息。
 	forum_list_cache_delete();
+	
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
 	
 	// hook model_thread_create_end.php
 	
@@ -161,8 +170,7 @@ function thread_inc_views($tid, $n = 1) {
 	if(!$conf['update_views_on']) return TRUE;
 	$tid = intval($tid);
 	$n = intval($n);
-	$sqladd = !in_array($conf['cache']['type'], array('mysql', 'pdo_mysql')) ? '' : ' LOW_PRIORITY';
-	$r = db_exec("UPDATE$sqladd `{$tablepre}thread` SET views=views+$n WHERE tid='$tid'");
+	$r = db_exec_params("UPDATE `{$tablepre}thread` SET views=views+? WHERE tid=?", array($n, $tid));
 	// hook model_thread_inc_views_end.php
 	return $r;
 }
@@ -178,7 +186,7 @@ function thread_read($tid) {
 // 从缓存中读取，避免重复从数据库取数据，主要用来前端显示，可能有延迟。重要业务逻辑不要调用此函数，数据可能不准确，因为并没有清理缓存，针对 request 生命周期有效。
 function thread_read_cache($tid) {
 	// hook model_thread_read_cache_start.php
-	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/xcache/apc/
+	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/redis/
 	if(isset($cache[$tid])) return $cache[$tid];
 	$cache[$tid] = thread_read($tid);
 	// hook model_thread_read_cache_end.php
@@ -317,7 +325,7 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 function thread_find_by_keyword($keyword) {
 	// hook model_thread_find_by_keyword_start.php
 	$threadlist = db_find('thread', array('subject'=>array('LIKE'=>$keyword)), array(), 1, 60);
-	$threadlist = arrlist_multisort($threadlist, 'tid', FALSE); // 用 PHP 排序，mysql 排序消耗太大。
+	$threadlist = arrlist_multisort($threadlist, 'tid', FALSE); // 用 PHP 排序，避免数据库排序消耗。
 	if($threadlist) {
 		foreach ($threadlist as &$thread) {
 			thread_format($thread);
@@ -429,13 +437,19 @@ function thread_list_access_filter(&$threadlist, $gid) {
 
 function thread_find_by_tids($tids, $order = array()) {
 	// hook model_thread_find_by_tids_start.php
-	//$start = ($page - 1) * $pagesize;
-	//$tids = array_slice($tids, $start, $pagesize);
-	if(!$tids) return array();
-	$threadlist = db_find('thread', array('tid'=>$tids), $order, 1, 1000, 'tid');
-	if($threadlist) foreach($threadlist as &$thread) thread_format($thread);
+	$tids = is_array($tids) ? $tids : explode(',', (string)$tids);
+	$tids = array_values(array_unique(array_filter(array_map('intval', $tids))));
+	if(empty($tids)) return array();
+
+	// 分批查询，避免超过单批上限时静默截断
+	$threadlist = array();
+	foreach(array_chunk($tids, 500) as $chunk) {
+		$list = db_find('thread', array('tid'=>$chunk), $order, 1, 500, 'tid');
+		foreach($list as $thread) $threadlist[$thread['tid']] = $thread;
+	}
+	foreach($threadlist as &$thread) thread_format($thread);
 	// hook model_thread_find_by_tids_end.php
-	return $threadlist;
+	return array_values($threadlist);
 }
 
 // 查找 lastpid

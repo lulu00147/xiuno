@@ -3,42 +3,26 @@
 /*
 
 	Xiuno BBS 4.0 配置文件
-	支持多台 DB，主从配置好以后，xn 会自动根据 SQL 读写分离。
-	支持各种 cache，本机 apc/xcache, 网络: redis/memcached/mysql
+	默认使用 SQLite（单文件、WAL 模式、synchronous=NORMAL），无需额外数据库服务。
+	SQLite 文件位于 db/ 目录，Apache 已由 db/.htaccess 禁止访问，Nginx 请自行 deny /db/。
+	高流量站点建议把 cache.type 改为 redis 或 memcached，避免缓存写入与业务争用同一个 SQLite 写锁。
 	支持 CDN，如果前端开启了 CDN 请设置 cdn_on=>1, 否则获取 IP 会不准确 
 	支持临时目录设置，独立 Linux 主机，可以设置为 /dev/shm 通过内存加速
 */
 return array (
 	'db' => array (
-		'type' => 'pdo_mysql',
-		'mysql' => array (
+		'type' => 'pdo_sqlite',
+		'pdo_sqlite' => array (
 			'master' => array (
-				'host' => 'localhost',
-				'user' => 'root',
-				'password' => 'root',
-				'name' => 'test',
+				'host' => './db/xiuno.sqlite',	// SQLite 文件路径（相对路径基于 APP_PATH）
 				'tablepre' => 'bbs_',
-				'charset' => 'utf8mb4',
-				'engine' => 'innodb',
-			),
-			'slaves' => array (),
-		),
-		'pdo_mysql' => array (
-			'master' => array (
-				'host' => 'localhost',
-				'user' => 'root',
-				'password' => 'root',
-				'name' => 'test',
-				'tablepre' => 'bbs_',
-				'charset' => 'utf8mb4',
-				'engine' => 'innodb',
 			),
 			'slaves' => array (),
 		),
 	),
 	'cache' => array (
 		'enable' => true,
-		'type' => 'mysql',
+		'type' => 'db',
 		'memcached' => array (
 			'host' => 'localhost',
 			'port' => '11211',
@@ -49,16 +33,7 @@ return array (
 			'port' => '6379',
 			'cachepre' => 'bbs_',
 		),
-		'xcache' => array (
-			'cachepre' => 'bbs_',
-		),
-		'yac' => array (
-			'cachepre' => 'bbs_',
-		),
-		'apc' => array (
-			'cachepre' => 'bbs_',
-		),
-		'mysql' => array (
+		'db' => array (
 			'cachepre' => 'bbs_',
 		),
 	),
@@ -91,17 +66,18 @@ return array (
 	'cache_thread_list_pages' => 10,
 	'online_update_span' => 120,	// 在线更新频度，大站设置的长一些
 	'online_hold_time' => 3600,	// 在线的时间
-	'session_delay_update' => 0,
+	'session_delay_update' => 60,	// 会话低优先级字段（last_date/url/fid）最多每 60 秒落库一次，期间无变化则不写库
 	'upload_image_width' => 927,	// 上传图片自动缩略的最大宽度
 	'order_default' => 'lastpid',
 	'attach_dir_save_rule' => 'Ymd',	// 附件存放规则，附件多用：Ymd，附件少：Ym
 	
-	'update_views_on' => 1,
+	'update_views_on' => 0,		// 浏览计数默认关闭（每次浏览一次 UPDATE）；需要时改为 1
 	'user_create_on' => 0,
 	
 	'admin_bind_ip' => 0,		// 后台是否绑定 IP
 	
 	'cdn_on' => 0,
+	'trusted_proxy' => array(),	// 可信反向代理 IP/CIDR，未配置时不信任 X-Forwarded-For
 	
 	/* 支持多种 URL 格式：
 		0: ?thread-create-1.htm

@@ -50,11 +50,6 @@ if(empty($action)) {
 		!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = 'zh-cn';
 		setcookie('lang', $_lang);
 
-		//$conf['lang'] = $_lang;
-		//xn_copy(APP_PATH.'./conf/conf.default.php', APP_PATH.'./conf/conf.backup.php');
-		//$r = file_replace_var(APP_PATH.'conf/conf.default.php', array('lang'=>$_lang));
-		//$r === FALSE AND message(-1, jump(lang('please_set_conf_file_writable'), ''));
-
 		http_location('index.php?action=license');
 	}
 
@@ -80,108 +75,48 @@ if(empty($action)) {
 
 	if($method == 'GET') {
 
-		$succeed = 1;
-		$pdo_mysql_support = extension_loaded('pdo_mysql');
+		!extension_loaded('pdo_sqlite') AND message(-1, lang('evn_not_support_php_sqlite'));
 
-		!$pdo_mysql_support AND message(-1, lang('evn_not_support_php_mysql'));
+		$succeed = 1;
+		$path = './db/xiuno.sqlite';
 
 		include INSTALL_PATH."view/htm/db.htm";
 
 	} else {
 
-		$type = 'pdo_mysql';
-		$engine = param('engine');
-		$host = param('host');
-		$name = param('name');
-		$user = param('user');
-		$password = param('password', '', FALSE);
-
 		$adminemail = param('adminemail');
 		$adminuser = param('adminuser');
 		$adminpass = param('adminpass');
 
-		empty($host) AND message('host', lang('dbhost_is_empty'));
-		empty($name) AND message('name', lang('dbname_is_empty'));
-		empty($user) AND message('user', lang('dbuser_is_empty'));
 		empty($adminuser) AND message('adminuser', lang('adminuser_is_empty'));
 		empty($adminpass) AND message('adminpass', lang('adminpass_is_empty'));
 		empty($adminemail) AND message('adminemail', lang('adminemail_is_empty'));
 
+		$path = trim((string)param('path'));
+		empty($path) AND message('path', lang('dbpath_is_empty'));
 
-
-		// 设置超时尽量短一些
-		//set_time_limit(60);
-		ini_set('mysql.connect_timeout',  5);
-		ini_set('default_socket_timeout', 5);
-
-		$conf['db']['type'] = $type;
-		$conf['db']['mysql']['master']['host'] = $host;
-		$conf['db']['mysql']['master']['name'] = $name;
-		$conf['db']['mysql']['master']['user'] = $user;
-		$conf['db']['mysql']['master']['password'] = $password;
-		$conf['db']['mysql']['master']['engine'] = $engine;
-		$conf['db']['pdo_mysql']['master']['host'] = $host;
-		$conf['db']['pdo_mysql']['master']['name'] = $name;
-		$conf['db']['pdo_mysql']['master']['user'] = $user;
-		$conf['db']['pdo_mysql']['master']['password'] = $password;
-		$conf['db']['pdo_mysql']['master']['engine'] = $engine;
+		$conf['db'] = array(
+			'type' => 'pdo_sqlite',
+			'pdo_sqlite' => array(
+				'master' => array('host' => $path, 'tablepre' => 'bbs_'),
+				'slaves' => array(),
+			),
+		);
 
 		$_SERVER['db'] = $db = db_new($conf['db']);
-		// 此处可能报错
-		$r = db_connect($db);
-		if($r === FALSE) {
-			if($errno == 1049 || $errno == 1045) {
-				if(strpos($host, ':') !== FALSE) {
-					$arr = explode(':', $host);
-					$host = $arr[0];
-					$port = $arr[1];
-				} else {
-					//$host = $host;
-					$port = 3306;
-				}
-				try {
-					$attr = array(
-						PDO::ATTR_TIMEOUT => 5,
-						//PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
-					);
-					$link = new PDO("mysql:host=$host;port=$port", $user, $password, $attr);
-					$r = $link->exec("CREATE DATABASE `$name`");
-					if($r === FALSE) {
-						$error = $link->errorInfo();
-						$errno = $error[1];
-						$errstr = $error[2];
-					}
-				} catch (PDOException $e) {
-					$errno = $e->getCode();
-					$errstr = $e->getMessage();
-				}
-			}
-			if($r === FALSE) {
-				message(-1, "$errstr (errno: $errno)");
-			}
-		}
-
-		$conf['cache']['mysql']['db'] = $db; // 这里直接传 $db，复用 $db；如果传配置文件，会产生新链接。
-		$_SERVER['cache'] = $cache = !empty($conf['cache']) ? cache_new($conf['cache']) : NULL;
-
-		// 设置引擎的类型
-		if($engine == 'innodb') {
-			$db->innodb_first = TRUE;
-		} else {
-			$db->innodb_first = FALSE;
-		}
+		db_connect($db) === FALSE AND message(-1, "$errstr (errno: $errno)");
 
 		// 连接成功以后，开始建表，导数据。
+		install_sql_file(INSTALL_PATH.'install_sqlite.sql');
 
-		install_sql_file(INSTALL_PATH.'install.sql');
+		// 缓存复用当前数据库连接
+		$_SERVER['cache'] = $cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 
 		// 初始化
 		copy(APP_PATH.'conf/conf.default.php', APP_PATH.'conf/conf.php');
 
 		// 管理员密码
-		$salt = xn_rand(16);
-		$password = md5(md5($adminpass).$salt);
-		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>$password, 'salt'=>$salt, 'create_date'=>$time, 'create_ip'=>$longip);
+		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>user_password_hash($adminpass), 'salt'=>'', 'create_date'=>$time, 'create_ip'=>$longip);
 		db_update('user', array('uid'=>1), $update);
 
 		$replace = array();
@@ -207,6 +142,7 @@ if(empty($action)) {
 
 		forum_update(1, array('name'=>lang('default_forum_name'), 'brief'=>lang('default_forum_brief')));
 
+		xn_mkdir(APP_PATH.'upload', 0777);
 		xn_mkdir(APP_PATH.'upload/tmp', 0777);
 		xn_mkdir(APP_PATH.'upload/attach', 0777);
 		xn_mkdir(APP_PATH.'upload/avatar', 0777);

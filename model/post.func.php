@@ -53,8 +53,12 @@ function post_create($arr, $fid, $gid) {
 	
 	// hook model_post_create_start.php
 	
+	if(db_begin() === FALSE) return FALSE;
 	$pid = post__create($arr, $gid);
-	if(!$pid) return $pid;
+	if(!$pid) {
+		db_rollback();
+		return $pid;
+	}
 	
 	$tid = $arr['tid'];
 	$uid = $arr['uid'];
@@ -82,6 +86,11 @@ function post_create($arr, $fid, $gid) {
 	
 	// 更新用户的用户组
 	user_update_group($uid);
+	
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
 	
 	// hook model_post_create_end.php
 	
@@ -124,7 +133,7 @@ function post_read($pid) {
 // 从缓存中读取，避免重复从数据库取数据，主要用来前端显示，可能有延迟。重要业务逻辑不要调用此函数，数据可能不准确，因为并没有清理缓存，针对 request 生命周期有效。
 function post_read_cache($pid) {
 	// hook model_post_read_cache_start.php
-	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/xcache/apc/
+	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/redis/
 	if(isset($cache[$pid])) return $cache[$pid];
 	$cache[$pid] = post_read($pid);
 	// hook model_post_read_cache_end.php
@@ -174,26 +183,32 @@ function post_delete($pid) {
 	return $r;
 }
 
-// 此处有可能会超时
+// 分批删除，避免一次性拉取全部数据导致超时
 function post_delete_by_tid($tid) {
 	// hook model_post_delete_by_tid_start.php
-	$postlist = post_find_by_tid($tid, 1, 1000000);
-	foreach($postlist as $post) {
-		post_delete($post['pid']);
+	$n = 0;
+	while(TRUE) {
+		$postlist = post_find_by_tid($tid, 1, 500);
+		if(empty($postlist)) break;
+		foreach($postlist as $post) post_delete($post['pid']);
+		$n += count($postlist);
 	}
 	// hook model_post_delete_by_tid_end.php
-	return count($postlist);
+	return $n;
 }
 
-// 此处有可能会超时
+// 分批删除，避免一次性拉取全部数据导致超时
 function post_delete_by_uid($uid) {
 	// hook model_post_delete_by_uid_start.php
-	$postlist = db_find('post', array('uid'=>$uid), array(), 1, 1000000);
-	foreach($postlist as $post) {
-		post_delete($post['pid']);
+	$n = 0;
+	while(TRUE) {
+		$postlist = db_find('post', array('uid'=>$uid), array(), 1, 500);
+		if(empty($postlist)) break;
+		foreach($postlist as $post) post_delete($post['pid']);
+		$n += count($postlist);
 	}
 	// hook model_post_delete_by_uid_end.php
-	return count($postlist);
+	return $n;
 }
 
 function post_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {

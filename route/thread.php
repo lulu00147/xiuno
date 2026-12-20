@@ -107,8 +107,7 @@ if($action == 'create') {
 		unset($postlist[$thread['firstpid']]);
 		$attachlist = $imagelist = $filelist = array();
 		
-		// 如果是大站，可以用单独的点击服务，减少 db 压力
-		// if request is huge, separate it from mysql server
+		// 浏览计数默认关闭（conf.update_views_on=0），开启后每次浏览一次写入，大站可改用独立计数
 		thread_inc_views($tid);
 	} else {
 		$first = post_read($thread['firstpid']);

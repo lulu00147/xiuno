@@ -1,0 +1,2 @@
+# 禁止通过 Web 访问 SQLite 数据库文件
+Require all denied
