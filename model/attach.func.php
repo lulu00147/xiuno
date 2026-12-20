@@ -76,6 +76,7 @@ function attach_delete($aid) {
 	// hook model_attach_delete_start.php
 	global $conf;
 	$attach = attach_read($aid);
+	if(empty($attach)) return FALSE;
 	$path = $conf['upload_path'].'attach/'.$attach['filename'];
 	file_exists($path) AND unlink($path);
 	
@@ -218,10 +219,6 @@ function attach_assoc_post($pid) {
 	$sess_tmp_files = _SESSION('tmp_files');
 	//if(empty($tmp_files)) return;
 
-    // fixed by qiukong, https://bbs.xiuno.com/thread-150336.htm
-    if(!$sess_tmp_files && preg_match('/tmp\+files\|(a\:1\:\{.*\})/',_SESSION('data'),$arr)) {
-        $sess_tmp_files = unserialize(str_replace(array('+','='),array('_','.'),$arr['1']));
-    }
 	
 	$post = post__read($pid);
 	if(empty($post)) return;

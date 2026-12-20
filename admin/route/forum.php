@@ -55,13 +55,16 @@ if(empty($action) || $action == 'list') {
 			if(!empty($iconarr[$k])) {
 				
 				$s = array_value($iconarr, $k);
-				$data = substr($s, strpos($s, ',') + 1);
-				$data = base64_decode($data);
-				
-				$iconfile = "../upload/forum/$k.png";
-				file_put_contents($iconfile, $data);
-				
-				forum_update($k, array('icon'=>$time));
+				$data = base64_decode_file_data($s);
+				$img = $data === FALSE ? FALSE : imagecreatefromstring($data);
+				if($img !== FALSE) {
+					ob_start();
+					imagepng($img);
+					$png = ob_get_clean();
+					unset($img);
+					$iconfile = APP_PATH."upload/forum/".intval($k).".png";
+					file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
+				}
 			}
 			
 			// hook admin_forum_list_post_loop_end.php
@@ -111,7 +114,6 @@ if(empty($action) || $action == 'list') {
 				$access['name'] = $grouplist[$access['gid']]['name']; // 字段名相同，直接覆盖。 / same field, directly overwrite
 			}
 		}
-		array_htmlspecialchars($_forum);
 		
 		$input = array();
 		$input['name'] = form_text('name', $_forum['name']);
@@ -128,11 +130,11 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {	
 		
-		$name = param('name');
+		$name = param('name', '', FALSE);
 		$rank = param('rank', 0);
 		$brief = param('brief', '', FALSE);
 		$announcement = param('announcement', '', FALSE);
-		$modnames = param('modnames');
+		$modnames = param('modnames', '', FALSE);
 		$accesson = param('accesson', 0);
 		$moduids = user_names_to_ids($modnames);
 		

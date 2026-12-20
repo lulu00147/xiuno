@@ -20,19 +20,7 @@ $localurls = array(
 	'http://plugin.xiuno.com/', 'https://plugin.xiuno.com/',
 );
 
-// 只抓取公网地址，阻断 127.0.0.0/8、10/8、172.16/12、192.168/16、169.254/16 等内网目标
-function remote_image_url_safe(string $url): bool {
-	$p = parse_url($url);
-	if($p === FALSE || !isset($p['scheme'], $p['host'])) return FALSE;
-	if(!in_array(strtolower($p['scheme']), array('http', 'https'), TRUE)) return FALSE;
-	$host = $p['host'];
-	$ips = filter_var($host, FILTER_VALIDATE_IP) ? array($host) : (gethostbynamel($host) ?: array());
-	if(empty($ips)) return FALSE;
-	foreach($ips as $ip) {
-		if(!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return FALSE;
-	}
-	return TRUE;
-}
+// 公网地址校验由 http_url_is_public() 统一完成（含重定向逐跳校验）
 
 $limit = (int)($argv[1] ?? 100);
 $limit = max(1, min(1000, $limit));
@@ -48,7 +36,7 @@ while($processed < $limit) {
 		$day = date('Ymd', $time);
 		$attach_dir = $conf['upload_path']."attach/$day/";
 		$attach_url = $conf['upload_url']."attach/$day/";
-		xn_mkdir($attach_dir);
+		!is_dir($attach_dir) AND xn_mkdir($attach_dir, 0777, TRUE);
 
 		$s = $post['message_fmt'];
 		preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $s, $m);
@@ -59,19 +47,19 @@ while($processed < $limit) {
 			}
 			$ext = strtolower(file_ext((string)parse_url($url, PHP_URL_PATH)));
 			if(!in_array($ext, array('gif', 'jpg', 'jpeg', 'png', 'bmp'), TRUE)) continue;
-			if(!remote_image_url_safe($url)) continue;
-
-			$imgdata = http_get($url, '', 10, 1);
-			$filesize = strlen((string)$imgdata);
+			$imgdata = http_get($url, '', 10, 1, array('public_only' => TRUE, 'max_size' => 5242880));
+			if($imgdata === FALSE) continue;
+			$filesize = strlen($imgdata);
 			if($filesize < 10 || $filesize > 5242880) continue;
+			$info = getimagesizefromstring($imgdata);
+			if($info === FALSE) continue;
+			$extmap = array('image/gif'=>'gif','image/jpeg'=>'jpg','image/png'=>'png','image/bmp'=>'bmp','image/webp'=>'webp');
+			$real_ext = $extmap[$info['mime']] ?? '';
+			if($real_ext === '') continue;
+			$ext = $real_ext;
 
 			$filename = xn_rand(16).'.'.$ext;
-			if(!file_put_contents_try($attach_dir.$filename, $imgdata)) continue;
-			$info = getimagesize($attach_dir.$filename);
-			if($info === FALSE) {
-				xn_unlink($attach_dir.$filename);
-				continue;
-			}
+			if(!file_put_contents_atomic($attach_dir.$filename, $imgdata)) continue;
 
 			attach_create(array(
 				'tid'=>$post['tid'], 'pid'=>$pid, 'uid'=>$post['uid'],

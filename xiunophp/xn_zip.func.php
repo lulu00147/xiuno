@@ -16,10 +16,18 @@ function xn_zip($zipfile, $extdir) {
 
 function xn_unzip($zipfile, $extdir) {
 	$z = new ZipArchive();
-	if($z->open($zipfile) === TRUE) {
-		$z->extractTo($extdir);
-		$z->close();
+	if($z->open($zipfile) !== TRUE) return FALSE;
+	// 拒绝绝对路径、盘符、.. 与空字节条目，防 Zip Slip
+	for($i = 0; $i < $z->numFiles; $i++) {
+		$name = str_replace('\\', '/', (string)$z->getNameIndex($i));
+		if($name === '' || str_contains($name, "\0") || str_starts_with($name, '/') || preg_match('#^[A-Za-z]:#', $name) || in_array('..', explode('/', $name), TRUE)) {
+			$z->close();
+			return FALSE;
+		}
 	}
+	$ok = $z->extractTo($extdir);
+	$z->close();
+	if(!$ok) return FALSE;
 
 	// 如果解压出来多了一层，则去掉一层。
 	// /path/dir1/dir1/a/b   ->   /path/dir1/a/b
@@ -30,6 +38,7 @@ function xn_unzip($zipfile, $extdir) {
 		rename(substr($extdir, 0, -1), substr($extdirtmp, 0, -1)); // rename('/path/dir1', '/path/dir1__xn__tmp__dir__');
 		rename($extdirtmp.$extdirlast, substr($extdir, 0, -1)); // rename('/path/dir1__xn__tmp__dir__/dir1', '/path/dir1');
 	}
+	return TRUE;
 }
 
 function xn_dir_to_zip($z, $zippath, $prelen = 0) {

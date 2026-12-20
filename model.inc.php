@@ -21,7 +21,6 @@ $include_model_files = array (
 	APP_PATH.'model/check.func.php',
 	APP_PATH.'model/mythread.func.php',
 	APP_PATH.'model/runtime.func.php',
-	APP_PATH.'model/table_day.func.php',
 	APP_PATH.'model/cron.func.php',
 	APP_PATH.'model/form.func.php',
 	APP_PATH.'model/misc.func.php',
@@ -60,8 +59,11 @@ if(DEBUG) {
 			$t = preg_replace('/\?>$/', '', $t, 1);
 			$s .= "<?php\r\n".$t."\r\n?>\r\n"; // 每段独立闭合，避免文件内联的闭合标签破坏拼接
 		}
-		file_put_contents($model_min_file, $s);
-		unset($s, $t);
+		unset($t);
+		if(file_put_contents_atomic($model_min_file, $s) === FALSE) {
+			foreach($include_model_files as $model_file) include _include($model_file);
+			return;
+		}
 	}
 	include $model_min_file;
 }

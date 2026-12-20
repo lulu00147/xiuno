@@ -39,7 +39,7 @@ foreach($files as $file) {
 	if($image === FALSE) continue;
 	imagepalettetotruecolor($image);
 	imagejpeg($image, $file, 80);
-	imagedestroy($image);
+	unset($image);
 	$count++;
 }
 
