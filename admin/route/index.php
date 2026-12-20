@@ -24,10 +24,11 @@ if($action == 'login') {
 		
 		$password = param('password');
 
-		if(md5($password.$user['salt']) != $user['password']) {
-			xn_log('password error. uid:'.$user['uid'].' - ******'.substr($password, -6), 'admin_login_error');
+		if(!user_password_verify($password, $user)) {
+			xn_log('password error. uid:'.$user['uid'], 'admin_login_error');
 			message('password', lang('password_incorrect'));
 		}
+		user_password_upgrade($password, $user);
 
 		admin_token_set();
 

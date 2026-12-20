@@ -1,14 +1,22 @@
 <?php
 
+// 用法：php tool/resetpw.php <用户名> [新密码]
+// 未指定新密码时生成随机密码，避免固定弱口令。仅允许命令行执行。
+
+if(PHP_SAPI !== 'cli') exit('CLI only.');
+
 define('SKIP_ROUTE', 1);
-include './index.php';
+include __DIR__.'/../index.php';
 
-$user = user_read(1);
-$salt = 'k9keks';
-$password = md5(md5('1').$salt);
-$update = array('password'=>$password, 'salt'=>$salt);
-user_update(1, $update);
+$username = $argv[1] ?? 'admin';
+$password = $argv[2] ?? bin2hex(random_bytes(8));
 
-echo $user['username'].' 密码已经重设为：1';
+$user = user_read_by_username($username);
+if(empty($user)) exit("用户不存在：$username\n");
 
-?>
+user_update($user['uid'], array(
+	'password' => user_password_hash($password),
+	'salt' => '',
+));
+
+echo "$username 密码已重设为：$password\n";

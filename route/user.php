@@ -80,9 +80,10 @@ if(empty($action)) {
 		}
 
 		!is_password($password, $err) AND message('password', $err);
-		$check = (md5($password.$_user['salt']) == $_user['password']);
+		$check = user_password_verify($password, $_user);
 		// hook user_login_post_password_check_after.php
 		!$check AND message('password', lang('password_incorrect'));
+		$check AND user_password_upgrade($password, $_user); // 旧散列在登录时透明升级
 
 		// 更新登录时间和次数
 		// update login times
@@ -143,14 +144,13 @@ if(empty($action)) {
 
 		!is_password($password, $err) AND message('password', $err);
 
-		$salt = xn_rand(16);
-		$pwd = md5($password.$salt);
+		$pwd = user_password_hash($password);
 		$gid = 101;
 		$_user = array (
 			'username' => $username,
 			'email' => $email,
 			'password' => $pwd,
-			'salt' => $salt,
+			'salt' => '',
 			'gid' => $gid,
 			'create_ip' => $longip,
 			'create_date' => $time,

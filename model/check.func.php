@@ -52,16 +52,13 @@ function is_username($username, &$err = '') {
 }
 
 function is_password($password, &$err = '') {
-	$len = strlen($password);
+	$len = strlen((string)$password);
 	// hook model_is_password_start.php
 	if($len == 0) {
 		$err = lang('password_is_empty');
 		return FALSE;
-	} elseif($len != 32) {
+	} elseif($len < 6 || $len > 64) {
 		$err = lang('password_length_incorrect');
-		return FALSE;
-	} elseif($password == 'd41d8cd98f00b204e9800998ecf8427e') {
-		$err = lang('password_is_empty');
 		return FALSE;
 	}
 	// hook model_is_password_start.php

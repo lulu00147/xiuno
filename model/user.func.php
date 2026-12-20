@@ -1,10 +1,29 @@
 <?php
 
 
-// 只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/xcache/apc/
+// 只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/redis/
 $g_static_users = array(); // 变量缓存
 
 // hook model_user_start.php
+
+// 密码统一在服务端用官方 password_hash() 处理，客户端只提交明文（依赖 HTTPS 传输）。
+// 旧库中的 md5(md5 + salt) 仍可登录，并在登录成功后透明升级。
+function user_password_hash(string $password): string {
+	return password_hash($password, PASSWORD_DEFAULT);
+}
+
+function user_password_verify(string $password, array $user): bool {
+	$hash = (string)array_value($user, 'password', '');
+	if($hash === '') return FALSE;
+	if(password_get_info($hash)['algo'] > 0) return password_verify($password, $hash);
+	return hash_equals(md5(md5($password).(string)array_value($user, 'salt', '')), $hash);
+}
+
+function user_password_upgrade(string $password, array $user): bool {
+	$hash = (string)array_value($user, 'password', '');
+	if(password_get_info($hash)['algo'] > 0 || !user_password_verify($password, $user)) return FALSE;
+	return user_update($user['uid'], array('password'=>user_password_hash($password), 'salt'=>'')) !== FALSE;
+}
 
 // ------------> 最原生的 CURD，无关联其他数据。
 
@@ -55,7 +74,7 @@ function user_update($uid, $arr) {
 	// hook model_user_update_start.php
 	global $conf, $g_static_users;
 	$r = user__update($uid, $arr);
-	!in_array($conf['cache']['type'], array('mysql', 'pdo_mysql')) AND cache_delete("user-$uid");
+	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
 	isset($g_static_users[$uid]) AND $g_static_users[$uid] = array_merge($g_static_users[$uid], $arr);
 	
 	// hook model_user_update_end.php
@@ -85,7 +104,7 @@ function user_read_cache($uid) {
 	// 游客
 	if($uid == 0) return user_guest();
 	
-	if(!in_array($conf['cache']['type'], array('mysql', 'pdo_mysql'))) {
+	if(($conf['cache']['type'] ?? '') !== 'db') {
 		$r = cache_get("user-$uid");
 		if($r === NULL || $r === FALSE) {
 			$r = user_read($uid);
@@ -108,10 +127,11 @@ function user_delete($uid) {
 	$user = user_read($uid);
 	if(empty($user)) return NULL;
 	
-	// 清理主题帖
-	$threadlist = mythread_find_by_uid($uid, 1, 1000000);
-	foreach($threadlist as $thread) {
-		thread_delete($thread['tid']);
+	// 分批清理主题帖
+	while(TRUE) {
+		$threadlist = mythread_find_by_uid($uid, 1, 500);
+		if(empty($threadlist)) break;
+		foreach($threadlist as $thread) thread_delete($thread['tid']);
 	}
 	
 	// 清理回帖
@@ -125,7 +145,7 @@ function user_delete($uid) {
 	
 	$r = user__delete($uid);
 	
-	!in_array($conf['cache']['type'], array('mysql', 'pdo_mysql')) AND cache_delete("user-$uid");
+	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
 	if(isset($g_static_users[$uid])) unset($g_static_users[$uid]);
 	
 	// 全站统计

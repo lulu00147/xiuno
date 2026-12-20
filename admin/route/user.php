@@ -84,11 +84,10 @@ if(empty($action) || $action == 'list') {
 		$_user = user_read_by_username($username);
 		$_user AND message('username', lang('user_already_exists'));
 
-		$salt = xn_rand(16);
 		$r = user_create(array(
 			'username'=>$username,
-			'password'=>md5(md5($password).$salt),
-			'salt'=>$salt,
+			'password'=>user_password_hash($password),
+			'salt'=>'',
 			'gid'=>$_gid,
 			'email'=>$email,
 			'create_ip'=>$longip,
@@ -159,9 +158,8 @@ if(empty($action) || $action == 'list') {
 		$arr['gid'] = $_gid;
 		
 		if($password) {
-			$salt = xn_rand(16);
-			$arr['password'] = md5(md5($password).$salt);
-			$arr['salt'] = $salt;
+			$arr['password'] = user_password_hash($password);
+			$arr['salt'] = '';
 		}
 		
 		// hook admin_user_update_post_exec_before.php
