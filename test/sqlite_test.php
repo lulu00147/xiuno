@@ -171,6 +171,15 @@ $top = array($t2 => $list2[$t2]);
 $merged = $top + $list2;
 ck('置顶合并按键去重', count($merged) === 3 && $merged[$t2]['tid'] === $t2 && array_keys($merged) === array($t2, $t3, $t1));
 
+$GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'), 2 => array('fid'=>2, 'name'=>'Other'));
+$t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_date'=>400, 'last_date'=>400));
+ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
+ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
+
+$g_static_users = array();
+user_read_cache_multi(array(1, 99999));
+ck('user_read_cache_multi 批量预取并兜底游客', ($g_static_users[1]['uid'] ?? 0) === 1 && ($g_static_users[99999]['uid'] ?? -1) === 0);
+
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

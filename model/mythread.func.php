@@ -41,10 +41,8 @@ function mythread_find_by_uid($uid, $page = 1, $pagesize = 20) {
 	// hook model_mythread_find_by_uid_start.php
 	$mythreadlist = mythread_find(array('uid'=>$uid), array('tid'=>-1), $page, $pagesize);
 	if(empty($mythreadlist)) return array();
-	$threadlist = array();
-	foreach ($mythreadlist as &$mythread) {
-		$threadlist[$mythread['tid']] = thread_read($mythread['tid']);
-	}
+	// 一次批量取回主题并预取用户，避免逐条 thread_read + user_read_cache
+	$threadlist = thread_find_by_tids(arrlist_values($mythreadlist, 'tid'));
 	// hook model_mythread_find_by_uid_end.php
 	return $threadlist;
 }

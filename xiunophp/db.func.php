@@ -15,6 +15,12 @@ function db_new($dbconf) {
 	return $db;
 }
 
+// 持久连接可能跨请求复用：请求异常结束时若仍处于事务中，先回滚避免锁残留
+function db_shutdown() {
+	$db = $_SERVER['db'] ?? ($GLOBALS['db'] ?? NULL);
+	if($db && $db->tx_depth > 0) $db->rollback();
+}
+
 function db_connect($d = NULL) {
 	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;

@@ -87,7 +87,7 @@ if($action == 'create') {
 	
 	// hook thread_info_start.php
 	
-	$thread = thread_read($tid);
+	$thread = thread_read_cache($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
 	
 	$fid = $thread['fid'];

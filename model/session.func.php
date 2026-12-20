@@ -5,6 +5,7 @@
 */
 $sid = '';
 $g_session = array();
+$g_session_fetch = array(); // strict mode 下 validateId() 已取到的行，供 read() 复用，少一次 SELECT
 
 function sess_open($save_path, $session_name) {
 	return TRUE;
@@ -15,12 +16,17 @@ function sess_close() {
 }
 
 function sess_read($sid) {
-	global $g_session;
+	global $g_session, $g_session_fetch;
 	if(empty($sid)) {
 		sess_new(session_id());
 		return '';
 	}
-	$arr = db_find_one('session', array('sid'=>$sid));
+	if(isset($g_session_fetch[$sid])) {
+		$arr = $g_session_fetch[$sid];
+		unset($g_session_fetch[$sid]);
+	} else {
+		$arr = db_find_one('session', array('sid'=>$sid));
+	}
 	if(empty($arr)) {
 		sess_new($sid);
 		return '';
@@ -208,7 +214,10 @@ class xn_session_handler implements SessionHandlerInterface, SessionIdInterface,
 	}
 
 	public function validateId($id): bool {
-		return !empty(db_find_one('session', array('sid'=>$id)));
+		$arr = db_find_one('session', array('sid'=>$id));
+		if(empty($arr)) return FALSE;
+		$GLOBALS['g_session_fetch'][$id] = $arr;
+		return TRUE;
 	}
 
 	public function updateTimestamp($id, $data): bool {

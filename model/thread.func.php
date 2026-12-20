@@ -117,6 +117,9 @@ function thread_create($arr, &$pid) {
 	// 更新板块信息。
 	forum_list_cache_delete();
 	
+	// runtime 缓存随事务一起提交，避免请求结束时再开一次写事务
+	runtime_save();
+	
 	if(db_commit() === FALSE) {
 		db_rollback();
 		return FALSE;
@@ -185,13 +188,14 @@ function thread_read($tid) {
 }
 
 // 从缓存中读取，避免重复从数据库取数据，主要用来前端显示，可能有延迟。重要业务逻辑不要调用此函数，数据可能不准确，因为并没有清理缓存，针对 request 生命周期有效。
+$g_thread_cache = array();
 function thread_read_cache($tid) {
 	// hook model_thread_read_cache_start.php
-	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/redis/
-	if(isset($cache[$tid])) return $cache[$tid];
-	$cache[$tid] = thread_read($tid);
+	global $g_thread_cache;
+	if(isset($g_thread_cache[$tid])) return $g_thread_cache[$tid];
+	$g_thread_cache[$tid] = thread_read($tid);
 	// hook model_thread_read_cache_end.php
-	return $cache[$tid];
+	return $g_thread_cache[$tid];
 }
 
 // 删除主题
@@ -245,7 +249,16 @@ function thread_delete($tid) {
 function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
 	// hook model_thread_find_start.php
 	$threadlist = thread__find($cond, $orderby, $page, $pagesize);
-	if($threadlist) foreach ($threadlist as &$thread) thread_format($thread);
+	if($threadlist) {
+		$uids = array();
+		foreach($threadlist as $thread) {
+			$uids[] = $thread['uid'];
+			$uids[] = $thread['lastuid'];
+		}
+		user_read_cache_multi($uids);
+		foreach($threadlist as &$thread) thread_format($thread);
+		unset($thread);
+	}
 	// hook model_thread_find_end.php
 	return $threadlist;
 }
@@ -315,7 +328,13 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	
 	// hook model_thread_find_by_fids_start.php
 	
-	$threadlist = thread_find(array('fid'=>$fids), array($order=>-1), $page, $pagesize);
+	global $forumlist;
+	$fids = array_map('intval', (array)$fids);
+	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
+	// 可见版块覆盖全部版块时去掉 fid 条件，直接走 lastpid/tid 索引，避免 IN 触发临时排序使深翻页退化
+	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
+	$cond = $showall ? array() : array('fid'=>$fids);
+	$threadlist = thread_find($cond, array($order=>-1), $page, $pagesize);
 	
 	// hook model_thread_find_by_fids_end.php
 	
@@ -394,6 +413,14 @@ function thread_find_by_tids($tids, $order = array()) {
 	foreach(array_chunk($tids, 500) as $chunk) {
 		$list = db_find('thread', array('tid'=>$chunk), array(), 1, 500, 'tid');
 		if($list) foreach($list as $tid=>$thread) $found[$tid] = $thread;
+	}
+	if($found) {
+		$uids = array();
+		foreach($found as $thread) {
+			$uids[] = $thread['uid'];
+			$uids[] = $thread['lastuid'];
+		}
+		user_read_cache_multi($uids);
 	}
 	$result = array();
 	foreach($tids as $tid) {

@@ -206,6 +206,9 @@ function attach_gc() {
 // 关联 session 中的临时文件，并更新 images/files 统计
 function attach_assoc_post($pid) {
 	global $uid, $time, $conf;
+	// 没有新上传的临时文件时无需读取/回写 post 与附件统计（新建帖默认 images/files=0）
+	$tmp_files = _SESSION('tmp_files');
+	if(empty($tmp_files)) return TRUE;
 	$post = post__read($pid);
 	if(empty($post)) return FALSE;
 	
@@ -213,7 +216,6 @@ function attach_assoc_post($pid) {
 	
 	$tid = $post['tid'];
 	$post['message_old'] = $post['message_fmt'];
-	$tmp_files = _SESSION('tmp_files');
 	is_array($tmp_files) OR $tmp_files = array();
 	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ym');
 	$day = date($attach_dir_save_rule, $time);

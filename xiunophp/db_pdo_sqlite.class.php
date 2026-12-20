@@ -45,11 +45,15 @@ class db_pdo_sqlite {
 			$this->error(-1, '数据库目录不存在: '.dirname($file));
 			return FALSE;
 		}
+		// Web SAPI（FPM/Apache/cli-server）默认启用持久连接：复用底层 SQLite 连接，省去每请求首次建连约 2ms；
+		// CLI 脚本默认关闭，避免常驻句柄导致测试临时库在 Windows 上无法删除。可用 master.persistent 显式覆盖。
+		$persistent = $this->conf['master']['persistent'] ?? (PHP_SAPI !== 'cli');
 		try {
 			$link = new PDO('sqlite:'.$file, '', '', array(
 				PDO::ATTR_TIMEOUT => 5,
 				PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 				PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+				PDO::ATTR_PERSISTENT => (bool)$persistent,
 			));
 			$link->exec('PRAGMA busy_timeout = 5000');
 			$jm = strtolower((string)$link->query('PRAGMA journal_mode')->fetchColumn());

@@ -116,6 +116,43 @@ function user_read_cache($uid) {
 	return $g_static_users[$uid];
 }
 
+// 批量预取用户到请求级缓存，避免列表逐条 user_read_cache 造成 N+1 查询
+function user_read_cache_multi($uids) {
+	global $conf, $g_static_users;
+	$need = array();
+	foreach($uids as $uid) {
+		$uid = intval($uid);
+		if($uid <= 0 || isset($g_static_users[$uid])) continue;
+		$need[$uid] = $uid;
+	}
+	if(empty($need)) return;
+	$use_cache = ($conf['cache']['type'] ?? '') !== 'db';
+	$dblist = array();
+	foreach($need as $uid) {
+		if($use_cache) {
+			$r = cache_get("user-$uid");
+			if($r !== NULL && $r !== FALSE) {
+				$g_static_users[$uid] = $r;
+				continue;
+			}
+		}
+		$dblist[] = $uid;
+	}
+	foreach(array_chunk($dblist, 500) as $chunk) {
+		$list = db_find('user', array('uid'=>$chunk), array(), 1, count($chunk), 'uid');
+		if($list) {
+			foreach($list as $uid=>$user) {
+				user_format($user);
+				$g_static_users[$uid] = $user;
+				$use_cache AND cache_set("user-$uid", $user);
+			}
+		}
+	}
+	foreach($dblist as $uid) {
+		!isset($g_static_users[$uid]) AND $g_static_users[$uid] = user_guest();
+	}
+}
+
 function user_delete($uid) {
 	global $conf, $g_static_users;
 	// hook model_user_delete_start.php
@@ -275,12 +312,15 @@ function user_update_group($uid) {
 // uids: 1,2,3,4 -> array()
 function user_find_by_uids($uids) {
 	// hook model_user_find_by_uids_start.php
-	$uids = trim($uids);
-	if(empty($uids)) return array();
-	$r = array();
-	foreach(explode(',', $uids) as $_uid) {
+	$list = array();
+	foreach(explode(',', trim((string)$uids)) as $_uid) {
 		$_uid = intval($_uid);
-		if($_uid <= 0) continue;
+		$_uid > 0 AND $list[] = $_uid;
+	}
+	if(!$list) return array();
+	user_read_cache_multi($list);
+	$r = array();
+	foreach($list as $_uid) {
 		$user = user_read_cache($_uid);
 		if(empty($user) || empty($user['uid'])) continue;
 		$r[$user['uid']] = $user;

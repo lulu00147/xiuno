@@ -84,6 +84,9 @@ function post_create($arr, $fid, $gid) {
 	// 更新用户的用户组
 	user_update_group($uid);
 	
+	// runtime 缓存随事务一起提交，避免请求结束时再开一次写事务
+	runtime_save();
+	
 	if(db_commit() === FALSE) {
 		db_rollback();
 		return FALSE;
@@ -216,11 +219,15 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
 	$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
 	
 	if($postlist) {
-		$floor = ($page - 1)* $pagesize + 1;
+		$uids = array();
+		foreach($postlist as $post) $uids[] = $post['uid'];
+		user_read_cache_multi($uids);
+		$floor = ($page - 1) * $pagesize + 1;
 		foreach($postlist as &$post) {
 			$post['floor'] = $floor++;
 			post_format($post);
 		}
+		unset($post);
 	}
 	
 	// hook model_post_find_by_tid_end.php

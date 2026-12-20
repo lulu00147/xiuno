@@ -16,6 +16,7 @@ return array (
 			'master' => array (
 				'host' => './db/xiuno.sqlite',	// SQLite 文件路径（相对路径基于 APP_PATH）
 				'tablepre' => 'bbs_',
+				// 'persistent' => TRUE,			// 持久连接：Web SAPI 默认启用、CLI 默认关闭，可显式设为 FALSE 关闭
 			),
 			'slaves' => array (),
 		),

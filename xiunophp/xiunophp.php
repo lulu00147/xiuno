@@ -104,5 +104,6 @@ $cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 
 $_SERVER['db'] = $db;
 $_SERVER['cache'] = $cache;
+register_shutdown_function('db_shutdown');
 
 ?>
