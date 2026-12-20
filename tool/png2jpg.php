@@ -4,7 +4,7 @@
 // cd /home/wwwroot/bbs.xiuno.com/  你的 web 目录
 // find ./upload/ -name "*.backup_png"|xargs rm -rf 
 
-include '../xiunophp/xiunophp.min.php';
+include '../xiunophp/xiunophp.php';
 
 if(!function_exists('imagecreatefrompng')) {
 	exit('请安装 GD 库。');

@@ -24,11 +24,8 @@ substr($conf['upload_path'], 0, 2) == './' AND $conf['upload_path'] = APP_PATH.$
 
 $_SERVER['conf'] = $conf;
 
-if(DEBUG > 1) {
-	include XIUNOPHP_PATH.'xiunophp.php';
-} else {
-	include XIUNOPHP_PATH.'xiunophp.min.php';
-}
+// 统一加载源码，由 OPcache 缓存，避免维护两份代码
+include XIUNOPHP_PATH.'xiunophp.php';
 
 // 测试数据库连接 / try to connect database
 //db_connect() OR exit($errstr);
