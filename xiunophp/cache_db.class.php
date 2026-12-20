@@ -29,10 +29,7 @@ class cache_db {
 	public function set($k, $v, $life = 0) {
 		$time = time();
 		$expiry = $life ? $time + $life : 0;
-		$table = $this->db->tablepre.$this->table;
-		// UPSERT 直接原地更新，避免 REPLACE 的 DELETE + INSERT 开销
-		$sql = "INSERT INTO `$table` (`k`,`v`,`expiry`) VALUES (?,?,?) ON CONFLICT(`k`) DO UPDATE SET `v`=excluded.`v`, `expiry`=excluded.`expiry`";
-		$r = db_exec_params($sql, array($k, xn_json_encode($v), $expiry), $this->db);
+		$r = db_upsert($this->table, array('k'=>$k, 'v'=>xn_json_encode($v), 'expiry'=>$expiry), $this->db);
 		if($r === FALSE) {
 			$this->errno = $this->db->errno;
 			$this->errstr = $this->db->errstr;

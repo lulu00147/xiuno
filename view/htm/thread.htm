@@ -172,7 +172,7 @@
 				<a href="<?php echo url("user-$thread[uid]");?>" tabindex="-1">
 					<img class="avatar-5" src="<?php echo form_esc($thread['user_avatar_url']);?>">
 				</a>
-				<h5><a href="<?php echo url("user-".$thread['user']['uid']);?>"><?php echo form_esc($thread['user']['username']);?></a></h5>
+				<h5><a href="<?php echo url("user-$thread[uid]");?>"><?php echo form_esc($thread['username']);?></a></h5>
 				<!--{hook thread_user_username_after.htm}-->
 			</div>
 			<div class="card-footer p-2">
@@ -301,7 +301,7 @@ $('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 
 </script>
 
-<?php if($thread['closed'] && ($gid == 0 || $gid > 5)) { ?>
+<?php if(!thread_can_reply($thread, $gid)) { ?>
 <script>
 jmessage.val('<?php echo lang('thread_has_already_closed');?>').attr('readonly', 'readonly');
 </script>

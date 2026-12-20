@@ -56,7 +56,7 @@ if(empty($action)) {
 
 		// hook user_login_get_start.php
 
-		$referer = user_http_referer();
+		$referer = http_referer();
 		$header['title'] = lang('user_login');
 
 		// hook user_login_get_end.php

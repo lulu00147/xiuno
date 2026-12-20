@@ -81,10 +81,6 @@ function db_rollback($d = NULL) {
 	return $d ? $d->rollback() : FALSE;
 }
 
-function db_create($table, $arr, $d = NULL) {
-	return db_insert($table, $arr, $d);
-}
-
 function db_insert($table, $arr, $d = NULL) {
 	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
@@ -101,6 +97,21 @@ function db_replace($table, $arr, $d = NULL) {
 	$sqladd = db_array_to_insert_params($arr, $params);
 	if(!$sqladd) return FALSE;
 	return db_exec_params("REPLACE INTO ".db_ident($d->tablepre.$table)." $sqladd", $params, $d);
+}
+
+// 按主键 k 冲突更新（表须以 k 为主键或唯一索引）：INSERT ... ON CONFLICT(k) DO UPDATE
+function db_upsert($table, $arr, $d = NULL) {
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	if(!$d || !$arr) return FALSE;
+	$params = array();
+	$sqladd = db_array_to_insert_params($arr, $params);
+	$update = array();
+	foreach(array_keys($arr) as $k) {
+		if($k === 'k') continue;
+		$update[] = db_ident($k).'=excluded.'.db_ident($k);
+	}
+	if(!$update) return FALSE;
+	return db_exec_params("INSERT INTO ".db_ident($d->tablepre.$table)." $sqladd ON CONFLICT(`k`) DO UPDATE SET ".implode(',', $update), $params, $d);
 }
 
 function db_update($table, $cond, $update, $d = NULL) {

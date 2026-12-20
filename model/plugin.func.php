@@ -66,7 +66,6 @@ function plugin_enable($dir) {
 function plugin_clear_tmp_dir() {
 	global $conf;
 	rmdir_recusive($conf['tmp_path'], TRUE);
-	xn_unlink($conf['tmp_path'].'model.min.php');
 }
 
 function plugin_disable($dir) {

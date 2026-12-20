@@ -13,7 +13,6 @@ $conf = array(
 		'type' => 'pdo_sqlite',
 		'pdo_sqlite' => array(
 			'master' => array('host' => $dbfile, 'tablepre' => 'bbs_'),
-			'slaves' => array(),
 		),
 	),
 	'cache' => array('enable' => true, 'type' => 'db', 'db' => array('cachepre' => 'bbs_')),
@@ -179,6 +178,10 @@ ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread
 $g_static_users = array();
 user_read_cache_multi(array(1, 99999));
 ck('user_read_cache_multi 批量预取并兜底游客', ($g_static_users[1]['uid'] ?? 0) === 1 && ($g_static_users[99999]['uid'] ?? -1) === 0);
+
+ck('thread_can_reply 关闭主题仅版主以上可回复', thread_can_reply(array('closed'=>0), 0) === TRUE
+	&& thread_can_reply(array('closed'=>1), 0) === FALSE && thread_can_reply(array('closed'=>1), 6) === FALSE
+	&& thread_can_reply(array('closed'=>1), 1) === TRUE && thread_can_reply(array('closed'=>1), 5) === TRUE);
 
 $db->close();
 rmdir_recusive($tmp, 0);

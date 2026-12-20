@@ -412,6 +412,8 @@ $g_static_users = array();
 function stress_reset_request(): void {
 	$GLOBALS['g_static_users'] = array();
 	$GLOBALS['g_thread_cache'] = array();
+	$GLOBALS['g_post_cache'] = array();
+	$GLOBALS['g_static_attach_by_pid'] = array();
 	$GLOBALS['g_session_fetch'] = array();
 	$GLOBALS['uid'] = 0;
 	$GLOBALS['gid'] = 0;

@@ -17,7 +17,7 @@ function queue_find($queueid, $page = 1, $pagesize = 100) {
 // 添加到队列
 function queue_push($queueid, $v, $expiry = 0) {
 	global $time;
-	$r = db_create('queue', array('queueid'=>$queueid, 'v'=>$v, 'expiry'=>($time + $expiry)));
+	$r = db_insert('queue', array('queueid'=>$queueid, 'v'=>$v, 'expiry'=>($time + $expiry)));
 	return $r;
 }
 

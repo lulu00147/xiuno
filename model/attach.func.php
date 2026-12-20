@@ -5,12 +5,18 @@
 // 请求内缓存，避免帖子列表逐条查询附件；任何写操作都会整体失效
 $g_static_attach_by_pid = array();
 
+// 附件在磁盘上的绝对路径
+function attach_path($filename) {
+	global $conf;
+	return $conf['upload_path'].'attach/'.$filename;
+}
+
 // ------------> 最原生的 CURD，无关联其他数据。
 
 function attach__create($arr) {
 	global $g_static_attach_by_pid;
 	// hook model_attach__create_start.php
-	$r = db_create('attach', $arr);
+	$r = db_insert('attach', $arr);
 	$g_static_attach_by_pid = array();
 	// hook model_attach__create_end.php
 	return $r;
@@ -74,10 +80,9 @@ function attach_read($aid) {
 
 function attach_delete($aid) {
 	// hook model_attach_delete_start.php
-	global $conf;
 	$attach = attach_read($aid);
 	if(empty($attach)) return FALSE;
-	$path = $conf['upload_path'].'attach/'.$attach['filename'];
+	$path = attach_path($attach['filename']);
 	is_file($path) AND xn_unlink($path);
 	
 	$r = attach__delete($aid);
@@ -97,7 +102,6 @@ function attach_delete($aid) {
 }
 
 function attach_delete_by_pid($pid) {
-	global $conf;
 	$n = 0;
 	// hook model_attach_delete_by_pid_start.php
 	while(TRUE) {
@@ -105,7 +109,7 @@ function attach_delete_by_pid($pid) {
 		if(empty($attachlist)) break;
 		$deleted = 0;
 		foreach($attachlist as $attach) {
-			$path = $conf['upload_path'].'attach/'.$attach['filename'];
+			$path = attach_path($attach['filename']);
 			is_file($path) AND xn_unlink($path);
 			$r = attach__delete($attach['aid']);
 			$r !== FALSE AND $deleted++;
@@ -118,7 +122,6 @@ function attach_delete_by_pid($pid) {
 }
 
 function attach_delete_by_uid($uid) {
-	global $conf;
 	$n = 0;
 	// hook model_attach_delete_by_uid_start.php
 	while(TRUE) {
@@ -126,7 +129,7 @@ function attach_delete_by_uid($uid) {
 		if(empty($attachlist)) break;
 		$deleted = 0;
 		foreach($attachlist as $attach) {
-			$path = $conf['upload_path'].'attach/'.$attach['filename'];
+			$path = attach_path($attach['filename']);
 			is_file($path) AND xn_unlink($path);
 			$r = attach__delete($attach['aid']);
 			$r !== FALSE AND $deleted++;
@@ -215,7 +218,7 @@ function attach_assoc_post($pid) {
 	// hook attach_assoc_post_start.php
 	
 	$tid = $post['tid'];
-	$post['message_old'] = $post['message_fmt'];
+	$message_fmt_old = $post['message_fmt'];
 	is_array($tmp_files) OR $tmp_files = array();
 	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ym');
 	$day = date($attach_dir_save_rule, $time);
@@ -227,8 +230,7 @@ function attach_assoc_post($pid) {
 		!is_dir($path) AND mkdir($path, 0777, TRUE);
 		$destfile = $path.'/'.$filename;
 		$desturl = $url.'/'.$filename;
-		$r = xn_copy($file['path'], $destfile);
-		if(!$r) {
+		$r = xn_copy($file['path'], $destfile);		if(!$r) {
 			xn_log("xn_copy({$file['path']}, $destfile) failed, pid:$pid, tid:$tid", 'php_error');
 			continue;
 		}
@@ -255,7 +257,7 @@ function attach_assoc_post($pid) {
 	}
 	
 	$_SESSION['tmp_files'] = array();
-	$post['message_old'] != $post['message_fmt'] AND post__update($pid, array('message'=>$post['message'], 'message_fmt'=>$post['message_fmt']));
+	$message_fmt_old != $post['message_fmt'] AND post__update($pid, array('message'=>$post['message'], 'message_fmt'=>$post['message_fmt']));
 	
 	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
 	$images = count($imagelist);

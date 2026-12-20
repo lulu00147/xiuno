@@ -4,7 +4,7 @@
 
 function forum_access__create($arr) {
 	// hook model_forum_access__create_start.php
-	$r = db_create('forum_access', $arr);
+	$r = db_insert('forum_access', $arr);
 	// hook model_forum_access__create_end.php
 	return $r;
 }

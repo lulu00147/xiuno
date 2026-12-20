@@ -6,7 +6,7 @@
 
 function group__create($arr) {
 	// hook model_group__create_start.php
-	$r = db_create('group', $arr);
+	$r = db_insert('group', $arr);
 	// hook model_group__create_end.php
 	return $r;
 }

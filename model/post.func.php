@@ -2,6 +2,8 @@
 
 // hook model_post_start.php
 
+$g_post_cache = array(); // 请求级缓存，见 post_read_cache()
+
 // ------------> 最原生的 CURD，无关联其他数据。
 
 // 只用传 message, message_fmt 自动生成
@@ -129,11 +131,11 @@ function post_read($pid) {
 // 从缓存中读取，避免重复从数据库取数据，主要用来前端显示，可能有延迟。重要业务逻辑不要调用此函数，数据可能不准确，因为并没有清理缓存，针对 request 生命周期有效。
 function post_read_cache($pid) {
 	// hook model_post_read_cache_start.php
-	static $cache = array(); // 用静态变量只能在当前 request 生命周期缓存，要跨进程，可以再加一层缓存： memcached/redis/
-	if(isset($cache[$pid])) return $cache[$pid];
-	$cache[$pid] = post_read($pid);
+	global $g_post_cache;
+	if(isset($g_post_cache[$pid])) return $g_post_cache[$pid];
+	$g_post_cache[$pid] = post_read($pid);
 	// hook model_post_read_cache_end.php
-	return $cache[$pid];
+	return $g_post_cache[$pid];
 }
 
 // $tid 用来清理缓存

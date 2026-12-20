@@ -249,18 +249,22 @@ function thread_delete($tid) {
 function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
 	// hook model_thread_find_start.php
 	$threadlist = thread__find($cond, $orderby, $page, $pagesize);
-	if($threadlist) {
-		$uids = array();
-		foreach($threadlist as $thread) {
-			$uids[] = $thread['uid'];
-			$uids[] = $thread['lastuid'];
-		}
-		user_read_cache_multi($uids);
-		foreach($threadlist as &$thread) thread_format($thread);
-		unset($thread);
-	}
+	thread_format_list($threadlist);
 	// hook model_thread_find_end.php
 	return $threadlist;
+}
+
+// 批量预取用户并格式化主题列表，避免逐条 user_read_cache 造成 N+1 查询
+function thread_format_list(&$threadlist) {
+	if(empty($threadlist)) return;
+	$uids = array();
+	foreach($threadlist as $thread) {
+		$uids[] = $thread['uid'];
+		$uids[] = $thread['lastuid'];
+	}
+	user_read_cache_multi($uids);
+	foreach($threadlist as &$thread) thread_format($thread);
+	unset($thread);
 }
 
 // $order: tid/lastpid
@@ -414,20 +418,10 @@ function thread_find_by_tids($tids, $order = array()) {
 		$list = db_find('thread', array('tid'=>$chunk), array(), 1, 500, 'tid');
 		if($list) foreach($list as $tid=>$thread) $found[$tid] = $thread;
 	}
-	if($found) {
-		$uids = array();
-		foreach($found as $thread) {
-			$uids[] = $thread['uid'];
-			$uids[] = $thread['lastuid'];
-		}
-		user_read_cache_multi($uids);
-	}
+	if($found) thread_format_list($found);
 	$result = array();
 	foreach($tids as $tid) {
-		if(!isset($found[$tid])) continue;
-		$thread = $found[$tid];
-		thread_format($thread);
-		$result[$tid] = $thread;
+		if(isset($found[$tid])) $result[$tid] = $found[$tid];
 	}
 	if($order) {
 		$k = key($order);
@@ -458,6 +452,11 @@ function thread_update_last($tid) {
 	$r = thread__update($tid, array('lastpid'=>$lastpid, 'lastuid'=>$lastpost['uid'], 'last_date'=>$lastpost['create_date']));
 
 	return $r;
+}
+
+// 游客与普通会员（gid 0 或大于 5）不能回复已关闭的主题
+function thread_can_reply($thread, $gid) {
+	return empty($thread['closed']) || ($gid > 0 && $gid <= 5);
 }
 
 // hook model_thread_end.php

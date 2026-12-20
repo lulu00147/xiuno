@@ -7,13 +7,10 @@
 function mythread_create($uid, $tid) {
 	// hook model_mythread_create_start.php
 	if($uid == 0) return TRUE; // 匿名发帖
-	$thread = mythread_read($uid, $tid);
-	if(empty($thread)) {
-		$r = db_create('mythread', array('uid'=>$uid, 'tid'=>$tid));
-		return $r;
-	} else {
-		return TRUE;
-	}
+	if(mythread_read($uid, $tid)) return TRUE;
+	$r = db_insert('mythread', array('uid'=>$uid, 'tid'=>$tid));
+	// hook model_mythread_create_end.php
+	return $r;
 }
 
 function mythread_read($uid, $tid) {

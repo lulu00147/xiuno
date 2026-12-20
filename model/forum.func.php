@@ -6,7 +6,7 @@
 
 function forum__create($arr) {
 	// hook model_forum__create_start.php
-	$r = db_create('forum', $arr);
+	$r = db_insert('forum', $arr);
 	// hook model_forum__create_end.php
 	return $r;
 }
@@ -147,18 +147,16 @@ function forum_list_cache_delete() {
 
 // 对 $forumlist 权限过滤，查看权限没有，则隐藏
 function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
-	global $grouplist;
 	if(empty($forumlist)) return array();
 	if($gid == 1) return $forumlist;
 	$forumlist_filter = $forumlist;
-	$group = $grouplist[$gid] ?? array();
 	// hook model_forum_list_access_filter_start.php
 	foreach($forumlist_filter as $fid=>$forum) {
-		$deny = empty($forum['accesson'])
-			? empty($group[$allow])
-			: empty($forum['accesslist'][$gid][$allow]);
-		if($deny) unset($forumlist_filter[$fid]);
-		unset($forumlist_filter[$fid]['accesslist']);
+		if(forum_access_user($fid, $gid, $allow)) {
+			unset($forumlist_filter[$fid]['accesslist']);
+		} else {
+			unset($forumlist_filter[$fid]);
+		}
 	}
 	// hook model_forum_list_access_filter_end.php
 	return $forumlist_filter;

@@ -88,13 +88,9 @@ $method = $_SERVER['REQUEST_METHOD'];
 $_SERVER['starttime'] = $starttime;
 $_SERVER['time'] = $time;
 $_SERVER['ip'] = $ip;
-$_SERVER['longip'] = $longip;
 $_SERVER['useragent'] = $useragent;
 $_SERVER['conf'] = $conf;
 $_SERVER['lang'] = $lang;
-$_SERVER['errno'] = $errno;
-$_SERVER['errstr'] = $errstr;
-$_SERVER['method'] = $method;
 $_SERVER['ajax'] = $ajax;
 
 // 初始化 db cache，这里并没有连接，在获取数据的时候会自动连接。

@@ -5,7 +5,7 @@ if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
 $conf = array(
-	'db' => array('type' => 'pdo_sqlite', 'pdo_sqlite' => array('master' => array('host'=>':memory:', 'tablepre'=>'bbs_'), 'slaves'=>array())),
+	'db' => array('type' => 'pdo_sqlite', 'pdo_sqlite' => array('master' => array('host'=>':memory:', 'tablepre'=>'bbs_'))),
 	'cache' => array('enable' => false, 'type' => 'db', 'db' => array('cachepre'=>'bbs_')),
 	'tmp_path' => sys_get_temp_dir().'/', 'log_path' => sys_get_temp_dir().'/',
 	'timezone' => 'Asia/Shanghai',

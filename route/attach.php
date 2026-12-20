@@ -124,7 +124,7 @@ if(empty($action) || $action == 'create') {
 	$allowdown = forum_access_user($fid, $gid, 'allowdown');
 	empty($allowdown) AND message(-1, lang('insufficient_privilege_to_download'));	
 	
-	$attachpath = $conf['upload_path'].'attach/'.$attach['filename'];
+	$attachpath = attach_path($attach['filename']);
 	!is_file($attachpath) AND message(-1, lang('attach_not_exists'));
 	
 	// hook attach_output_before.php

@@ -22,7 +22,7 @@ if($action == 'create') {
 	
 	forum_access_user($fid, $gid, 'allowpost') OR message(-1, lang('user_group_insufficient_privilege'));
 	
-	($thread['closed'] && ($gid == 0 || $gid > 5)) AND message(-1, lang('thread_has_already_closed'));
+	!thread_can_reply($thread, $gid) AND message(-1, lang('thread_has_already_closed'));
 	
 	// hook post_get_post.php
 	
@@ -143,7 +143,7 @@ if($action == 'create') {
 		// hook post_update_post_start.php
 		
 		empty($message) AND message('message', lang('please_input_message'));
-		mb_strlen($message, 'UTF-8') > 2048000 AND message('message', lang('message_too_long'));
+		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
 		$arr = array();
 		if($isfirst) {
