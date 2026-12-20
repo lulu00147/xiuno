@@ -48,16 +48,6 @@ function xn_decrypt($txt, $key = '') {
 }
 
 if(!function_exists('xxtea_encrypt')) {
-	// 兼容 3.0，自定打开
-	/*function encrypt($txt, $key = 'abcd9667676effff') {
-		return xn_encrypt($txt, $key);
-	}
-	
-	
-	function decrypt($txt, $key = 'abcd9667676effff') {
-		return xn_decrypt($txt, $key);
-	}
-	*/
 	// ---------------------> encrypt function
 	function xxtea_long2str($v, $w) {
 		$len = count($v);

@@ -136,8 +136,8 @@ class php_zip {
 		$unc_len  = strlen($data);
 		$crc	  = crc32($data);
 		$zdata	= gzcompress($data);
-		$c_len	= strlen($zdata);
 		$zdata	= substr(substr($zdata, 0, strlen($zdata) - 4), 2);
+		$c_len	= strlen($zdata);
 		$fr	  .= pack('V', $crc);
 		$fr	  .= pack('V', $c_len);
 		$fr	  .= pack('V', $unc_len);
@@ -359,7 +359,6 @@ class php_zip {
 				fwrite($fp, $binary_data, 8);
 				fclose($fp);
 
-				// 此处存在兼容性问题，在php5.3 下有问题，由 xiuno 修正。
 				$gzfile = $to.$header['filename'].'.gz';
 				$s = file_get_contents($gzfile);
 				$unzipdata = $this->compatible_gzinflate($s);

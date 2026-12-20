@@ -37,6 +37,7 @@ if(empty($action) || $action == 'list') {
 		
 		$arrlist = array();
 		foreach($fidarr as $k=>$v) {
+			if(!is_int($k) || $k <= 0) continue;
 			$arr = array(
 				'fid'=>$k,
 				'name'=>array_value($namearr, $k),

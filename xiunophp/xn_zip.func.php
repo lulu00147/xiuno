@@ -49,20 +49,6 @@ function xn_unzip($zipfile, $extdir) {
 }
 
 function xn_dir_to_zip($z, $zippath, $prelen = 0) {
-		
-	// (PHP 5 >= 5.3.0, PHP 7, PECL zip >= 1.9.0)
-	/*
-	$zip = new ZipArchive();
-	$ret = $zip->open($zipfile, ZipArchive::OVERWRITE);
-	if ($ret !== TRUE) {
-		printf('Failed with code %d', $ret);
-	}else {
-		//$options = array('add_path' => 'sources/', 'remove_all_path' => TRUE);
-		$options = array('remove_all_path' => TRUE);
-		$zip->addGlob($extdir.'/*', GLOB_BRACE, $options);
-		$zip->close();
-	}
-	*/
 	substr($zippath, -1) != '/' AND $zippath .= '/';
 	$filelist = glob($zippath."*");
 	foreach($filelist as $filepath) {

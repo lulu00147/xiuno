@@ -1377,9 +1377,6 @@ class HTML_White {
 				$value = $name;
 	                }
 
-			$tempval = preg_replace_callback('/&#(\d+);?/m', array($this, 'chr_callback'), $value); //"'
-			$tempval = preg_replace_callback('/&#x([0-9a-f]+);?/mi', array($this, 'chr_hexdec_callback'), $tempval);
-
 			$value = str_replace("\"", "&quot;", $value);
 			if($value == '' && $name == 'style') {
 				//$this->_xhtml .= ' ' . $name . '="' . $value . '"';
@@ -1387,16 +1384,6 @@ class HTML_White {
 				$this->_xhtml .= ' ' . $name . '="' . $value . '"';
 			}
 		}
-        }
-
-        private function chr_callback($matchs) {
-        	$s = $matchs[1];
-        	return chr($s);
-        }
-
-        private function chr_hexdec_callback($matchs) {
-        	$s = $matchs[1];
-        	return chr(hexdec($s));
         }
 
 	public function _openHandler(&$parser, $name, $attrs) {

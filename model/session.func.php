@@ -59,7 +59,7 @@ function sess_read($sid) {
 function sess_new($sid) {
 	global $time, $longip, $conf, $g_session, $g_session_invalid;
 	
-	$agent = _SERVER('HTTP_USER_AGENT');
+	$agent = _SERVER('HTTP_USER_AGENT', '');
 	
 	// 干掉同 ip 的 sid，仅仅在遭受攻击的时候
 	//db_delete('session', array('ip'=>$longip));
@@ -77,7 +77,7 @@ function sess_new($sid) {
 	}
 	
 	// 可能会暴涨
-	$url = _SERVER('REQUEST_URI_NO_PATH');
+	$url = _SERVER('REQUEST_URI_NO_PATH', '');
 	
 	$arr = array(
 		'sid'=>$sid,
@@ -109,27 +109,22 @@ function sess_save() {
 
 // 模拟加锁，如果发现写入的时候数据已经发生改变，则读取后，合并数据，重新写入（合并总比删除安全一点）。
 function sess_write($sid, $data) {
-	global $g_session, $time, $longip, $g_session_invalid, $conf;
+	global $g_session, $time, $longip, $conf;
 	
-	//echo "sess_write($sid, $data)";
-	//if($g_session_invalid) return TRUE;
+	// 未建立 session 行时（首次访问尚未通过 cookie_test）不写入，避免无效更新和孤儿数据
+	if(empty($g_session)) return TRUE;
 	
-	$uid = _SESSION('uid');
-	$fid = _SESSION('fid');
-	unset($_SESSION['uid']);
-	unset($_SESSION['fid']);
+	$uid = intval(_SESSION('uid'));
+	$fid = intval(_SESSION('fid'));
+	unset($_SESSION['uid'], $_SESSION['fid']);
 	
-	if($data) {
-		//$arr = session_decode($data);
-		//unset($_SESSION['uid']);
-		//unset($_SESSION['fid']);
-		$data = session_encode();
-	}
+	// 重新编码，去掉 uid/fid（单独存字段），PHP 8.6 空会话返回 '' 而不是 false
+	$data = session_encode() ?: '';
 	
 	function_exists('chdir') AND chdir(APP_PATH);
 	
-	$url = _SERVER('REQUEST_URI_NO_PATH');
-	$agent = _SERVER('HTTP_USER_AGENT');
+	$url = _SERVER('REQUEST_URI_NO_PATH', '');
+	$agent = _SERVER('HTTP_USER_AGENT', '');
 	$arr = array(
 		'uid'=>$uid,
 		'fid'=>$fid,
@@ -144,20 +139,18 @@ function sess_write($sid, $data) {
 	// 开启 session 延迟更新，减轻压力，会导致不重要的数据(useragent,url)显示有些延迟，单位为秒。
 	$session_delay_update_on = !empty($conf['session_delay_update']) && $time - $g_session['last_date'] < $conf['session_delay_update'];
 	if($session_delay_update_on) {
-		unset($arr['fid']);
-		unset($arr['url']);
-		unset($arr['last_date']);
+		unset($arr['fid'], $arr['url'], $arr['last_date']);
 	}
 	
 	// 判断数据是否超长
 	$len = strlen($data);
 	if($len > 255 && $g_session['bigdata'] == 0) {
-		db_insert('session_data', array('sid'=>$sid, 'last_date'=>$time));
+		db_insert('session_data', array('sid'=>$sid, 'last_date'=>$time, 'data'=>$data));
 	}
 	if($len <= 255) {
 		$update = array_diff_value($arr, $g_session);
-		db_update('session', array('sid'=>$sid), $update);
-		if(!empty($g_session) && $g_session['bigdata'] == 1) {
+		$update AND db_update('session', array('sid'=>$sid), $update);
+		if($g_session['bigdata'] == 1) {
 			db_delete('session_data', array('sid'=>$sid));
 		}
 	} else {
@@ -170,6 +163,7 @@ function sess_write($sid, $data) {
 		$update2 = array_diff_value($arr2, $g_session);
 		$update2 AND db_update('session_data', array('sid'=>$sid), $update2);
 	}
+	$g_session = array_merge($g_session, $arr);
 	return TRUE;
 }
 
@@ -184,9 +178,9 @@ function sess_gc($maxlifetime) {
 	global $time;
 	// echo "sess_gc($maxlifetime) \r\n";
 	$expiry = $time - $maxlifetime;
-	db_delete('session', array('last_date'=>array('<'=>$expiry)));
-	db_delete('session_data', array('last_date'=>array('<'=>$expiry)));
-	return TRUE; 
+	$n = db_delete('session', array('last_date'=>array('<'=>$expiry)));
+	$m = db_delete('session_data', array('last_date'=>array('<'=>$expiry)));
+	return ($n === FALSE || $m === FALSE) ? FALSE : $n + $m;
 }
 
 class xn_session_handler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {
@@ -212,8 +206,7 @@ class xn_session_handler implements SessionHandlerInterface, SessionIdInterface,
 	}
 
 	public function gc($max_lifetime): int|false {
-		sess_gc($max_lifetime);
-		return 0;
+		return sess_gc($max_lifetime);
 	}
 
 	public function create_sid(): string {
@@ -221,7 +214,7 @@ class xn_session_handler implements SessionHandlerInterface, SessionIdInterface,
 	}
 
 	public function validateId($id): bool {
-		return $id !== '';
+		return !empty(db_find_one('session', array('sid'=>$id)));
 	}
 
 	public function updateTimestamp($id, $data): bool {
@@ -245,11 +238,11 @@ function sess_start() {
 	ini_set('session.gc_probability', 1); 	// 垃圾回收概率 = gc_probability/gc_divisor
 	ini_set('session.gc_divisor', 500); 	// 垃圾回收时间 5 秒，在线人数 * 10 
 	
-	session_set_save_handler(new xn_session_handler(), true);
+	session_set_save_handler(new xn_session_handler(), false);
 	
 	// register_shutdown_function 会丢失当前目录，需要 chdir(APP_PATH)
 	
-	// 这个比须有，否则 ZEND 会提前释放 $db 资源
+	// 这个必须有，否则 ZEND 会提前释放 $db 资源
 	register_shutdown_function('session_write_close');
 	
 	session_start();

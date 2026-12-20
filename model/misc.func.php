@@ -127,6 +127,7 @@ function message($code, $message, $extra = array()) {
 function xn_lock_start($lockname = '', $life = 10) {
 	global $conf, $time;
 	$lockfile = $conf['tmp_path'].'lock_'.$lockname.'.lock';
+	if(strpos($lockfile, "\0") !== FALSE) return FALSE;
 	if(is_file($lockfile)) {
 		// 大于 $life 秒，删除锁
 		if($time - filemtime($lockfile) > $life) {
@@ -143,8 +144,9 @@ function xn_lock_start($lockname = '', $life = 10) {
 
 // 删除锁
 function xn_lock_end($lockname = '') {
-	global $conf, $time;
+	global $conf;
 	$lockfile = $conf['tmp_path'].'lock_'.$lockname.'.lock';
+	if(strpos($lockfile, "\0") !== FALSE) return;
 	xn_unlink($lockfile);
 }
 

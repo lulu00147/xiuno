@@ -902,6 +902,13 @@ function http_url_path() {
 	return  "$http://$host$path/";
 }
 
+// parse_str() 遇到 NUL 字节会抛出 ValueError，提前返回空数组
+function xn_parse_str($string, &$result) {
+	$result = array();
+	if(strpos($string, "\0") !== FALSE) return;
+	parse_str($string, $result);
+}
+
 /**
  * URL format: http://www.domain.com/demo/?user-login.htm?a=b&c=d
  * URL format: http://www.domain.com/demo/?user-login.htm&a=b&c=d
@@ -940,11 +947,11 @@ function xn_url_parse($request_url) {
 	
 	// 将后半部分合并
 	$arr1 = $arr2 = $arr3 = array();
-	$behind AND parse_str($behind, $arr1);
+	$behind AND xn_parse_str($behind, $arr1);
 	
 	// 将 xxx.htm?a=b&c=d 放到后面，并且修正 $_GET
 	if(!empty($arr['query'])) {
-		parse_str($arr['query'], $arr2);
+		xn_parse_str($arr['query'], $arr2);
 	} else {
 		!empty($_GET) AND $_GET = array();
 	}
@@ -997,7 +1004,7 @@ function xn_url_parse_path_format($s) {
 	if(strpos($last, '?') !== FALSE) {
 		$get = $arr;
 		$arr1 = explode('?', $last);
-		parse_str($arr1[1], $arr2);
+		xn_parse_str($arr1[1], $arr2);
 		$get[] = $arr1[0];
 		$get = array_merge($get, $arr2);
 	}
@@ -1053,7 +1060,7 @@ function xn_copy($src, $dest) {
 	return $r;
 }
 
-function xn_mkdir($dir, $mod = NULL, $recusive = NULL) {
+function xn_mkdir($dir, $mod = 0777, $recusive = FALSE) {
 	$r = !is_dir($dir) ? mkdir($dir, $mod, $recusive) : FALSE;
 	return $r;
 }
@@ -1272,24 +1279,6 @@ function f2y($rmb, $round = 'float') {
         }
         return $rmb;
 }
-
-/* 需要兼容，请自行打开开这段注释，默认不兼容
-
-// 兼容 3.0，如果没有使用过，可以砍掉
-function array_to_sqladd($arr) {
-	return db_array_to_update_sqladd($arr);
-}
-
-// 兼容 3.0，如果没有使用过，可以砍掉
-function cond_to_sqladd($cond) {
-	return db_cond_to_sqladd($cond);
-}
-
-// 兼容 3.0，如果没有使用过，可以砍掉
-function orderby_to_sqladd($orderby) {
-	return db_orderby_to_sqladd($orderby);
-}
-*/
 
 // 无 Notice 方式的获取超级全局变量中的 key
 function _GET($k, $def = NULL) { return isset($_GET[$k]) ? $_GET[$k] : $def; }
