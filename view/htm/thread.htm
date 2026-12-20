@@ -8,8 +8,8 @@
 		<?php if(empty($hide_breadcrumb)) { ?>
 		<ol class="breadcrumb d-none d-md-flex">
 			<li class="breadcrumb-item"><a href="./" aria-label="<?php echo lang('index_page');?>"><i class="icon-home"></i></a></li>
-			<li class="breadcrumb-item"><a href="<?php echo url("forum-$fid");?>"><?php echo $forum['name'];?></a></li>
-			<li class="breadcrumb-item active"><a href="<?php echo url("thread-$tid");?>" title="<?php echo lang('index_page');?>返回主题第一页"><?php echo $thread['subject'];?></a></li>
+			<li class="breadcrumb-item"><a href="<?php echo url("forum-$fid");?>"><?php echo form_esc($forum['name']);?></a></li>
+			<li class="breadcrumb-item active"><a href="<?php echo url("thread-$tid");?>" title="<?php echo lang('index_page');?>返回主题第一页"><?php echo $thread['subject_highlight'] !== '' ? $thread['subject_highlight'] : form_esc($thread['subject']);?></a></li>
 			<!--{hook thread_breadcrumb.htm}-->
 		</ol>
 		<?php } ?>
@@ -19,13 +19,13 @@
 			<div class="card-body">
 				<div class="media">
 					<a href="<?php echo url("user-$thread[uid]");?>" tabindex="-1">
-						<img class="avatar-3 mr-3" src="<?php echo $thread['user_avatar_url'];?>">
+						<img class="avatar-3 mr-3" src="<?php echo form_esc($thread['user_avatar_url']);?>">
 					</a>
 					<div class="media-body">
 						<!--{hook thread_subject_before.htm}-->
 						<h4 class="break-all">
 							<!--{hook thread_subject_start.htm}-->
-							<?php echo $thread['subject'];?>
+							<?php echo $thread['subject_highlight'] !== '' ? $thread['subject_highlight'] : form_esc($thread['subject']);?>
 							<!--{hook thread_subject_end.htm}-->
 						</h4>
 						<!--{hook thread_subject_after.htm}-->
@@ -33,10 +33,10 @@
 							<div>
 								<!--{hook thread_username_before.htm}-->
 								<span class="username">
-									<a href="<?php echo url("user-$thread[uid]");?>" class="text-muted font-weight-bold"><?php echo $thread['username'];?></a>
+									<a href="<?php echo url("user-$thread[uid]");?>" class="text-muted font-weight-bold"><?php echo form_esc($thread['username']);?></a>
 								</span>
-								<span class="date text-grey ml-2"><?php echo $thread['create_date_fmt'];?></span>
-								<span class="text-grey ml-2"><i class="icon-eye"></i> <?php echo $thread['views'];?></span>
+								<span class="date text-grey ml-2"><?php echo form_esc($thread['create_date_fmt']);?></span>
+								<span class="text-grey ml-2"><i class="icon-eye"></i> <?php echo form_esc($thread['views']);?></span>
 								<!--{hook thread_views_after.htm}-->
 							</div>
 							<div>
@@ -89,7 +89,7 @@
 				<div class="card-title">
 					<div class="d-flex justify-content-between">
 						<div>
-							<b><?php echo lang('new_post');?></b> (<span class="posts"><?php echo $thread['posts'];?></span>)
+							<b><?php echo lang('new_post');?></b> (<span class="posts"><?php echo form_esc($thread['posts']);?></span>)
 						</div>
 						<!--{hook thread_post_list_title_middle.htm}-->
 						<div>
@@ -103,12 +103,12 @@
 					<?php if(!empty($user)) { ?>
 					<li class="post newpost media">
 						<a href="<?php echo url("user-$user[uid]");?>" class="mr-3" tabindex="-1">
-							<img class="avatar-3" src="<?php echo $user['avatar_url'];?>">
+							<img class="avatar-3" src="<?php echo form_esc($user['avatar_url']);?>">
 						</a>
 						<div class="media-body">
 							<div class="d-flex justify-content-between small text-muted">
 								<div>
-									<div><?php echo $user['username'];?></div>
+									<div><?php echo form_esc($user['username']);?></div>
 								</div>
 								<div>
 									<span class="floor" id="newfloor"><?php echo ($thread['posts'] + 2);?></span><?php echo lang('floor');?>
@@ -116,6 +116,7 @@
 							</div>
 							<div>
 								<form action="<?php echo url("post-create-$tid-1");?>" method="post" id="quick_reply_form" class="d-block">	
+									<?php echo csrf_field();?>
 									<input type="hidden" name="doctype" value="1" />
 									<input type="hidden" name="return_html" value="1" />
 									<input type="hidden" name="quotepid" value="0" />
@@ -150,7 +151,7 @@
 		</div>
 		<!--{hook thread_postlist_after.htm}-->
 		
-		<div class="d-none threadlist"><input type="checkbox" name="modtid" value="<?php echo $thread['tid']; ?>" checked /></div>
+		<div class="d-none threadlist"><input type="checkbox" name="modtid" value="<?php echo intval($thread['tid']); ?>" checked /></div>
 		<?php include _include(APP_PATH.'view/htm/thread_list_mod.inc.htm');?>
 		
 		<?php if($pagination) { ?>
@@ -169,9 +170,9 @@
 		<div class="card card-user-info">
 			<div class="m-3 text-center">
 				<a href="<?php echo url("user-$thread[uid]");?>" tabindex="-1">
-					<img class="avatar-5" src="<?php echo $thread['user_avatar_url'];?>">
+					<img class="avatar-5" src="<?php echo form_esc($thread['user_avatar_url']);?>">
 				</a>
-				<h5><a href="<?php echo url("user-".$thread['user']['uid']);?>"><?php echo $thread['user']['username'];?></a></h5>
+				<h5><a href="<?php echo url("user-".$thread['user']['uid']);?>"><?php echo form_esc($thread['user']['username']);?></a></h5>
 				<!--{hook thread_user_username_after.htm}-->
 			</div>
 			<div class="card-footer p-2">
@@ -179,17 +180,17 @@
 					<tr align="center">
 						<td>
 							<span class="text-muted"><?php echo lang('threads');?></span><br>
-							<b><?php echo $thread['user']['threads'];?></b>
+							<b><?php echo form_esc($thread['user']['threads']);?></b>
 						</td>
 						<!--{hook thread_user_threads_after.htm}-->
 						<td>
 							<span class="text-muted"><?php echo lang('posts');?></span><br>
-							<b><?php echo $thread['user']['posts'];?></b>
+							<b><?php echo form_esc($thread['user']['posts']);?></b>
 						</td>
 						<!--{hook thread_user_posts_after.htm}-->
 						<td>
 							<span class="text-muted"><?php echo lang('create_rank');?></span><br>
-							<b><?php echo $thread['user']['uid'];?></b>
+							<b><?php echo form_esc($thread['user']['uid']);?></b>
 						</td>
 						<!--{hook thread_user_uid_after.htm}-->
 					</tr>
@@ -298,7 +299,7 @@ var jmessage = $('#message');
 jmessage.on('focus', function() {if(jmessage.t) { clearTimeout(jmessage.t); jmessage.t = null; } jmessage.css('height', '8rem'); });
 jmessage.on('blur', function() {jmessage.t = setTimeout(function() { jmessage.css('height', '2.5rem');}, 1000); });
 
-$('li[data-active="fid-<?php echo $fid;?>"]').addClass('active');
+$('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 
 </script>
 

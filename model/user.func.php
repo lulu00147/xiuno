@@ -7,22 +7,19 @@ $g_static_users = array(); // 变量缓存
 // hook model_user_start.php
 
 // 密码统一在服务端用官方 password_hash() 处理，客户端只提交明文（依赖 HTTPS 传输）。
-// 旧库中的 md5(md5 + salt) 仍可登录，并在登录成功后透明升级。
 function user_password_hash(string $password): string {
 	return password_hash($password, PASSWORD_DEFAULT);
 }
 
 function user_password_verify(string $password, array $user): bool {
 	$hash = (string)array_value($user, 'password', '');
-	if($hash === '') return FALSE;
-	if(password_get_info($hash)['algo'] > 0) return password_verify($password, $hash);
-	return hash_equals(md5(md5($password).(string)array_value($user, 'salt', '')), $hash);
+	if($hash === '' || password_get_info($hash)['algoName'] === 'unknown') return FALSE;
+	return password_verify($password, $hash);
 }
 
-function user_password_upgrade(string $password, array $user): bool {
-	$hash = (string)array_value($user, 'password', '');
-	if(password_get_info($hash)['algo'] > 0 || !user_password_verify($password, $user)) return FALSE;
-	return user_update($user['uid'], array('password'=>user_password_hash($password), 'salt'=>'')) !== FALSE;
+// 令牌绑定的密码指纹，修改密码后旧令牌自动失效
+function user_password_fingerprint(array $user): string {
+	return hash_hmac('sha256', (string)array_value($user, 'password', ''), xn_key());
 }
 
 // ------------> 最原生的 CURD，无关联其他数据。
@@ -75,7 +72,7 @@ function user_update($uid, $arr) {
 	global $conf, $g_static_users;
 	$r = user__update($uid, $arr);
 	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
-	isset($g_static_users[$uid]) AND $g_static_users[$uid] = array_merge($g_static_users[$uid], $arr);
+	unset($g_static_users[$uid]);
 	
 	// hook model_user_update_end.php
 	return $r;
@@ -301,7 +298,6 @@ function user_safe_info($user) {
 	// hook model_user_safe_info_start.php
 	unset($user['password']);
 	unset($user['email']);
-	unset($user['salt']);
 	unset($user['password_sms']);
 	unset($user['idnumber']);
 	unset($user['realname']);
@@ -327,10 +323,6 @@ function user_token_get() {
 	$_uid = user_token_get_do();
 	// hook model_user_token_get_start.php
 
-	if(!$_uid) {
-		//setcookie('bbs_token', '', $time - 86400, '');
-	}
-	
 	// hook model_user_token_get_end.php
 	
 	return $_uid;
@@ -339,33 +331,27 @@ function user_token_get() {
 // 用户
 function user_token_get_do() {
 	global $time, $ip, $conf;
-	$token = param('bbs_token');
+	$token = param('bbs_token', '', FALSE);
 	
 	// hook model_user_token_get_do_start.php
 	
 	if(empty($token)) return FALSE;
-	$tokenkey = md5(xn_key());
-	$s = xn_decrypt($token, $tokenkey);
-	if(empty($s)) return FALSE;
+	$s = xn_decrypt($token);
+	if($s === '') return FALSE;
 	$arr = explode("\t", $s);
 	if(count($arr) != 4) return FALSE;
 	list($_ip, $_time, $_uid, $_pwd) = $arr;
-	//if($ip != $_ip) return FALSE;
-	//if($time - $_time > 86400) return FALSE;
-	// 检查密码是否被修改。
-	if($time - $_time > 1800) {
-		$user = user_read($_uid);
-		if(empty($user)) return 0;
-		if(md5($user['password']) != $_pwd) {
-			return 0;
-		}
-	}
-	
-	
+	$_uid = intval($_uid);
+	$_time = intval($_time);
+	if($_uid <= 0 || $time - $_time > 8640000) return 0;
+	// 每次校验密码指纹，修改密码后旧令牌立即失效
+	$user = user_read($_uid);
+	if(empty($user)) return 0;
+	if(!hash_equals(user_password_fingerprint($user), $_pwd)) return 0;
 	
 	// hook model_user_token_get_do_end.php
 	
-	return $_uid;	
+	return $_uid;
 }
 
 // 设置 token，防止 sid 过期后被删除
@@ -373,14 +359,14 @@ function user_token_set($uid) {
 	global $time, $conf;
 	if(empty($uid)) return;
 	$token = user_token_gen($uid);
-	setcookie('bbs_token', $token, $time + 8640000, $conf['cookie_path']);
+	cookie_set('bbs_token', $token, $time + 8640000);
 	
 	// hook model_user_token_set_end.php
 }
 
 function user_token_clear() {
 	global $time, $conf;
-	setcookie('bbs_token', '', $time - 8640000, $conf['cookie_path']);
+	cookie_clear('bbs_token');
 	
 	// hook model_user_token_clear_end.php
 }
@@ -391,9 +377,9 @@ function user_token_gen($uid) {
 	// hook model_user_token_gen_start.php
 	
 	$user = user_read($uid);
-	$pwd = md5($user['password']);
-	$tokenkey = md5(xn_key());
-	$token = xn_encrypt("$ip	$time	$uid	$pwd", $tokenkey);
+	if(empty($user)) return '';
+	$pwd = user_password_fingerprint($user);
+	$token = xn_encrypt("$ip	$time	$uid	$pwd");
 	
 	// hook model_user_token_gen_end.php
 	

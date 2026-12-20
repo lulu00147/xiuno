@@ -151,7 +151,7 @@ function image_thumb($sourcefile, $destfile, $forcedwidth = 80, $forcedheight = 
 	$tmppath = isset($conf['tmp_path']) ? $conf['tmp_path'] : ini_get('upload_tmp_dir').'/';
 	$tmppath == '/' AND $tmppath = './tmp/';
 
-	$tmpfile = $tmppath.md5($destfile).'.tmp';
+	$tmpfile = $tmppath.'img_'.bin2hex(random_bytes(8)).'.tmp';
 	switch($destext) {
 		case 'jpg': imagejpeg($img_dst, $tmpfile, 90); break;
 		case 'gif': imagegif($img_dst, $tmpfile); break;
@@ -214,7 +214,7 @@ function image_clip($sourcefile, $destfile, $clipx, $clipy, $clipwidth, $cliphei
 	$tmppath = isset($conf['tmp_path']) ? $conf['tmp_path'] : ini_get('upload_tmp_dir').'/';
 	$tmppath == '/' AND $tmppath = './tmp/';
 
-	$tmpfile = $tmppath.md5($destfile).'.tmp';
+	$tmpfile = $tmppath.'img_'.bin2hex(random_bytes(8)).'.tmp';
 	imagejpeg($img_dst, $tmpfile, 100);
 	$n = filesize($tmpfile);
 	copy($tmpfile, $destfile);
@@ -275,7 +275,7 @@ function image_safe_thumb($sourcefile, $id, $ext, $dir1, $forcedwidth, $forcedhe
 	$time = $_SERVER['time'];
 	$ip = $_SERVER['ip'];
 	$dir2 = image_set_dir($id, $dir1);
-	$filename = $randomname ? md5(random_int(0, 1000000000).$time.$ip).$ext : $id.$ext;
+	$filename = $randomname ? bin2hex(random_bytes(16)).$ext : $id.$ext;
 	$filepath = "$dir1$dir2/$filename";
 	$arr = image_thumb($sourcefile, $filepath, $forcedwidth, $forcedheight);
 	$arr['fileurl'] = "$dir2/$filename";

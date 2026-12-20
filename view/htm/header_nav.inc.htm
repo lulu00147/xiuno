@@ -15,10 +15,10 @@
 			
 			<!--{hook header_nav_logo_before.htm}-->
 			
-			<a class="navbar-brand text-truncate" href="<?php echo $header['mobile_link'];?>">
-				<img src="<?php echo $conf['logo_mobile_url'];?>" class="logo-2">
+			<a class="navbar-brand text-truncate" href="<?php echo form_esc($header['mobile_link']);?>">
+				<img src="<?php echo form_esc($conf['logo_mobile_url']);?>" class="logo-2">
 				<?php if($header['mobile_title']) { ?>
-					<span class="hidden-lg"><?php echo $header['mobile_title'];?></span>
+					<span class="hidden-lg"><?php echo form_esc($header['mobile_title']);?></span>
 				<?php } ?>
 			</a>
 			
@@ -40,8 +40,8 @@
 					<!--{hook header_nav_home_link_after.htm}-->
 					<?php foreach($forumlist_show as $_forum) { ?>
 					<!--{hook header_nav_forumlist_loop_start.htm}-->
-					<li class="nav-item" fid="<?php echo $_forum['fid'];?>" data-active="fid-<?php echo $_forum['fid'];?>">
-						<a class="nav-link" href="<?php echo url("forum-$_forum[fid]");?>"><i class="icon-circle-o d-md-none"></i> <?php echo $_forum['name'];?></a>
+					<li class="nav-item" fid="<?php echo form_esc($_forum['fid']);?>" data-active="fid-<?php echo form_esc($_forum['fid']);?>">
+						<a class="nav-link" href="<?php echo url("forum-$_forum[fid]");?>"><i class="icon-circle-o d-md-none"></i> <?php echo form_esc($_forum['name']);?></a>
 					</li>
 					<!--{hook header_nav_forumlist_loop_end.htm}-->
 					<?php } ?>
@@ -54,7 +54,7 @@
 					<li class="nav-item"><a class="nav-link" href="<?php echo url('user-login');?>"><i class="icon-user"></i> <?php echo lang('login');?></a></li>
 					<!--<li class="nav-item"><a class="nav-link" href="<?php echo url('user-create');?>"><?php echo lang('register');?></a></li>-->
 				<?php } else { ?>
-					<li class="nav-item username"><a class="nav-link" href="<?php echo url('my');?>"><img class="avatar-1" src="<?php echo $user['avatar_url'];?>"> <?php echo $user['username'];?></a></li>
+					<li class="nav-item username"><a class="nav-link" href="<?php echo url('my');?>"><img class="avatar-1" src="<?php echo form_esc($user['avatar_url']);?>"> <?php echo form_esc($user['username']);?></a></li>
 					<!-- 管理员 -->
 					<?php if($gid == 1) { ?>
 					<li class="nav-item"><a class="nav-link" href="admin/"><i class="icon-home"></i> <?php echo lang('admin_page');?></a></li>

@@ -11,6 +11,7 @@
 			</div>
 			<div class="card-body ajax_modal_body">
 				<form action="<?php echo url('user-login');?>" method="post" id="form">
+					<?php echo csrf_field();?>
 					<div class="form-group input-group">
 						<div class="input-group-prepend">
 							<span class="input-group-text"><i class="icon icon-user icon-fw"></i></span>
@@ -57,7 +58,7 @@ var jform = $('#form');
 var jsubmit = $('#submit');
 var jemail = $('#email');
 var jpassword = $('#password');
-var referer = '<?php echo $referer;?>';
+var referer = <?php echo xn_json_encode($referer);?>;
 jform.on('submit', function() {
 	jform.reset();
 	jsubmit.button('loading');

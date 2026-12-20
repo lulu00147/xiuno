@@ -65,16 +65,17 @@ if(empty($action) || $action == 'list') {
 
 	} elseif ($method == 'POST') {
 
-		$email = param('email');
-		$username = param('username');
-		$password = param('password');
-		$_gid = param('_gid');
+		$email = param('email', '', FALSE);
+		$username = param('username', '', FALSE);
+		$password = param('password', '', FALSE);
+		$_gid = param('_gid', 0);
 		
 		// hook admin_user_create_post_start.php
 		
 		empty($email) AND message('email', lang('please_input_email'));
 		empty($username) AND message('username', lang('please_input_username'));
 		empty($password) AND message('password', lang('please_input_password'));
+		!is_password($password, $err) AND message('password', $err);
 		$email AND !is_email($email, $err) AND message('email', $err);
 		$username AND !is_username($username, $err) AND message('username', $err);
 
@@ -87,7 +88,6 @@ if(empty($action) || $action == 'list') {
 		$r = user_create(array(
 			'username'=>$username,
 			'password'=>user_password_hash($password),
-			'salt'=>'',
 			'gid'=>$_gid,
 			'email'=>$email,
 			'create_ip'=>$longip,
@@ -129,10 +129,10 @@ if(empty($action) || $action == 'list') {
 
 	} elseif($method == 'POST') {
 
-		$email = param('email');
-		$username = param('username');
-		$password = param('password');
-		$_gid = param('_gid');
+		$email = param('email', '', FALSE);
+		$username = param('username', '', FALSE);
+		$password = param('password', '', FALSE);
+		$_gid = param('_gid', 0);
 		
 		// hook admin_user_update_post_start.php
 		
@@ -158,8 +158,8 @@ if(empty($action) || $action == 'list') {
 		$arr['gid'] = $_gid;
 		
 		if($password) {
+			!is_password($password, $err) AND message('password', $err);
 			$arr['password'] = user_password_hash($password);
-			$arr['salt'] = '';
 		}
 		
 		// hook admin_user_update_post_exec_before.php

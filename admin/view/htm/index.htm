@@ -12,13 +12,13 @@
 			<div class="card-body">
 				<h5 class="card-title"><?php echo lang('site_stat_info');?></h5>
 				<div class="row">
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('threads');?>：</span><?php echo $stat['threads']; ?></div>
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('posts');?>：</span><?php echo $stat['posts']; ?></div>
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('users');?>：</span><?php echo $stat['users']; ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('threads');?>：</span><?php echo intval($stat['threads']); ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('posts');?>：</span><?php echo intval($stat['posts']); ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('users');?>：</span><?php echo intval($stat['users']); ?></div>
 					
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('attachs');?>：</span><?php echo $stat['attachs']; ?></div>
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('disk_free_space');?>：</span><?php echo $stat['disk_free_space']; ?></div>
-					<div class="col-md-4"><span class="text-muted"><?php echo lang('onlines');?>：</span><?php echo $runtime['onlines']; ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('attachs');?>：</span><?php echo intval($stat['attachs']); ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('disk_free_space');?>：</span><?php echo form_esc($stat['disk_free_space']); ?></div>
+					<div class="col-md-4"><span class="text-muted"><?php echo lang('onlines');?>：</span><?php echo intval($runtime['onlines']); ?></div>
 					
 				</div>
 			</div>
@@ -31,19 +31,19 @@
 				<h5><?php echo lang('server_info');?> <a href="<?php echo url('index-phpinfo');?>"><small>[PHPINFO]</small></a></h5>
 				<div class="row">
 					<div class="col-md-6"><span class="text-muted"><?php echo lang('os');?>：</span><?php echo PHP_OS; ?></div>
-					<div class="col-md-6"><span class="text-muted">Web Server：</span><?php echo $info['SERVER_SOFTWARE']; ?></div>
+					<div class="col-md-6"><span class="text-muted">Web Server：</span><?php echo form_esc($info['SERVER_SOFTWARE']); ?></div>
 					<div class="col-md-6"><span class="text-muted">PHP：</span><?php echo PHP_VERSION; ?></div>
 					
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('database');?>：</span><?php echo $conf['db']['type']; ?><small> (<?php echo $info['dbversion']; ?>)</small></div>
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('post_max_size');?>：</span><?php echo $info['post_max_size']; ?></div>
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('upload_max_filesize');?>：</span><?php echo $info['upload_max_filesize']; ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('database');?>：</span><?php echo form_esc($conf['db']['type']); ?><small> (<?php echo form_esc($info['dbversion']); ?>)</small></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('post_max_size');?>：</span><?php echo form_esc($info['post_max_size']); ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('upload_max_filesize');?>：</span><?php echo form_esc($info['upload_max_filesize']); ?></div>
 					
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('allow_url_fopen');?>：</span><?php echo $info['allow_url_fopen']; ?></div>
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('max_execution_time');?>：</span><?php echo $info['max_execution_time']; ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('allow_url_fopen');?>：</span><?php echo form_esc($info['allow_url_fopen']); ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('max_execution_time');?>：</span><?php echo form_esc($info['max_execution_time']); ?></div>
 					
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('memory_limit');?>：</span><?php echo $info['memory_limit']; ?></div>
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('client_ip');?>：</span><?php echo $ip; ?></div>
-					<div class="col-md-6"><span class="text-muted"><?php echo lang('server_ip');?>：</span><?php echo _SERVER('SERVER_ADDR'); ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('memory_limit');?>：</span><?php echo form_esc($info['memory_limit']); ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('client_ip');?>：</span><?php echo form_esc($ip); ?></div>
+					<div class="col-md-6"><span class="text-muted"><?php echo lang('server_ip');?>：</span><?php echo form_esc(_SERVER('SERVER_ADDR')); ?></div>
 					
 				</div>
 			</div>

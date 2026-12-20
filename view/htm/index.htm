@@ -35,28 +35,28 @@
 		<div class="card card-site-info">
 			<!--{hook index_site_brief_start.htm}-->
 			<div class="m-3">
-				<h5 class="text-center"><?php echo $conf['sitename'];?></h5>
-				<div class="small line-height-3"><?php echo $conf['sitebrief'];?></div>
+				<h5 class="text-center"><?php echo form_esc($conf['sitename']);?></h5>
+				<div class="small line-height-3"><?php echo form_esc($conf['sitebrief']);?></div>
 			</div>
 			<div class="card-footer p-2">
 				<table class="w-100 small">
 					<tr align="center">
 						<td>
 							<span class="text-muted"><?php echo lang('threads');?></span><br>
-							<b><?php echo $runtime['threads'];?></b>
+							<b><?php echo form_esc($runtime['threads']);?></b>
 						</td>
 						<td>
 							<span class="text-muted"><?php echo lang('posts');?></span><br>
-							<b><?php echo $runtime['posts'];?></b>
+							<b><?php echo form_esc($runtime['posts']);?></b>
 						</td>
 						<td>
 							<span class="text-muted"><?php echo lang('users');?></span><br>
-							<b><?php echo $runtime['users'];?></b>
+							<b><?php echo form_esc($runtime['users']);?></b>
 						</td>
 						<?php if($runtime['onlines'] > 0) { ?>
 						<td>
 							<span class="text-muted"><?php echo lang('online');?></span><br>
-							<b><?php echo $runtime['onlines'];?></b>
+							<b><?php echo form_esc($runtime['onlines']);?></b>
 						</td>
 						<?php } ?>
 					</tr>

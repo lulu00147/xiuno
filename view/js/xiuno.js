@@ -806,6 +806,17 @@ $.unparam = function(str) {
 	}, {});
 }
 
+// 所有 AJAX 请求自动携带 CSRF Token
+if(window.jQuery) {
+	jQuery.ajaxSetup({
+		beforeSend: function(xhr) {
+			if(typeof window.csrf_token === 'string' && window.csrf_token) {
+				xhr.setRequestHeader('X-CSRF-Token', window.csrf_token);
+			}
+		}
+	});
+}
+
 $.xpost = function(url, postdata, callback, progress_callback) {
 	if($.isFunction(postdata)) {
 		callback = postdata;

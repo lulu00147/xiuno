@@ -22,13 +22,12 @@ if($action == 'login') {
 
 		// hook admin_index_login_post_start.php
 		
-		$password = param('password');
+		$password = param('password', '', FALSE);
 
 		if(!user_password_verify($password, $user)) {
 			xn_log('password error. uid:'.$user['uid'], 'admin_login_error');
 			message('password', lang('password_incorrect'));
 		}
-		user_password_upgrade($password, $user);
 
 		admin_token_set();
 
@@ -74,6 +73,15 @@ if($action == 'login') {
 	$info['SERVER_SOFTWARE'] = _SERVER('SERVER_SOFTWARE');
 	$info['HTTP_X_FORWARDED_FOR'] = _SERVER('HTTP_X_FORWARDED_FOR');
 	$info['REMOTE_ADDR'] = _SERVER('REMOTE_ADDR');
+	$free = disk_free_space(APP_PATH);
+	$stat = array(
+		'threads' => intval($runtime['threads'] ?? 0),
+		'posts' => intval($runtime['posts'] ?? 0),
+		'users' => intval($runtime['users'] ?? 0),
+		'attachs' => intval(attach_count()),
+		'disk_free_space' => humansize($free === FALSE ? 0 : $free),
+	);
+	$lastversion = '';
 	
 	// hook admin_index_empty_end.php
 	

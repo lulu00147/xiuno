@@ -130,9 +130,7 @@ if($action == 'create') {
 		
 		// 如果为数据库减肥，则 message 可能会被设置为空。
 		// if lost weight for the database, set the message field empty.
-		$post['message'] = htmlspecialchars($post['message'] ? $post['message'] : $post['message_fmt']);
-		
-		($uid != $post['uid']) AND $post['message'] = xn_html_safe($post['message']);
+		$post['message'] = $post['message'] !== '' ? $post['message'] : $post['message_fmt'];
 		
 		$attachlist = $imagelist = $filelist = array();
 		if($post['files']) {
@@ -145,7 +143,7 @@ if($action == 'create') {
 		
 	} elseif($method == 'POST') {
 		
-		$subject = htmlspecialchars(param('subject', '', FALSE));
+		$subject = param('subject', '', FALSE);
 		$message = param('message', '', FALSE);
 		$doctype = param('doctype', 0);
 		

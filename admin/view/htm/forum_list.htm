@@ -7,6 +7,7 @@
 		<div class="card">
 			<div class="card-body">
 				<form action="<?php echo url('forum-list');?>" method="post" id="form">
+					<?php echo csrf_field();?>
 					<div class="table-responsive arrlist">
 						<table class="table" style="min-width: 800px">
 							<thead>
@@ -22,16 +23,16 @@
 							<thead>
 							<tbody>
 								<?php foreach($forumlist as $_fid=>$_forum) { ?>
-								<tr align="center" rowid="<?php echo $_fid; ?>">
-									<td class="50"><input type="text" class="form-control" name="fid[<?php echo $_fid;?>]" value="<?php echo $_forum['fid']; ?>"  placeholder="<?php echo lang('forum_id');?>" /></td>
+								<tr align="center" rowid="<?php echo intval($_fid); ?>">
+									<td class="50"><input type="text" class="form-control" name="fid[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['fid']); ?>"  placeholder="<?php echo lang('forum_id');?>" /></td>
 									<td align="left">
-										<img src="../<?php echo $_forum['icon_url']; ?>" class="forum" width="48" id="img_<?php echo $_fid;?>" />
+										<img src="../<?php echo form_esc($_forum['icon_url']); ?>" class="forum" width="48" id="img_<?php echo intval($_fid);?>" />
 									</td>
 									<td>
-										<input type="file" multiple="multiple" accept=".jpg,.jpeg,.png,.gif,.bmp" class="form-control" name="icon[<?php echo $_fid;?>]" value="" data-assoc="img_<?php echo $_fid;?>" placeholder="<?php echo lang('forum_icon');?>" />
+										<input type="file" multiple="multiple" accept=".jpg,.jpeg,.png,.gif,.bmp" class="form-control" name="icon[<?php echo intval($_fid);?>]" value="" data-assoc="img_<?php echo intval($_fid);?>" placeholder="<?php echo lang('forum_icon');?>" />
 									</td>
-									<td><input type="text" class="form-control" name="name[<?php echo $_fid;?>]" value="<?php echo $_forum['name']; ?>" placeholder="<?php echo lang('forum_name');?>" /></td>
-									<td><input type="text" class="form-control" name="rank[<?php echo $_fid;?>]" value="<?php echo $_forum['rank']; ?>" placeholder="<?php echo lang('forum_rank');?>" /></td>
+									<td><input type="text" class="form-control" name="name[<?php echo intval($_fid);?>]" value="<?php echo form_esc($_forum['name']); ?>" placeholder="<?php echo lang('forum_name');?>" /></td>
+									<td><input type="text" class="form-control" name="rank[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['rank']); ?>" placeholder="<?php echo lang('forum_rank');?>" /></td>
 									<td><a class="btn row_edit" role="button" tabindex="0"><?php echo lang('forum_edit');?></a></td>
 									<td><a class="btn row_delete" role="button" tabindex="0"><?php echo lang('forum_delete');?></a></td>
 								</tr>

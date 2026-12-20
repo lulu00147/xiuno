@@ -64,14 +64,15 @@ function sess_new($sid) {
 	// 干掉同 ip 的 sid，仅仅在遭受攻击的时候
 	//db_delete('session', array('ip'=>$longip));
 	
-	$cookie_test = _COOKIE('cookie_test');
-	if($cookie_test) {
+	$cookie_test = (string)_COOKIE('cookie_test');
+	if($cookie_test !== '') {
 		$cookie_test_decode = xn_decrypt($cookie_test, $conf['auth_key']);
-		$g_session_invalid = ($cookie_test_decode != md5($agent.$longip));
-		setcookie('cookie_test', '', $time - 86400, '');
+		$expect = hash_hmac('sha256', $agent.$longip, $conf['auth_key']);
+		$g_session_invalid = !hash_equals($expect, $cookie_test_decode);
+		cookie_clear('cookie_test');
 	} else {
-		$cookie_test = xn_encrypt(md5($agent.$longip), $conf['auth_key']);
-		setcookie('cookie_test', $cookie_test, $time + 86400, '');
+		$cookie_test = xn_encrypt(hash_hmac('sha256', $agent.$longip, $conf['auth_key']), $conf['auth_key']);
+		cookie_set('cookie_test', $cookie_test, $time + 86400);
 		$g_session_invalid = FALSE;
 		return;
 	}
@@ -89,6 +90,7 @@ function sess_new($sid) {
 		'ip'=> $longip,
 		'useragent'=> $agent,
 		'bigdata'=> 0,
+		'version'=> 0,
 	);
 	$g_session = $arr;
 	db_insert('session', $arr);
@@ -105,6 +107,36 @@ function sess_restart() {
 function sess_save() {
 	global $sid;
 	sess_write($sid, TRUE);
+}
+
+// 登录/退出后重建会话 ID，防止会话固定；同时为新 SID 建立数据行（自定义 handler 不会自动复制）
+function sess_regenerate() {
+	global $sid, $g_session, $time, $longip;
+	$old = $sid;
+	session_regenerate_id(TRUE);
+	$sid = session_id();
+	if($sid === '' || $sid === $old) return;
+	$arr = array(
+		'sid'=>$sid,
+		'uid'=>intval(_SESSION('uid')),
+		'fid'=>intval(_SESSION('fid')),
+		'url'=>_SERVER('REQUEST_URI_NO_PATH', ''),
+		'last_date'=>$time,
+		'data'=>'',
+		'ip'=>$longip,
+		'useragent'=>_SERVER('HTTP_USER_AGENT', ''),
+		'bigdata'=>0,
+		'version'=>0,
+	);
+	db_delete('session_data', array('sid'=>$sid));
+	$exists = db_find_one('session', array('sid'=>$sid));
+	if($exists) {
+		db_update('session', array('sid'=>$sid), $arr);
+		$arr['version'] = intval($exists['version']);
+	} else {
+		db_insert('session', $arr);
+	}
+	$g_session = $arr;
 }
 
 // 模拟加锁，如果发现写入的时候数据已经发生改变，则读取后，合并数据，重新写入（合并总比删除安全一点）。
@@ -147,9 +179,26 @@ function sess_write($sid, $data) {
 	if($len > 255 && $g_session['bigdata'] == 0) {
 		db_insert('session_data', array('sid'=>$sid, 'last_date'=>$time, 'data'=>$data));
 	}
+	// 会话更新使用 version 做 CAS，冲突时基于最新版本重试，避免覆盖其他请求的修改
+	$sess_update = function(array $update) use ($sid, &$g_session) {
+		$version = intval($g_session['version'] ?? 0);
+		for($i = 0; $i < 3; $i++) {
+			$update['version'] = $version + 1;
+			$n = db_update('session', array('sid'=>$sid, 'version'=>$version), $update);
+			if($n === FALSE) return FALSE;
+			if($n > 0) {
+				$g_session['version'] = $version + 1;
+				return TRUE;
+			}
+			$latest = db_find_one('session', array('sid'=>$sid));
+			if(empty($latest)) return FALSE;
+			$version = intval($latest['version']);
+		}
+		return FALSE;
+	};
 	if($len <= 255) {
 		$update = array_diff_value($arr, $g_session);
-		$update AND db_update('session', array('sid'=>$sid), $update);
+		$update AND $sess_update($update);
 		if($g_session['bigdata'] == 1) {
 			db_delete('session_data', array('sid'=>$sid));
 		}
@@ -157,7 +206,7 @@ function sess_write($sid, $data) {
 		$arr['data'] = '';
 		$arr['bigdata'] = 1;
 		$update = array_diff_value($arr, $g_session);
-		$update AND db_update('session', array('sid'=>$sid), $update);
+		$update AND $sess_update($update);
 		$arr2 = array('data'=>$data, 'last_date'=>$time);
 		if($session_delay_update_on) unset($arr2['last_date']);
 		$update2 = array_diff_value($arr2, $g_session);
@@ -228,16 +277,14 @@ function sess_start() {
 	
 	ini_set('session.use_cookies', 'On');
 	ini_set('session.use_only_cookies', 'On');
-	ini_set('session.cookie_domain', '');
-	ini_set('session.cookie_path', '');	// 为空则表示当前目录和子目录
-	// 仅在实际走 HTTPS（或可信代理声明 HTTPS）时启用 Secure Cookie
-	$https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
-	$proto = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
-	$trusted = (array)array_value($conf, 'trusted_proxy', array());
-	if(!$https && $proto === 'https' && ip_in_list((string)($_SERVER['REMOTE_ADDR'] ?? ''), $trusted)) $https = TRUE;
-	ini_set('session.cookie_secure', $https ? 'On' : 'Off');
+	ini_set('session.use_strict_mode', 'On');
+	$cookie_path = trim((string)($conf['cookie_path'] ?? ''));
+	$cookie_path === '' AND $cookie_path = '/';
+	ini_set('session.cookie_domain', (string)($conf['cookie_domain'] ?? ''));
+	ini_set('session.cookie_path', $cookie_path);
+	ini_set('session.cookie_secure', request_is_https() ? 'On' : 'Off');
 	ini_set('session.cookie_lifetime', 8640000);
-	ini_set('session.cookie_httponly', 'On'); // 打开后 js 获取不到 HTTP 设置的 cookie, 有效防止 XSS，这个对于安全很重要，除非有 BUG，否则不要关闭。
+	ini_set('session.cookie_httponly', 'On');
 	ini_set('session.cookie_samesite', 'Lax');
 	
 	ini_set('session.gc_maxlifetime', $conf['online_hold_time']);	// 活动时间 $conf['online_hold_time']

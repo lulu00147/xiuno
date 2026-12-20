@@ -114,9 +114,9 @@ if($action == 'create') {
 	}
 	
 	$keywordurl = '';
+	$thread['subject_highlight'] = '';
 	if($keyword) {
-		$thread['subject'] = post_highlight_keyword($thread['subject'], $keyword);
-		//$first['message'] = post_highlight_keyword($first['subject']);
+		$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
 		$keywordurl = "-$keyword";
 	}
 	$allowpost = forum_access_user($fid, $gid, 'allowpost') ? 1 : 0;

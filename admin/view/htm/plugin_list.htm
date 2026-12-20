@@ -27,33 +27,33 @@
 							$plugin['version_fmt'] = $action == 'local' ? $plugin['version'] : array_value($plugin, 'official_version');
 						?>
 	
-						<tr valign="top" dir="<?php echo $dir; ?>">
+						<tr valign="top" dir="<?php echo form_esc($dir); ?>">
 							<td width="80" class="text-center">
 								<a href="<?php echo url("plugin-read-$dir");?>" target="_blank">
-									<img src="<?php echo $plugin['icon_url']; ?>" width="54" height="54" />
+									<img src="<?php echo form_esc($plugin['icon_url']); ?>" width="54" height="54" />
 								</a>
 								
 							</td>
 							<td width="300">
-								<a href="<?php echo url("plugin-read-$dir");?>"><b><?php echo $plugin['name']; ?> </b></a>
-								<span class="small">v<?php echo $plugin['version_fmt']; ?> </span>
+								<a href="<?php echo url("plugin-read-$dir");?>"><b><?php echo form_esc($plugin['name']); ?> </b></a>
+								<span class="small">v<?php echo form_esc($plugin['version']); ?> </span>
 								<?php if($plugin['have_upgrade']) { ?>
-								<span class="small text-danger font-weight-bold">v<?php echo array_value($plugin, 'official_version'); ?> </span>
+								<span class="small text-danger font-weight-bold">v<?php echo form_esc(array_value($plugin, 'official_version')); ?> </span>
 								<?php } ?>
 	
-								<br /><span class="small text-muted"><?php echo $dir; ?></span>
+								<br /><span class="small text-muted"><?php echo form_esc($dir); ?></span>
 								
 								<?php if(!empty($plugin['username'])) { ?>
 								<br /><span class="small text-muted"><?php echo lang('author'); ?>：
-								<a href="http://bbs.xiuno.com/user-<?php echo $plugin['uid'];?>.htm" target="_blank"><?php echo $plugin['username'];?></span></a>
+								<a href="http://bbs.xiuno.com/user-<?php echo intval($plugin['uid'] ?? 0);?>.htm" target="_blank"><?php echo form_esc($plugin['username'] ?? '');?></span></a>
 								<?php } ?>
 							</td>
 							<td width="100">
 								<?php $price = isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>
-								<span class="price" <?php echo $price == 0 ? 'style="color: #aaa"' : ''; ?>><?php echo $price; ?>元</span>
+								<span class="price" <?php echo $price == 0 ? 'style="color: #aaa"' : ''; ?>><?php echo intval($price); ?>元</span>
 							</td>
 							<td>
-								<p class="grey"><?php echo $plugin['brief']; ?></p>
+								<p class="grey"><?php echo form_esc($plugin['brief']); ?></p>
 							</td>
 							<td width="250" align="right">
 							

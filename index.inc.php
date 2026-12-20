@@ -9,6 +9,9 @@ $sid = sess_start();
 // 语言 / Language
 $_SERVER['lang'] = $lang = include _include(APP_PATH."lang/$conf[lang]/bbs.php");
 
+// 写请求统一校验 CSRF Token
+csrf_check() OR message(-1, lang('csrf_token_invalid'));
+
 // 用户组 / Group
 $grouplist = group_list_cache();
 

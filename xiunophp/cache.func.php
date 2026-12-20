@@ -25,7 +25,7 @@ function cache_get($k, $c = NULL) {
 	$c = $c ? $c : $cache;
 	if(!$c) return FALSE;
 	
-	strlen($k) > 32 AND $k = md5($k);
+	strlen($k) > 32 AND $k = hash('sha256', $k);
 	
 	$k = $c->cachepre.$k;
 	$r = $c->get($k);
@@ -37,7 +37,7 @@ function cache_set($k, $v, $life = 0, $c = NULL) {
 	$c = $c ? $c : $cache;
 	if(!$c) return FALSE;
 	
-	strlen($k) > 32 AND $k = md5($k);
+	strlen($k) > 32 AND $k = hash('sha256', $k);
 	
 	$k = $c->cachepre.$k;
 	$r = $c->set($k, $v, $life);
@@ -49,7 +49,7 @@ function cache_delete($k, $c = NULL) {
 	$c = $c ? $c : $cache;
 	if(!$c) return FALSE;
 	
-	strlen($k) > 32 AND $k = md5($k);
+	strlen($k) > 32 AND $k = hash('sha256', $k);
 	
 	$k = $c->cachepre.$k;
 	$r = $c->delete($k);

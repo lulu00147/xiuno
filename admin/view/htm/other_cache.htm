@@ -13,6 +13,7 @@
 				<h4 class="card-title"><?php echo lang('admin_other_cache');?></h4>
 				-->
 				<form action="<?php echo url('other-cache');?>" method="post" id="form">
+					<?php echo csrf_field();?>
 				
 					<div class="form-group row">
 						<label class="col-sm-6 form-control-label"><?php echo lang('admin_clear_tmp');?>：</label>

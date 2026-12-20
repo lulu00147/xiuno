@@ -10,10 +10,10 @@
 			</button>
 			
 			<!-- 中：LOGO -->
-			<a class="navbar-brand" href="<?php echo $header['mobile_link'];?>">
+			<a class="navbar-brand" href="<?php echo form_esc($header['mobile_link']);?>">
 				<img src="../view/img/logo.png" class="logo-2">
 				<?php if($header['mobile_title']) { ?>
-					<span class="d-md-none"><?php echo $header['mobile_title'];?></span>
+					<span class="d-md-none"><?php echo form_esc($header['mobile_title']);?></span>
 				<?php } ?>
 			</a>
 			
@@ -30,8 +30,8 @@
 						<a class="nav-link" href="./"><i class="icon-home"></i> <?php echo lang('admin_index_page');?></a>
 					</li>
 					<?php foreach ($menu as $k=>$v) { ?>
-					<li class="nav-item nav-item-<?php echo $k;?>">
-						<a class="nav-link" href="<?php echo $v['url'];?>"><i class="<?php echo $v['icon'];?>"></i> <?php echo $v['text'];?></a>
+					<li class="nav-item nav-item-<?php echo form_esc($k);?>">
+						<a class="nav-link" href="<?php echo form_esc($v['url']);?>"><i class="<?php echo form_esc($v['icon']);?>"></i> <?php echo form_esc($v['text']);?></a>
 					</li>
 					<?php  } ?>
 					
@@ -43,8 +43,8 @@
 					
 					<li class="nav-item">
 						<a class="nav-link" href="../<?php echo url('my');?>">
-							<img class="avatar-1" src="<?php echo (strpos($user['avatar_url'], '//') === FALSE ? '../' : '').$user['avatar_url'];?>">
-							<?php echo isset($user['username']) ? $user['username'] : '';?>
+							<img class="avatar-1" src="<?php echo form_esc((strpos($user['avatar_url'], '//') === FALSE ? '../' : '').$user['avatar_url']);?>">
+							<?php echo form_esc(isset($user['username']) ? $user['username'] : '');?>
 						</a>
 					</li>
 					<li class="nav-item">

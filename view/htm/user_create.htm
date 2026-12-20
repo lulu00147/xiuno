@@ -12,6 +12,7 @@
 			</div>
 			<div class="card-body">
 				<form action="<?php echo url('user-create');?>" method="post" id="form">
+					<?php echo csrf_field();?>
 				
 					<div class="form-group input-group">
 						<div class="input-group-prepend">
@@ -75,7 +76,7 @@
 var jform = $('#form');
 var jsubmit = $('#submit');
 var jsend = $('#sendcode');
-var referer = '<?php echo http_referer();?>';
+var referer = <?php echo xn_json_encode(http_referer());?>;
 jsend.on('click', function() {
 	jform.reset();
 	jsend.button('loading');

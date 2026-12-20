@@ -20,8 +20,8 @@
 		<div class="card">
 			<div class="card-body text-center">
 				<!--{hook my_common_avatar_before.htm}-->
-				<img class="avatar-4" src="<?php echo $user['avatar_url'];?>">
-				<br><?php echo $user['username'];?>
+				<img class="avatar-4" src="<?php echo form_esc($user['avatar_url']);?>">
+				<br><?php echo form_esc($user['username']);?>
 				<!--{hook my_common_username_after.htm}-->
 			</div>
 			<div class="list-group list-group-flush text-center">

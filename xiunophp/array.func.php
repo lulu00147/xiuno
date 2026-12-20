@@ -19,39 +19,6 @@ function array_isset_push(&$arr, $key, $value) {
 */
 
 
-function array_addslashes(&$var) {
-	if(is_array($var)) {
-		foreach($var as $k=>&$v) {
-			array_addslashes($v);
-		}
-	} else {
-		$var = addslashes($var);
-	}
-	return $var;
-}
-
-function array_stripslashes(&$var) {
-	if(is_array($var)) {
-		foreach($var as $k=>&$v) {
-			array_stripslashes($v);
-		}
-	} else {
-		$var = stripslashes($var);
-	}
-	return $var;
-}
-
-function array_htmlspecialchars(&$var) {
-	if(is_array($var)) {
-		foreach($var as $k=>&$v) {
-			array_htmlspecialchars($v);
-		}
-	} else {
-		$var = str_replace(array('&', '"', '<', '>'), array('&amp;', '&quot;', '&lt;', '&gt;'), $var);
-	}
-	return $var;
-}
-
 function array_trim(&$var) {
 	if(is_array($var)) {
 		foreach($var as $k=>&$v) {

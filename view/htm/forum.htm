@@ -8,7 +8,7 @@
 		<?php if(empty($hide_breadcrumb)) { ?>
 		<ol class="breadcrumb d-none d-md-flex">
 			<li class="breadcrumb-item"><a href="./"><i class="icon-home" aria-hidden="true"></i></a></li>
-			<li class="breadcrumb-item active"><a href="<?php echo url("forum-$fid");?>"><?php echo $forum['name'];?></a></li>
+			<li class="breadcrumb-item active"><a href="<?php echo url("forum-$fid");?>"><?php echo form_esc($forum['name']);?></a></li>
 			<!--{hook forum_breadcrumb.htm}-->
 		</ol>
 		<?php } ?>
@@ -62,10 +62,10 @@
 		
 		<div class="card card-forum-info">
 			<div class="card-body text-center">
-				<img class="logo-5 mb-2" src="<?php echo $forum['icon_url'];?>">
-				<h5><?php echo $forum['name'];?></h5>
+				<img class="logo-5 mb-2" src="<?php echo form_esc($forum['icon_url']);?>">
+				<h5><?php echo form_esc($forum['name']);?></h5>
 				<!--{hook forum_brief_before.htm}-->
-				<div class="text-left line-height-2"><?php echo $forum['brief'];?></div>
+				<div class="text-left line-height-2"><?php echo form_esc($forum['brief']);?></div>
 				<!--{hook forum_brief_after.htm}-->
 			</div>
 			<div class="card-footer p-2">
@@ -73,15 +73,15 @@
 					<tr align="center">
 						<td>
 							<span class="text-muted"><?php echo lang('threads');?></span><br>
-							<b><?php echo $forum['threads'];?></b>
+							<b><?php echo form_esc($forum['threads']);?></b>
 						</td>
 						<td>
 							<span class="text-muted"><?php echo lang('today_posts');?></span><br>
-							<b><?php echo $forum['todayposts'];?></b>
+							<b><?php echo form_esc($forum['todayposts']);?></b>
 						</td>
 						<td>
 							<span class="text-muted"><?php echo lang('today_threads');?></span><br>
-							<b><?php echo $forum['todaythreads'];?></b>
+							<b><?php echo form_esc($forum['todaythreads']);?></b>
 						</td>
 						<!--{hook forum_todaythreads_after.htm}-->
 					</tr>
@@ -96,7 +96,7 @@
 				<?php if($forum['announcement']) { ?>
 				<h6 class="card-title"><?php echo lang('forum_anouncement');?>：</h6>
 				<p class="small">
-					<?php echo $forum['announcement'];?>
+					<?php echo form_esc($forum['announcement']);?>
 				</p>
 				<?php  } ?>
 				
@@ -105,8 +105,8 @@
 				<div class="row">
 					<?php foreach ($forum['modlist'] as $mod) { ?>
 					<div class="col-3 mb-1 text-center">
-						<a href="#"><img src="<?php echo $conf['view_url'];?>img/avatar.png" alt="..." width="32" height="32" class="img-circle"></a><br>
-						<a href="<?php echo url("user-$mod[uid]");?>" class="small text-muted text-nowrap"><?php echo $mod['username'];?></a>
+						<a href="#"><img src="<?php echo form_esc($conf['view_url']);?>img/avatar.png" alt="..." width="32" height="32" class="img-circle"></a><br>
+						<a href="<?php echo url("user-$mod[uid]");?>" class="small text-muted text-nowrap"><?php echo form_esc($mod['username']);?></a>
 					</div>
 					<?php } ?>
 				</div>
@@ -124,7 +124,7 @@
 <?php include _include(APP_PATH.'view/htm/footer.inc.htm');?>
 
 <script>
-$('li[data-active="fid-<?php echo $fid;?>"]').addClass('active');
+$('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 </script>
 
 <!--{hook forum_js.htm}-->

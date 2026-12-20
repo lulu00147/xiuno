@@ -68,8 +68,8 @@ if(empty($action)) {
 
 		// hook user_login_post_start.php
 
-		$email = param('email');			// 邮箱或者手机号 / email or mobile
-		$password = param('password');
+		$email = param('email', '', FALSE);			// 邮箱或者手机号 / email or mobile
+		$password = param('password', '', FALSE);
 		empty($email) AND message('email', lang('email_is_empty'));
 		if(is_email($email, $err)) {
 			$_user = user_read_by_email($email);
@@ -83,7 +83,6 @@ if(empty($action)) {
 		$check = user_password_verify($password, $_user);
 		// hook user_login_post_password_check_after.php
 		!$check AND message('password', lang('password_incorrect'));
-		$check AND user_password_upgrade($password, $_user); // 旧散列在登录时透明升级
 
 		// 更新登录时间和次数
 		// update login times
@@ -93,6 +92,7 @@ if(empty($action)) {
 		// global variable $uid will save to session in register_shutdown_function() (file: model/session.func.php)
 		$uid = $_user['uid'];
 
+		sess_regenerate();
 		$_SESSION['uid'] = $uid;
 
 		user_token_set($_user['uid']);
@@ -126,10 +126,10 @@ if(empty($action)) {
 
 		// hook user_create_post_start.php
 
-		$email = param('email');
-		$username = param('username');
-		$password = param('password');
-		$code = param('code');
+		$email = param('email', '', FALSE);
+		$username = param('username', '', FALSE);
+		$password = param('password', '', FALSE);
+		$code = param('code', '', FALSE);
 		empty($email) AND message('email', lang('please_input_email'));
 		empty($username) AND message('username', lang('please_input_username'));
 		empty($password) AND message('password', lang('please_input_password'));
@@ -150,7 +150,6 @@ if(empty($action)) {
 			'username' => $username,
 			'email' => $email,
 			'password' => $pwd,
-			'salt' => '',
 			'gid' => $gid,
 			'create_ip' => $longip,
 			'create_date' => $time,
@@ -166,6 +165,7 @@ if(empty($action)) {
 
 		unset($_SESSION['user_create_email']);
 		unset($_SESSION['user_create_code']);
+		sess_regenerate();
 		$_SESSION['uid'] = $uid;
 		user_token_set($uid);
 
@@ -181,7 +181,8 @@ if(empty($action)) {
 	// hook user_logout_start.php
 
 	$uid = 0;
-	$_SESSION['uid'] = $uid;
+	$_SESSION['uid'] = 0;
+	sess_regenerate();
 	user_token_clear();
 
 	// hook user_logout_end.php
@@ -197,13 +198,15 @@ if(empty($action)) {
 } elseif($action == 'synlogin') {
 
 	// 检查过来的 token | check token
-	$token = param('token');
-	$return_url = param('return_url');
+	$token = param('token', '', FALSE);
+	$return_url = param('return_url', '', FALSE);
 
 	$s = xn_decrypt($token);
 	!$s AND message(-1, lang('unauthorized_access'));
-	list($_time, $_useragent) = explode("\t", $s);
-	$useragent != $_useragent AND message(-1, lang('authorized_get_failed'));
+	$arr = explode("\t", $s);
+	count($arr) != 2 AND message(-1, lang('unauthorized_access'));
+	list($_time, $_useragent) = $arr;
+	!hash_equals((string)$useragent, (string)$_useragent) AND message(-1, lang('authorized_get_failed'));
 
 	empty($_SESSION['return_url']) AND $_SESSION['return_url'] = $return_url;
 	if(!$uid) {

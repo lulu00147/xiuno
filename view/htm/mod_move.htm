@@ -4,6 +4,7 @@
 	<div class="card-header"><?php echo lang('move_thread');?></div>
 	<div class="card-body ajax-body">
 		<form action="<?php echo url("mod-move");?>" method="post" id="mod_move_form">
+			<?php echo csrf_field();?>
 			<div class="form-group row">
 				<label class="col-4 form-control-label text-right"><?php echo lang('total');?>：</label>
 				<div class="col-8">

@@ -12,7 +12,7 @@
 
 <div class="row">
 	<div class="col-md-2 mb-3">
-		<select id="srchtype" value="<?php echo $srchtype; ?>" class="form-control">
+		<select id="srchtype" value="<?php echo form_esc($srchtype); ?>" class="form-control">
 			<option value=""><?php echo lang('search_type');?></option>
 			<option value="uid"><?php echo lang('uid');?>：</option>
 			<option value="username" selected><?php echo lang('username');?>：</option>
@@ -23,7 +23,7 @@
 		</select>
 	</div>
 	<div class="col-md-3 mb-3">
-		<input type="text" id="keyword" placeholder="<?php echo lang('keyword');?>" value="<?php echo $keyword; ?>"  class="form-control" />
+		<input type="text" id="keyword" placeholder="<?php echo lang('keyword');?>" value="<?php echo form_esc($keyword); ?>"  class="form-control" />
 	</div>
 	<div class="col-md-2 mb-3">
 		<button id="search" class="form-control btn btn-primary"><?php echo lang('search');?></button>
@@ -51,15 +51,15 @@
 						</thead>
 						<tbody id="userlist">
 					<?php foreach($userlist as &$_user){ ?>
-						<tr uid="<?php echo $_user['uid']; ?>">
+						<tr uid="<?php echo intval($_user['uid']); ?>">
 							<td class="text-center"><input type="checkbox" name="delete" /></td>
-							<td><?php echo $_user['uid']; ?></td>
+							<td><?php echo intval($_user['uid']); ?></td>
 							<!--{hook admin_user_list_id_td_after.htm}-->
-							<td><?php echo $_user['email']; ?></td>
-							<td><?php echo $_user['username']; ?></td>
-							<td><?php echo $_user['groupname']; ?></td>
+							<td><?php echo form_esc($_user['email']); ?></td>
+							<td><?php echo form_esc($_user['username']); ?></td>
+							<td><?php echo form_esc($_user['groupname']); ?></td>
 							<td><?php echo date('Y-n-j H:i:s', $_user['create_date']); ?></td>
-							<td><a href="https://bbs.xiuno.com/ip.htm?ip=<?php echo $_user['create_ip_fmt']; ?>" target="_blank"><?php echo $_user['create_ip_fmt']; ?></a></td>
+							<td><a href="https://bbs.xiuno.com/ip.htm?ip=<?php echo form_esc($_user['create_ip_fmt']); ?>" target="_blank"><?php echo form_esc($_user['create_ip_fmt']); ?></a></td>
 							<td><a href="<?php echo url("user-update-$_user[uid]"); ?>"><?php echo lang('edit');?></a></td>
 						</tr>
 					<?php } ?>

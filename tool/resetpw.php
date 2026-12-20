@@ -16,7 +16,6 @@ if(empty($user)) exit("用户不存在：$username\n");
 
 user_update($user['uid'], array(
 	'password' => user_password_hash($password),
-	'salt' => '',
 ));
 
 echo "$username 密码已重设为：$password\n";

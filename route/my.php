@@ -49,13 +49,13 @@ if(empty($action)) {
 		
 		// hook my_password_post_start.php
 		
-		$password_old = param('password_old');
-		$password_new = param('password_new');
-		$password_new_repeat = param('password_new_repeat');
+		$password_old = param('password_old', '', FALSE);
+		$password_new = param('password_new', '', FALSE);
+		$password_new_repeat = param('password_new_repeat', '', FALSE);
 		$password_new_repeat != $password_new AND message(-1, lang('repeat_password_incorrect'));
 		!is_password($password_new, $err) AND message('password_new', $err);
 		!user_password_verify($password_old, $user) AND message('password_old', lang('old_password_incorrect'));
-		$r = user_update($uid, array('password'=>user_password_hash($password_new), 'salt'=>''));
+		$r = user_update($uid, array('password'=>user_password_hash($password_new)));
 		$r === FALSE AND message(-1, lang('password_modify_failed'));
 		
 		// hook my_password_post_end.php
@@ -100,8 +100,19 @@ if(empty($action)) {
 		
 		empty($data) AND message(-1, lang('data_is_empty'));
 		$data = base64_decode_file_data($data);
+		$data === FALSE AND message(-1, lang('data_is_empty'));
 		$size = strlen($data);
 		$size > 40000 AND message(-1, lang('filesize_too_large', array('maxsize'=>'40K', 'size'=>$size)));
+		!extension_loaded('gd') AND message(-1, 'GD extension required');
+		getimagesizefromstring($data) === FALSE AND message(-1, 'Invalid image data');
+		$img = imagecreatefromstring($data);
+		$img === FALSE AND message(-1, 'Invalid image data');
+		imagesavealpha($img, TRUE);
+		ob_start();
+		imagepng($img);
+		$png = ob_get_clean();
+		unset($img);
+		$png === FALSE AND message(-1, 'Invalid image data');
 		
 		$filename = "$uid.png";
 		$dir = substr(sprintf("%09d", $uid), 0, 3).'/';
@@ -110,7 +121,7 @@ if(empty($action)) {
 		!is_dir($path) AND (mkdir($path, 0777, TRUE) OR message(-2, lang('directory_create_failed')));
 		
 		// hook my_avatar_post_save_before.php
-		file_put_contents($path.$filename, $data) OR message(-1, lang('write_to_file_failed'));
+		file_put_contents_atomic($path.$filename, $png) === FALSE AND message(-1, lang('write_to_file_failed'));
 		
 		user_update($uid, array('avatar'=>$time));
 		

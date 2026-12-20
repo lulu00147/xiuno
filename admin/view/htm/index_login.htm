@@ -8,6 +8,7 @@
 			<div class="card-body">
 				<h4><?php echo lang('admin_login');?></h4>
 				<form action="<?php echo url('index-login');?>" method="post" id="form">
+					<?php echo csrf_field();?>
 					<div class="form-group"><?php echo lang('for_safe_input_password_again');?>：</div>
 					<div class="form-group input-group">
 						<div class="input-group-prepend">

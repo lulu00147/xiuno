@@ -49,6 +49,8 @@ include XIUNOPHP_PATH.'image.func.php';
 include XIUNOPHP_PATH.'array.func.php';
 include XIUNOPHP_PATH.'xn_encrypt.func.php';
 include XIUNOPHP_PATH.'misc.func.php';
+include XIUNOPHP_PATH.'file.func.php';
+include XIUNOPHP_PATH.'http.func.php';
 
 // hook xiunophp_include_after.php
 

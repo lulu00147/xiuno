@@ -302,9 +302,12 @@ function post_find_by_pids($pids, $order = array('pid'=>-1)) {
 }
 
 
+// 返回已做 HTML 转义并带高亮标签的标题，调用方按安全 HTML 输出
 function post_highlight_keyword($str, $k) {
 	// hook model_post_highlight_keyword_start.php
-	$r = str_ireplace($k, '<span class="red">'.$k.'</span>', $str);
+	$str = htmlspecialchars((string)$str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	$k = htmlspecialchars((string)$k, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	$r = $k === '' ? $str : str_ireplace($k, '<span class="red">'.$k.'</span>', $str);
 	// hook model_post_highlight_keyword_end.php
 	return $r;
 }
@@ -319,10 +322,10 @@ function post_file_list_html($filelist, $include_delete = FALSE) {
 	$s .= '<legend>上传的附件：</legend>'."\r\n";
 	$s .= '<ul class="attachlist">'."\r\n";
 	foreach ($filelist as &$attach) {
-		$s .= '<li aid="'.$attach['aid'].'">'."\r\n";
-		$s .= '		<a href="'.url("attach-download-$attach[aid]").'" target="_blank">'."\r\n";
-		$s .= '			<i class="icon filetype '.$attach['filetype'].'"></i>'."\r\n";
-		$s .= '			'.$attach['orgfilename']."\r\n";
+		$s .= '<li aid="'.intval($attach['aid']).'">'."\r\n";
+		$s .= '		<a href="'.form_esc(url("attach-download-$attach[aid]")).'" target="_blank">'."\r\n";
+		$s .= '			<i class="icon filetype '.form_esc($attach['filetype']).'"></i>'."\r\n";
+		$s .= '			'.form_esc($attach['orgfilename'])."\r\n";
 		$s .= '		</a>'."\r\n";
 		// hook model_post_file_list_html_delete_before.php
 		$include_delete AND $s .= '		<a href="javascript:void(0)" class="delete ml-3"><i class="icon-remove"></i> '.lang('delete').'</a>'."\r\n";
@@ -381,7 +384,7 @@ function post_message_fmt(&$arr, $gid) {
 	$arr['message'] = xn_substr($arr['message'], 0, 2028000);
 	
 	// 格式转换: 类型，0: html, 1: txt; 2: markdown; 3: ubb
-	$arr['message_fmt'] = htmlspecialchars($arr['message']);
+	$arr['message_fmt'] = htmlspecialchars($arr['message'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	
 	// 入库的时候进行转换，编辑的时候，自行调取 message, 或者 message_fmt
 	$arr['doctype'] == 0 && $arr['message_fmt'] = ($gid == 1 ? $arr['message'] : xn_html_safe($arr['message']));
@@ -397,7 +400,7 @@ function post_message_fmt(&$arr, $gid) {
 function post_brief($s, $len = 100) {
 	// hook post_brief_start.php
 	$s = strip_tags($s);
-	$s = htmlspecialchars($s);
+	$s = htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	$more = xn_strlen($s) > $len ? ' ... ' : '';
 	$s = xn_substr($s, 0, $len).$more;
 	// hook post_brief_end.php
@@ -418,8 +421,8 @@ function post_quote($quotepid) {
 	$user = user_read_cache($uid);
 	$r = '<blockquote class="blockquote">
 		<a href="'.$userhref.'" class="text-small text-muted user">
-			<img class="avatar-1" src="'.$user['avatar_url'].'">
-			'.$user['username'].'
+			<img class="avatar-1" src="'.form_esc($user['avatar_url']).'">
+			'.form_esc($user['username']).'
 		</a>
 		'.$s.'
 		</blockquote>';

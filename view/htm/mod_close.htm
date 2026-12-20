@@ -4,6 +4,7 @@
 	<div class="card-header"><?php echo lang('close_thread');?></div>
 	<div class="card-body ajax-body">
 		<form action="<?php echo url("mod-close");?>" method="post" id="mod_close_form">
+			<?php echo csrf_field();?>
 			<div class="form-group row">
 				<label class="col-4 form-control-label text-right"><?php echo lang('total');?>：</label>
 				<div class="col-8">

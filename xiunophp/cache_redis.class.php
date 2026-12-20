@@ -18,6 +18,7 @@ class cache_redis {
         }
         public function connect() {
                 if($this->link) return $this->link;
+                if(!extension_loaded('Redis')) return $this->error(-1, 'Redis 扩展没有加载');
                 $redis = new Redis;
                 $r = $redis->connect($this->conf['host'], $this->conf['port']);
                 if(!$r) {
@@ -50,7 +51,7 @@ class cache_redis {
         public function error($errno = 0, $errstr = '') {
 		$this->errno = $errno;
 		$this->errstr = $errstr;
-		DEBUG AND trigger_error('Cache Error:'.$this->errstr);
+		DEBUG AND error_log('Cache Error:'.$this->errstr);
 	}
         public function __destruct() {
 

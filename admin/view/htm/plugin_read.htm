@@ -10,34 +10,34 @@
 			<div class="card-body">
 				<div class="media">
 					<div>
-						<img src="<?php echo $plugin['icon_url']; ?>" width="54" height="54" class="mr-3" />
+						<img src="<?php echo form_esc($plugin['icon_url']); ?>" width="54" height="54" class="mr-3" />
 					</div>
 					<div class="media-body">
-						<h4><?php echo $plugin['name']; ?> v<?php echo $plugin['version']; ?></h4>
-						<p><?php echo $plugin['brief']; ?></p>
+						<h4><?php echo form_esc($plugin['name']); ?> v<?php echo form_esc($plugin['version']); ?></h4>
+						<p><?php echo form_esc($plugin['brief']); ?></p>
 					</div>
 				</div>
 				<hr />
 				<div class="row line-height-3">
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('plugin_dir');?></span>：
-						<?php echo $dir; ?>
+						<?php echo form_esc($dir); ?>
 					</div>
 					
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('plugin_bbs_version');?></span>：
-						<?php echo $plugin['bbs_version']; ?>
+						<?php echo form_esc($plugin['bbs_version']); ?>
 					</div>
 					
 					<?php if(!empty($plugin['pluginid'])) { ?>
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('price');?></span>：
-						<span class="price"><?php echo isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>元</span>
+						<span class="price"><?php echo intval($plugin['official']['price'] ?? 0); ?>元</span>
 					</div>
 					
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('installs');?></span>：
-						<span><?php echo $plugin['installs']; ?></span>
+						<span><?php echo intval($plugin['installs']); ?></span>
 					</div>
 					
 					<!--
@@ -49,7 +49,7 @@
 
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('plugin_sells');?></span>：
-						<span><?php echo $plugin['sells']; ?></span>
+						<span><?php echo intval($plugin['sells']); ?></span>
 					</div>
 					
 					<div class="col-md-6">
@@ -59,13 +59,13 @@
 					
 					<div class="col-md-6">
 						<span class="text-muted"><?php echo lang('plugin_brief_url');?></span>：
-						<span><a href="<?php echo $plugin['brief_url']; ?>" target="_blank"><?php echo $plugin['brief_url']; ?></a></span>
+						<span><a href="<?php echo form_esc($plugin['brief_url']); ?>" target="_blank"><?php echo form_esc($plugin['brief_url']); ?></a></span>
 					</div>
 					
 					
 					<div class="col-md-6">
 						<span class="text-muted">客服QQ</span>：
-						<span class="font-weight-bold text-danger"><?php echo $plugin['qq']; ?></span>
+						<span class="font-weight-bold text-danger"><?php echo form_esc($plugin['qq']); ?></span>
 					</div>
 					
 					<?php  } ?>
@@ -75,7 +75,7 @@
 				
 				<?php if($errmsg) { ?>
 				<div class="alert alert-primary">
-					<?php echo $errmsg; ?>
+					<?php echo form_esc($errmsg); ?>
 				</div>
 				<?php } ?>
 				
@@ -83,10 +83,10 @@
 				<div class="row">
 					<table width="60%" align="center">
 						<tr>
-							<td><?php if($plugin['img1_url']) { ?> <a href="<?php echo $plugin['img1_url'];?>" target="_blank"><img src="<?php echo $plugin['img1_url'];?>" width="100" height="120" class="border" /></a> <?php } ?></td>
-							<td><?php if($plugin['img2_url']) { ?> <a href="<?php echo $plugin['img2_url'];?>" target="_blank"><img src="<?php echo $plugin['img2_url'];?>" width="100" height="120" class="border" /></a> <?php } ?></td>
-							<td><?php if($plugin['img3_url']) { ?> <a href="<?php echo $plugin['img3_url'];?>" target="_blank"><img src="<?php echo $plugin['img3_url'];?>" width="100" height="120" class="border" /></a> <?php } ?></td>
-							<td><?php if($plugin['img4_url']) { ?> <a href="<?php echo $plugin['img4_url'];?>" target="_blank"><img src="<?php echo $plugin['img4_url'];?>" width="100" height="120" class="border" /></a> <?php } ?></td>
+							<td><?php if($plugin['img1_url']) { ?> <a href="<?php echo form_esc($plugin['img1_url']);?>" target="_blank"><img src="<?php echo form_esc($plugin['img1_url']);?>" width="100" height="120" class="border" /></a> <?php } ?></td>
+							<td><?php if($plugin['img2_url']) { ?> <a href="<?php echo form_esc($plugin['img2_url']);?>" target="_blank"><img src="<?php echo form_esc($plugin['img2_url']);?>" width="100" height="120" class="border" /></a> <?php } ?></td>
+							<td><?php if($plugin['img3_url']) { ?> <a href="<?php echo form_esc($plugin['img3_url']);?>" target="_blank"><img src="<?php echo form_esc($plugin['img3_url']);?>" width="100" height="120" class="border" /></a> <?php } ?></td>
+							<td><?php if($plugin['img4_url']) { ?> <a href="<?php echo form_esc($plugin['img4_url']);?>" target="_blank"><img src="<?php echo form_esc($plugin['img4_url']);?>" width="100" height="120" class="border" /></a> <?php } ?></td>
 						</tr>
 					</table>
 							
@@ -103,13 +103,13 @@
 						<div id="qrcode_rabbit" data-thanks="感谢开发者(兔兔)提供解决方案！"></div>
 						
 						<br><?php echo lang('plugin_wechat_qrcode_pay');?>
-						<br><span class="price"><?php echo isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>元</span>
+						<br><span class="price"><?php echo intval($plugin['official']['price'] ?? 0); ?>元</span>
 					</div>
 				</div>
 				<?php } ?>
 				<p class="text-center">
 					<?php if($download_url && !$islocal) { ?>
-						<a role="button" class="btn btn-primary download" href="<?php echo $download_url; ?>"><?php echo lang('download');?></a>
+						<a role="button" class="btn btn-primary download" href="<?php echo form_esc($download_url); ?>"><?php echo lang('download');?></a>
 					<?php } ?>
 					
 					<?php if($plugin['setting_url']) { ?>
@@ -153,8 +153,8 @@ $('#nav li.nav-item-plugin').addClass('active');
 <?php if(!empty($plugin['pluginid']) && !empty($url) && !is_dir(APP_PATH."plugin/$dir")) { ?>
 
 // 定时查询 plugin.xiuno.com ，如果支付成功，则跳转到下载。
-var dir = '<?php echo $dir;?>';
-var url = "<?php echo $url;?>";
+var dir = <?php echo xn_json_encode($dir);?>;
+var url = <?php echo xn_json_encode($url);?>;
  $('#qrcode_rabbit').qrcode({
 	render: "canvas", //设置渲染方式，有table和canvas，使用canvas方式渲染性能相对来说比较好
 	text: url, //扫描二维码后显示的内容,可以直接填一个网址，扫描二维码后自动跳向该链接

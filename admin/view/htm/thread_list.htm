@@ -13,6 +13,7 @@
 <div class="row">
 	<div class="col-12">
 		<form action="<?php echo url('thread-scan');?>" method="post" id="form">
+			<?php echo csrf_field();?>
 			<div class="card card-body">
 				<h4 class="card-title"><?php echo lang('search_condition');?></h4>
 				<div class="row">
@@ -22,7 +23,7 @@
 							<select class="form-control" name="fid" id="fid">
 								<option value="0"></option>
 								<?php foreach ($forumlist as $forum) { ?>
-								<option value="<?php echo $forum['fid']; ?>"><?php echo $forum['name']; ?></option>
+								<option value="<?php echo intval($forum['fid']); ?>"><?php echo form_esc($forum['name']); ?></option>
 								<?php } ?>
 							</select>
 						</fieldset>

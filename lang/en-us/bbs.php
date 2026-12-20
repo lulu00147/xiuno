@@ -94,10 +94,6 @@ return array(
 	'group_6'=>'UnVerified Group',
 	'group_7'=>'Forbidden Group',
 	'group_101'=>'Level 1 Group',
-	'group_102'=>'Level 2 Group',
-	'group_103'=>'Level 3 Group',
-	'group_104'=>'Level 4 Group',
-	'group_105'=>'Level 5 Group',
 	'default_forum_name'=>'Default Forum',
 	'default_forum_brief'=>'Default Forum Brief',
 	
@@ -293,6 +289,7 @@ return array(
 	
 	// hook lang_en_us_bbs.php
 	
+	'csrf_token_invalid' => 'Invalid request token, please refresh and try again',
 );
 
 ?>

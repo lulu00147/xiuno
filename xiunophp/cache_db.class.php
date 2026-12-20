@@ -54,7 +54,7 @@ class cache_db {
 			db_delete($this->table, array('k'=>$k), $this->db);
 			return NULL;
 		}
-		return xn_json_decode($arr['v'], 1);
+		return xn_json_decode($arr['v']);
 	}
 	public function delete($k) {
 		$r = db_delete($this->table, array('k'=>$k), $this->db);

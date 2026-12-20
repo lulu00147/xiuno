@@ -94,10 +94,6 @@ return array(
 	'group_6'=>'待验证用户组',
 	'group_7'=>'禁止用户组',
 	'group_101'=>'一级用户组',
-	'group_102'=>'二级用户组',
-	'group_103'=>'三级用户组',
-	'group_104'=>'四级用户组',
-	'group_105'=>'五级用户组',
 	'default_forum_name'=>'默认版块',
 	'default_forum_brief'=>'默认版块介绍',
 	
@@ -293,6 +289,7 @@ return array(
 	
 	// hook lang_zh_cn_bbs.php
 	
+	'csrf_token_invalid' => '请求校验失败，请刷新页面后重试',
 );
 
 ?>

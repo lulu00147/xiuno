@@ -20,6 +20,7 @@ class cache_memcached {
 
 	public function connect() {
 		if($this->link) return $this->link;
+		if(!extension_loaded('Memcached')) return $this->error(-1, 'Memcached 扩展没有加载');
 		$conf = $this->conf;
 		$memcached = new Memcached();
 		if(!$memcached->addServer($conf['host'], $conf['port'])) {
@@ -31,13 +32,13 @@ class cache_memcached {
 
 	public function set($k, $v, $life = 0) {
 		if(!$this->link && !$this->connect()) return FALSE;
-		return $this->link->set($k, $v, $life);
+		return $this->link->set($k, xn_json_encode($v), $life);
 	}
 
 	public function get($k) {
 		if(!$this->link && !$this->connect()) return FALSE;
 		$r = $this->link->get($k);
-		return $r === FALSE ? NULL : $r;
+		return $r === FALSE ? NULL : xn_json_decode($r);
 	}
 
 	public function delete($k) {
@@ -53,6 +54,6 @@ class cache_memcached {
 	public function error($errno = 0, $errstr = '') {
 		$this->errno = $errno;
 		$this->errstr = $errstr;
-		DEBUG AND trigger_error('Cache Error:'.$this->errstr);
+		DEBUG AND error_log('Cache Error:'.$this->errstr);
 	}
 }

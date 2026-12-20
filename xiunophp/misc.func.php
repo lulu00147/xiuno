@@ -68,7 +68,8 @@ function xn_error($no, $str, $return = FALSE) {
 	param(1, array(''));
 	param(1, array(0));
 */
-function param($key, $defval = '', $htmlspecialchars = TRUE, $addslashes = FALSE) {
+// 默认返回原始值（不转义、不加斜杠），写入数据库前保持原样，输出时统一转义
+function param($key, $defval = '', $htmlspecialchars = FALSE) {
 	if(!isset($_REQUEST[$key]) || ($key === 0 && empty($_REQUEST[$key]))) {
 		if(is_array($defval)) {
 			return array();
@@ -77,7 +78,7 @@ function param($key, $defval = '', $htmlspecialchars = TRUE, $addslashes = FALSE
 		}
 	}
 	$val = $_REQUEST[$key];
-	$val = param_force($val, $defval, $htmlspecialchars, $addslashes);
+	$val = param_force($val, $defval, $htmlspecialchars);
 	return $val;
 }
 
@@ -91,8 +92,10 @@ function param_word($key, $len = 32) {
 function param_base64($key, $len = 0) {
 	$s = param($key, '', FALSE);
 	if(empty($s)) return '';
-	$s = substr($s, strpos($s, ',') + 1);
-	$s = base64_decode($s);
+	$pos = strpos($s, ',');
+	$pos !== FALSE AND $s = substr($s, $pos + 1);
+	$s = base64_decode(preg_replace('#\s+#', '', $s), TRUE);
+	if($s === FALSE) return '';
 	$len AND $s = substr($s, 0, $len);
 	return $s;
 }
@@ -108,6 +111,58 @@ function param_url($key) {
 	$s = param($key, '', FALSE);
 	$arr = xn_urldecode($s);
 	return $arr;
+}
+
+// 当前请求是否走 HTTPS（含可信代理声明的协议）
+function request_is_https(): bool {
+	$https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+	if($https) return TRUE;
+	$proto = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+	if($proto !== 'https') return FALSE;
+	$conf = _SERVER('conf');
+	$trusted = (array)array_value((array)$conf, 'trusted_proxy', array());
+	return ip_in_list((string)($_SERVER['REMOTE_ADDR'] ?? ''), $trusted);
+}
+
+// 统一的 Cookie 写入：HttpOnly + SameSite=Lax + 按需 Secure
+function cookie_set(string $name, string $value, int $expire = 0): bool {
+	global $conf;
+	$path = trim((string)array_value((array)$conf, 'cookie_path', ''));
+	$path === '' AND $path = '/';
+	$domain = trim((string)array_value((array)$conf, 'cookie_domain', ''));
+	$options = array(
+		'expires' => $expire,
+		'path' => $path,
+		'secure' => request_is_https(),
+		'httponly' => TRUE,
+		'samesite' => 'Lax',
+	);
+	$domain !== '' AND $options['domain'] = $domain;
+	return setcookie($name, $value, $options);
+}
+
+function cookie_clear(string $name): bool {
+	return cookie_set($name, '', time() - 86400);
+}
+
+// CSRF Token：按会话生成，表单隐藏域或 X-CSRF-Token 请求头提交
+function csrf_token(): string {
+	if(empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+		$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+	}
+	return $_SESSION['csrf_token'];
+}
+
+function csrf_field(): string {
+	return '<input type="hidden" name="_token" value="'.htmlspecialchars(csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'" />';
+}
+
+function csrf_check(): bool {
+	$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+	if($method === 'GET' || $method === 'HEAD' || $method === 'OPTIONS') return TRUE;
+	$expected = (string)($_SESSION['csrf_token'] ?? '');
+	$token = (string)($_POST['_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+	return $expected !== '' && $token !== '' && hash_equals($expected, $token);
 }
 
 // 安全过滤字符串，仅仅保留 [a-zA-Z0-9_]
@@ -126,7 +181,7 @@ function xn_safe_word($s, $len) {
 	param_force($arr, array(''));
 	param_force($arr, array(0));
 */
-function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALSE) {
+function param_force($val, $defval, $htmlspecialchars = FALSE) {
 	if(is_array($defval)) {
 		$defval = empty($defval) ? '' : $defval[0]; // 数组的第一个元素，如果没有则为空字符串
 		if(is_array($val)) {
@@ -135,9 +190,7 @@ function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALS
 					$v = $defval;
 				} else {
 					if(is_string($defval)) {
-						//$v = trim($v);
-						$addslashes AND $v = addslashes($v);
-						$htmlspecialchars AND $v = htmlspecialchars($v);
+						$htmlspecialchars AND $v = htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 					} else {
 						$v = intval($v);
 					}
@@ -151,9 +204,7 @@ function param_force($val, $defval, $htmlspecialchars = TRUE, $addslashes = FALS
 			$val = $defval;
 		} else {
 			if(is_string($defval)) {
-				//$val = trim($val);
-				$addslashes AND $val = addslashes($val);
-				$htmlspecialchars AND $val = htmlspecialchars($val);
+				$htmlspecialchars AND $val = htmlspecialchars((string)$val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 			} else {
 				$val = intval($val);
 			}
@@ -222,8 +273,10 @@ function xn_urldecode($s) {
     return $s; 
 }
 
-function xn_json_encode($data, $pretty = FALSE, $level = 0) {
-	return json_encode($data, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE);
+function xn_json_encode($data, $pretty = FALSE) {
+	$flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+	$pretty AND $flags |= JSON_PRETTY_PRINT;
+	return json_encode($data, $flags);
 }
 
 function xn_json_decode($json) {
@@ -526,508 +579,6 @@ function browser_lang() {
 	}
 }
 
-// 安全请求一个 URL
-// ini_set('default_socket_timeout', 60);
-function http_get($url, $cookie = '', $timeout = 30, $times = 3) {
-	//return '';
-//	$arr = array(
-//			'ssl' => array (
-//			'verify_peer'   => TRUE,
-//			'cafile'        => './cacert.pem',
-//			'verify_depth'  => 5,
-//			'method'  	=> 'GET',
-//			'timeout'  	=> $timeout,
-//			'CN_match'      => 'secure.example.com'
-//		)
-//	);
-	if(str_starts_with($url, 'https://')) {
-		return https_get($url, $cookie, $timeout, $times);
-	}
-	$arr = array(
-		'http' => array(
-			'method'=> 'GET',
-			'timeout' => $timeout
-		)
-	);
-	$stream = stream_context_create($arr);
-	while($times-- > 0) {
-		$s = file_get_contents($url, false, $stream, 0, 4096000);
-		if($s !== FALSE) return $s;
-	}
-	return FALSE;
-}
-
-function http_post($url, $post = '', $cookie='', $timeout = 30, $times = 3) {
-	if(str_starts_with($url, 'https://')) {
-		return https_post($url, $post, $cookie, $timeout, $times);
-	}
-	is_array($post) AND $post = http_build_query($post);
-	is_array($cookie) AND $cookie = http_build_query($cookie);
-	$stream = stream_context_create(array('http' => array('header' => "Content-type: application/x-www-form-urlencoded\r\nx-requested-with: XMLHttpRequest\r\nCookie: $cookie\r\n", 'method' => 'POST', 'content' => $post, 'timeout' => $timeout)));
-	while($times-- > 0) {
-		$s = file_get_contents($url, false, $stream, 0, 4096000);
-		if($s !== FALSE) return $s;
-	}
-	return FALSE;
-}
-
-function https_get($url, $cookie = '', $timeout = 30, $times = 1) {
-	if(str_starts_with($url, 'http://')) {
-		return http_get($url, $cookie, $timeout, $times);
-	}
-	return https_post($url, '', $cookie, $timeout, $times, 'GET');
-}
-
-function https_post($url, $post = '', $cookie = '', $timeout = 30, $times = 1, $method = 'POST') {
-	if(str_starts_with($url, 'http://')) {
-		return http_post($url, $post, $cookie, $timeout, $times);
-	}
-	is_array($post) AND $post = http_build_query($post);
-	is_array($cookie) AND $cookie = http_build_query($cookie);
-
-	$header = array('X-Requested-With: XMLHttpRequest');
-	if($cookie) $header[] = 'Cookie: '.$cookie;
-
-	$data = FALSE;
-	$err = '';
-	while($times-- > 0) {
-		$ch = curl_init($url);
-		curl_setopt_array($ch, array(
-			CURLOPT_RETURNTRANSFER => TRUE,
-			CURLOPT_HEADER => FALSE,
-			CURLOPT_HTTPHEADER => $header,
-			CURLOPT_USERAGENT => (string)_SERVER('HTTP_USER_AGENT'),
-			CURLOPT_SSL_VERIFYPEER => TRUE,
-			CURLOPT_SSL_VERIFYHOST => 2,
-			CURLOPT_FOLLOWLOCATION => !ini_get('open_basedir'),
-			CURLOPT_MAXREDIRS => 5,
-			CURLOPT_TIMEOUT => $timeout,
-			CURLOPT_CONNECTTIMEOUT => $timeout,
-		));
-		if($method === 'POST' && $post !== '') {
-			curl_setopt($ch, CURLOPT_POST, TRUE);
-			curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
-		}
-		$data = curl_exec($ch);
-		if($data === FALSE) $err = curl_error($ch);
-		curl_close($ch);
-		if($data !== FALSE) break;
-	}
-	return $data === FALSE ? xn_error(-1, 'curl error: '.$err) : $data;
-}
-
-// 并发抓取数据，依赖官方 curl 扩展，一般在命令行下执行。
-function http_multi_get($urls, $timeout = 3) {
-	$data = array_fill_keys(array_keys($urls), FALSE);
-	if(!$urls) return $data;
-
-	$multi = curl_multi_init();
-	$conn = array();
-	foreach($urls as $i => $url) {
-		$ch = curl_init($url);
-		curl_setopt_array($ch, array(
-			CURLOPT_RETURNTRANSFER => TRUE,
-			CURLOPT_CONNECTTIMEOUT => $timeout,
-			CURLOPT_TIMEOUT => $timeout,
-			CURLOPT_FOLLOWLOCATION => TRUE,
-		));
-		curl_multi_add_handle($multi, $ch);
-		$conn[$i] = $ch;
-	}
-
-	// PHP 8 下 curl_multi_exec() 不再返回 CURLM_CALL_MULTI_PERFORM，只需按 active 循环。
-	do {
-		$status = curl_multi_exec($multi, $active);
-		if($active && curl_multi_select($multi) === -1) {
-			usleep(100); // 无描述符时短暂休眠，避免 CPU 空转
-		}
-	} while($status === CURLM_OK && $active > 0);
-
-	foreach($conn as $i => $ch) {
-		$data[$i] = curl_multi_getcontent($ch);
-		curl_multi_remove_handle($multi, $ch);
-		curl_close($ch);
-	}
-	curl_multi_close($multi);
-	return $data;
-}
-
-
-// 将变量写入到文件，根据后缀判断文件格式，先备份，再写入，写入失败，还原备份
-function file_replace_var($filepath, $replace = array(), $pretty = FALSE) {
-	$ext = file_ext($filepath);
-	if($ext == 'php') {
-		$arr = include $filepath;
-		$arr = array_merge($arr, $replace);
-		$s = "<?php\r\nreturn ".var_export($arr, true).";\r\n?>";
-		// 备份文件
-		file_backup($filepath);
-		$r = file_put_contents_try($filepath, $s);
-		$r != strlen($s) ? file_backup_restore($filepath) : file_backup_unlink($filepath);
-		return $r;
-	} elseif($ext == 'js' || $ext == 'json') {
-		$s = file_get_contents_try($filepath);
-		$arr = xn_json_decode($s);
-		if(empty($arr)) return FALSE;
-		$arr = array_merge($arr, $replace);
-		$s = xn_json_encode($arr, $pretty);
-		file_backup($filepath);
-		$r = file_put_contents_try($filepath, $s);
-		$r != strlen($s) ? file_backup_restore($filepath) : file_backup_unlink($filepath);
-		return $r;
-	}
-}
-
-function file_backname($filepath) {
-	
-	$dirname = dirname($filepath);
-	//$filename = file_name($filepath);
-	$filepre = file_pre($filepath);
-	$fileext = file_ext($filepath);
-	$s = "$filepre.backup.$fileext";
-	return $s;
-}
-
-function is_backfile($filepath) {
-	return strpos($filepath, '.backup.') !== FALSE;
-}
-
-// 备份文件
-function file_backup($filepath) {
-	$backfile = file_backname($filepath);
-	if(is_file($backfile)) return TRUE; // 备份已经存在
-	$r = xn_copy($filepath, $backfile);
-	clearstatcache();
-	return $r && filesize($backfile) == filesize($filepath);
-}
-
-// 还原备份
-function file_backup_restore($filepath) {
-	$backfile = file_backname($filepath);
-	$r = xn_copy($backfile, $filepath);
-	clearstatcache();
-	$r && filesize($backfile) == filesize($filepath) && xn_unlink($backfile);
-	return $r;
-}
-
-// 删除备份
-function file_backup_unlink($filepath) {
-	$backfile = file_backname($filepath);
-	$r = xn_unlink($backfile);
-	return $r;
-}
-
-function file_get_contents_try($file, $times = 3) {
-	while($times-- > 0) {
-		$fp = fopen($file, 'rb');
-		if($fp) {
-			$size = filesize($file);
-			if($size == 0) return '';
-			$s = fread($fp, $size);
-			fclose($fp);
-			return $s;
-		} else {
-			sleep(1);
-		}
-	}
-	return FALSE;
-}
-
-function file_put_contents_try($file, $s, $times = 3) {
-	while($times-- > 0) {
-		$fp = fopen($file, 'wb');
-		if($fp AND flock($fp, LOCK_EX)){
-			$n = fwrite($fp, $s);
-			flock($fp, LOCK_UN);
-			fclose($fp);
-			clearstatcache();
-			return $n;
-		} else {
-			sleep(1);
-		}
-	}
-	return FALSE;
-}
-
-// 判断一个字符串是否在另外一个字符串里面，分隔符 ,
-function in_string($s, $str) {
-	if(!$s || !$str) return FALSE;
-	$s = ",$s,";
-	$str = ",$str,";
-	return strpos($str, $s) !== FALSE;
-}
-
-function move_upload_file($srcfile, $destfile) {
-	//$r = move_uploaded_file($srcfile, $destfile);
-	$r = xn_copy($srcfile, $destfile);
-	return $r;
-}
-
-// 文件后缀名，不包含 .
-function file_ext($filename, $max = 16) {
-	$ext = strtolower(substr(strrchr($filename, '.'), 1));
-	$ext = xn_urlencode($ext);
-	strlen($ext) > $max AND $ext = substr($ext, 0, $max);
-	if(!preg_match('#^\w+$#', $ext)) $ext = 'attach';
-	return $ext;
-}
-
-// 文件的前缀，不包含最后一个 .
-function file_pre($filename, $max = 32) {
-	return substr($filename, 0, strrpos($filename, '.'));
-}
-
-// 获取路径中的文件名
-function file_name($path) {
-	return substr($path, strrpos($path, '/') + 1);
-}
-
-// 在 header 头中发送DEBUG信息
-/*function t($name = '') {
-	global $starttime;
-	header("Time $name:".substr(microtime(1) - $starttime, 0, 7));
-}*/
-
-// 获取 http://xxx.com/path/
-function http_url_path() {
-	$port = _SERVER('SERVER_PORT');
-	//$portadd = ($port == 80 ? '' : ':'.$port);
-	$host = _SERVER('HTTP_HOST');  // host 里包含 port
-	$https = strtolower(_SERVER('HTTPS', 'off'));
-	$proto = strtolower(_SERVER('HTTP_X_FORWARDED_PROTO'));
-	$path = substr($_SERVER['PHP_SELF'], 0, strrpos($_SERVER['PHP_SELF'], '/'));
-	$http = (($port == 443) || $proto == 'https' || ($https && $https != 'off')) ? 'https' : 'http';
-	return  "$http://$host$path/";
-}
-
-// parse_str() 遇到 NUL 字节会抛出 ValueError，提前返回空数组
-function xn_parse_str($string, &$result) {
-	$result = array();
-	if(strpos($string, "\0") !== FALSE) return;
-	parse_str($string, $result);
-}
-
-/**
- * URL format: http://www.domain.com/demo/?user-login.htm?a=b&c=d
- * URL format: http://www.domain.com/demo/?user-login.htm&a=b&c=d
- * URL format: http://www.domain.com/demo/user-login.htm?a=b&c=d
- * URL format: http://www.domain.com/demo/user-login.htm&a=b&c=d
- * array(
- *     0 => user,
- *     1 => login
- *     a => b
- *     c => d
- * )
- */
-function xn_url_parse($request_url) {
-	// 处理: /demo/?user-login.htm?a=b&c=d
-	// 结果：/demo/user-login.htm?a=b&c=d
-	$request_url = str_replace('/?', '/', $request_url);
-	$arr = parse_url($request_url);
-	
-	$q = array_value($arr, 'path');
-	$pos = strrpos($q, '/');
-	$pos === FALSE && $pos = -1;
-	$q = substr($q, $pos + 1); // 截取最后一个 / 后面的内容
-	// 查找第一个 ? & 进行分割
-	$sep = strpos($q, '?') === FALSE ? strpos($q, '&') : FALSE;
-	if($sep !== FALSE) {
-		// 对后半部分截取，并且分析
-		$front = substr($q, 0, $sep);
-		$behind = substr($q, $sep + 1);
-	} else {
-		$front = $q;
-		$behind = '';
-	}
-	
-	if(substr($front, -4) == '.htm') $front = substr($front, 0, -4);
-	$r = $front ? (array)explode('-', $front) : array();
-	
-	// 将后半部分合并
-	$arr1 = $arr2 = $arr3 = array();
-	$behind AND xn_parse_str($behind, $arr1);
-	
-	// 将 xxx.htm?a=b&c=d 放到后面，并且修正 $_GET
-	if(!empty($arr['query'])) {
-		xn_parse_str($arr['query'], $arr2);
-	} else {
-		!empty($_GET) AND $_GET = array();
-	}
-	$arr3 = $arr1 + $arr2;
-	if($arr3) {
-		//array_diff_key($arr3, $_GET) || array_diff_key($_GET, $arr3);
-		count($arr3) != count($_GET) AND $_GET = $arr3;
-	} else {
-		!empty($_GET) AND $_GET = array();
-	}
-	$r += $arr3;
-	
-	$_SERVER['REQUEST_URI_NO_PATH'] = substr($_SERVER['REQUEST_URI'], strrpos($_SERVER['REQUEST_URI'], '/') + 1);
-	
-	// 是否开启 /user/login 这种格式的 URL
-	$conf = _SERVER('conf');
-	if(!empty($conf['url_rewrite_on']) && $conf['url_rewrite_on'] == 3) {
-		$r = xn_url_parse_path_format($_SERVER['REQUEST_URI']) + $r;
-	}
-
-	isset($r[0]) AND $r[0] == 'index.php' AND $r[0] = 'index';
-	return $r;
-}
-
-// 将参数添加到 URL
-function xn_url_add_arg($url, $k, $v) {
-	$pos = strpos($url, '.htm');
-	if($pos === FALSE) {
-		return strpos($url, '?') === FALSE ? $url."?$k=$v" : $url."&$k=$v";
-	} else {
-		return substr($url, 0, $pos).'-'.$v.substr($url, $pos);
-	}
-}
-
-/**
- * 支持 URL format: http://www.domain.com/user/login?a=1&b=2
- * array(
- *     0 => user,
- *     1 => login,
- *     a => 1,
- *     b => 2
- * )
- */
-function xn_url_parse_path_format($s) {
-	$get = array();
-	substr($s, 0, 1) == '/' AND $s = substr($s, 1);
-	$arr = explode('/', $s);
-	$get = $arr;
-	$last = array_pop($arr);
-	if(strpos($last, '?') !== FALSE) {
-		$get = $arr;
-		$arr1 = explode('?', $last);
-		xn_parse_str($arr1[1], $arr2);
-		$get[] = $arr1[0];
-		$get = array_merge($get, $arr2);
-	}
-	return $get;
-}
-
-// 递归遍历目录
-function glob_recursive($pattern, $flags = 0) {
-	$files = glob($pattern, $flags);
-	foreach(glob(dirname($pattern).'/*', GLOB_ONLYDIR|GLOB_NOSORT) as $dir) {
-		 $files = array_merge($files, glob_recursive($dir.'/'.basename($pattern), $flags));
-	}
-	return $files;
-}
-
-// 递归删除目录，这个函数比较危险，传参一定要小心
-function rmdir_recusive($dir, $keepdir = 0) {
-	if($dir == '/' || $dir == './' || $dir == '../') return FALSE;// 不允许删除根目录，避免程序意外删除数据。
-	if(!is_dir($dir)) return FALSE;
-	
-	substr($dir, -1) != '/' AND $dir .= '/';
-	
-	$files = glob($dir.'*'); // +glob($dir.'.*')
-	foreach(glob($dir.'.*') as $v) {
-		if(substr($v, -1) != '.' && substr($v, -2) != '..') $files[] = $v;
-	}
-	$filearr = $dirarr = array();
-	if($files) {
-		foreach($files as $file) {
-			if(is_dir($file)) {
-				$dirarr[] = $file;
-			} else {
-				$filearr[] = $file;
-			}
-		}
-	}
-	if($filearr) {
-		foreach($filearr as $file) {
-			xn_unlink($file);
-		}
-	}
-	if($dirarr) {
-		foreach($dirarr as $file) {
-			rmdir_recusive($file);
-		}
-	}
-	if(!$keepdir) xn_rmdir($dir);
-	return TRUE;
-}
-
-function xn_copy($src, $dest) {
-	$r = is_file($src) ? copy($src, $dest) : FALSE;
-	return $r;
-}
-
-function xn_mkdir($dir, $mod = 0777, $recusive = FALSE) {
-	$r = !is_dir($dir) ? mkdir($dir, $mod, $recusive) : FALSE;
-	return $r;
-}
-
-function xn_rmdir($dir) {
-	$r = is_dir($dir) ? rmdir($dir) : FALSE;
-	return $r;
-}
-
-function xn_unlink($file) {
-	$r = is_file($file) ? unlink($file) : FALSE;
-	return $r;
-}
-
-function xn_filemtime($file) {
-	return is_file($file) ? filemtime($file) : 0;
-}
-
-/*
-	实例：
-	xn_set_dir(123, APP_PATH.'upload');
-	
-	000/000/1.jpg
-	000/000/100.jpg
-	000/000/100.jpg
-	000/000/999.jpg
-	000/001/1000.jpg
-	000/001/001.jpg
-	000/002/001.jpg
-*/
-function xn_set_dir($id, $dir = './') {
-
-	$id = sprintf("%09d", $id);
-	$s1 = substr($id, 0, 3);
-	$s2 = substr($id, 3, 3);
-	$dir1 = $dir.$s1;
-	$dir2 = $dir."$s1/$s2";
-
-	!is_dir($dir1) && mkdir($dir1, 0777);
-	!is_dir($dir2) && mkdir($dir2, 0777);
-	return "$s1/$s2";
-}
-
-// 取得路径：001/123
-function xn_get_dir($id) {
-	$id = sprintf("%09d", $id);
-	$s1 = substr($id, 0, 3);
-	$s2 = substr($id, 3, 3);
-	return "$s1/$s2";
-}
-
-// 递归拷贝目录
-function copy_recusive($src, $dst) {
-	substr($src, -1) == '/' AND $src = substr($src, 0, -1);
-	substr($dst, -1) == '/' AND $dst = substr($dst, 0, -1);
-	$dir = opendir($src);
-	!is_dir($dst) AND mkdir($dst);
-	while(FALSE !== ($file = readdir($dir))) {
-		if(($file != '.') && ($file != '..')) {
-			if(is_dir($src . '/' . $file)) {
-				copy_recusive($src.'/'.$file,$dst.'/'.$file);
-			}  else {
-				xn_copy($src.'/'.$file, $dst.'/'.$file);
-			}
-		}
-	}
-	closedir($dir); 
-}
-
 // 随机字符
 function xn_rand($n = 16) {
 	$str = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -1053,7 +604,7 @@ function xn_is_writable($file) {
 			fclose($fp);
 			return TRUE;
 		} elseif(is_dir($file)) {
-			$tmpfile = $file.uniqid().'.tmp';
+			$tmpfile = $file.bin2hex(random_bytes(6)).'.tmp';
 			$r = touch($tmpfile);
 			if(!$r) return FALSE;
 			if(!is_file($tmpfile)) return FALSE;
@@ -1101,10 +652,11 @@ function xn_debug_info() {
 // 解码客户端提交的 base64 数据
 function base64_decode_file_data($data) {
 	if(substr($data, 0, 5) == 'data:') {
-		$data = substr($data, strpos($data, ',') + 1);	// 去掉 data:image/png;base64,
+		$pos = strpos($data, ',');
+		if($pos === FALSE) return FALSE;
+		$data = substr($data, $pos + 1);	// 去掉 data:image/png;base64,
 	}
-	$data = base64_decode($data);
-	return $data;
+	return base64_decode(preg_replace('#\s+#', '', $data), TRUE);
 }
 
 // 输出

@@ -145,10 +145,8 @@ if(empty($action) || $action == 'create') {
 		attach_update($aid, array('downloads+'=>1));
 		
 		$filesize = $attach['filesize'];
-		if(stripos($_SERVER["HTTP_USER_AGENT"], 'MSIE') !== FALSE || stripos($_SERVER["HTTP_USER_AGENT"], 'Edge') !== FALSE || stripos($_SERVER["HTTP_USER_AGENT"], 'Trident') !== FALSE) {
-			$attach['orgfilename'] = urlencode($attach['orgfilename']);
-			$attach['orgfilename'] = str_replace("+", "%20", $attach['orgfilename']);
-		}
+		$orgfilename = str_replace(array("\r", "\n", '"', '\\'), '', (string)$attach['orgfilename']);
+		$ascii_name = preg_replace('/[^\x20-\x7E]/', '_', $orgfilename);
 		$timefmt = date('D, d M Y H:i:s', $time).' GMT';
 		header('Date: '.$timefmt);
 		header('Last-Modified: '.$timefmt);
@@ -157,7 +155,7 @@ if(empty($action) || $action == 'create') {
 		header('Cache-control: max-age=86400');
 		header('Content-Transfer-Encoding: binary');
 		header("Pragma: public");
-		header('Content-Disposition: attachment; filename="'.$attach['orgfilename'].'"');
+		header('Content-Disposition: attachment; filename="'.$ascii_name.'"; filename*=UTF-8\'\''.rawurlencode($orgfilename));
 		header('Content-Type: application/octet-stream');
 		//header("Content-Type: application/force-download");	// 后面的会覆盖前面
 		

@@ -12,7 +12,7 @@
 if(DEBUG < 3) {
 	// 管理组检查 / check admin group
 	if($gid != 1) {
-		setcookie('bbs_sid', '', $time - 86400);
+		cookie_clear('bbs_sid');
 		//http_403();
 		http_location(url('../user-login'));
 	}
