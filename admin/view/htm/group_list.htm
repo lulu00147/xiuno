@@ -11,9 +11,6 @@
 			<div class="card-body">
 				<form action="<?php echo url('group-list');?>" method="post" id="form">
 					<?php echo csrf_field();?>
-					<!--
-					<h5 class="card-title"><?php echo lang('group_list');?></h5>
-					-->
 					<div class="table-responsive arrlist">
 						<table class="table" style="min-width: 800px">
 							<thead>
@@ -57,7 +54,6 @@
 
 <script>
 
-//if(!debug) $.alert('<?php echo lang('group_edit_tips');?>', 4);
 
 var maxgid = <?php echo $maxgid;?>;
 
@@ -105,7 +101,6 @@ jadd.on('click', function() {
 	var jclone = jarrlist.find('tr').last().clone();
 	jclone.insertAfter(jarrlist.find('tr').last());
 	var jgid = jclone.find('input[name^="_gid"]');
-	//var rowid = xn.intval(jgid.val()) + 1;
 	var rowid = ++maxgid;
 	jgid.val(rowid);
 	jclone.attr('rowid', rowid);

@@ -4,18 +4,7 @@
 
 function is_word($s) {
 	// hook model_is_word_start.php
-	$r = preg_match('#^\\w{1,32}$#', $s, $m);
-	return $r;
-}
-
-function is_mobile($mobile, &$err) {
-	// hook model_is_mobile_start.php
-	if(!preg_match('#^\d{11}$#', $mobile)) {
-		$err = lang('mobile_format_mismatch');
-		return FALSE;
-	}
-	// hook model_is_mobile_end.php
-	return TRUE;
+	return (bool)preg_match('#^\\w{1,32}$#', $s);
 }
 
 function is_email($email, &$err) {
@@ -42,8 +31,6 @@ function is_username($username, &$err = '') {
 		$err = lang('username_cant_include_cn_space');
 		return FALSE;
 	} elseif(!preg_match('#^[\w\x{4E00}-\x{9FA5}\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7AF}]+$#u', $username)) {
-		// 4E00-9FA5(中文)  1100-11FF(朝鲜文) 3130-318F(朝鲜文兼容字母) AC00-D7AF(朝鲜文音节)
-		// 4E00-9FA5(chinese)  1100-11FF(korea) 3130-318F(korea compatiable word) AC00-D7AF(korea)
 		$err = lang('username_format_mismatch');
 		return FALSE;
 	}
@@ -61,7 +48,7 @@ function is_password($password, &$err = '') {
 		$err = lang('password_length_incorrect');
 		return FALSE;
 	}
-	// hook model_is_password_start.php
+	// hook model_is_password_end.php
 	return TRUE;
 }
 

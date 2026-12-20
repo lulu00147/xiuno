@@ -2,8 +2,6 @@
 
 // hook model_forum_access_start.php
 
-// ------------> 最原生的 CURD，无关联其他数据。
-
 function forum_access__create($arr) {
 	// hook model_forum_access__create_start.php
 	$r = db_create('forum_access', $arr);
@@ -32,26 +30,10 @@ function forum_access__delete($fid, $gid) {
 	return $r;
 }
 
-function forum_access__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
-	// hook model_forum_access__find_start.php
-	$accesslist = db_find('forum_access', $cond, $orderby, $page, $pagesize);
-	// hook model_forum_access__find_end.php
-	return $accesslist;
-}
-
-// ------------> 关联 CURD，主要是强相关的数据，比如缓存。弱相关的大量数据需要另外处理。
-
 function forum_access_create($arr) {
 	// hook model_forum_access_create_start.php
 	$r = forum_access__create($arr);
 	// hook model_forum_access_create_end.php
-	return $r;
-}
-
-function forum_access_update($fid, $gid, $arr) {
-	// hook model_forum_access_update_start.php
-	$r = forum_access__update($fid, $gid, $arr);
-	// hook model_forum_access_update_end.php
 	return $r;
 }
 
@@ -81,14 +63,6 @@ function forum_access_padding($gid, $fill = FALSE) {
 	// hook model_forum_access_padding_end.php
 }
 
-function forum_access_read($fid, $gid) {
-	// hook model_forum_access_read_start.php
-	$access = forum_access__read($fid, $gid);
-	forum_access_format($access);
-	// hook model_forum_access_read_end.php
-	return $access;
-}
-
 function forum_access_delete($fid, $gid) {
 	// hook model_forum_access_delete_start.php
 	$r = forum_access__delete($fid, $gid);
@@ -99,25 +73,15 @@ function forum_access_delete($fid, $gid) {
 function forum_access_delete_by_fid($fid) {
 	// hook model_forum_access_delete_by_fid_start.php
 	$accesslist = forum_access_find_by_fid($fid);
-	foreach ($accesslist as $access) {
+	foreach($accesslist as $access) {
 		forum_access_delete($access['fid'], $access['gid']);
 	}
 	// hook model_forum_access_delete_by_fid_end.php
 }
 
-function forum_access_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
-	// hook model_forum_access_find_start.php
-	$accesslist = forum_access__find($cond, $orderby, $page, $pagesize);
-	if($accesslist) foreach ($accesslist as &$access) forum_access_format($access);
-	// hook model_forum_access_find_end.php
-	return $accesslist;
-}
-
 function forum_access_find_by_fid($fid) {
 	// hook model_forum_access_find_by_fid_start.php
-	$cond = array('fid'=>$fid);
-	$orderby = array('gid'=>1);
-	$accesslist = db_find('forum_access', $cond, $orderby, 1, 1000, 'gid');
+	$accesslist = db_find('forum_access', array('fid'=>$fid), array('gid'=>1), 1, 1000, 'gid');
 	// hook model_forum_access_find_by_fid_end.php
 	return $accesslist;
 }
@@ -125,9 +89,9 @@ function forum_access_find_by_fid($fid) {
 // 普通用户权限判断: allowread, allowthread, allowpost, allowattach, allowdown
 function forum_access_user($fid, $gid, $access) {
 	// hook model_forum_access_user_start.php
-	global $conf, $grouplist, $forumlist;
+	global $grouplist, $forumlist;
 	if(empty($forumlist[$fid])) return FALSE;
-	if($gid == 1) return TRUE; // 管理员组拥有所有版块权限，与 forum_list_access_filter 保持一致
+	if($gid == 1) return TRUE;
 	$group = $grouplist[$gid] ?? array();
 	$forum = $forumlist[$fid];
 	if($forum['accesson']) {
@@ -139,18 +103,16 @@ function forum_access_user($fid, $gid, $access) {
 	return $r;
 }
 
-// 板块斑竹权限判断: allowtop, allowmove, allowupdate, allowdelete, allowbanuser, allowviewip, allowdeleteuser
+// 版主权限判断: allowtop, allowmove, allowupdate, allowdelete, allowbanuser, allowviewip, allowdeleteuser
 function forum_access_mod($fid, $gid, $access) {
 	// hook model_forum_access_mod_start.php
-	global $uid, $conf, $grouplist, $forumlist;
-	
-	// 结果缓存，加速判断；gid 3/4/5 的判断依赖 uid，缓存键必须包含 uid
+	global $uid, $grouplist, $forumlist;
 	static $result = array();
 	$k = "$fid-$gid-$uid-$access";
 	if(isset($result[$k])) return $result[$k];
-	
-	if($gid == 1 || $gid == 2) return TRUE; // 管理员有所有权限
-	if($gid == 3 || $gid == 4 || $gid == 5) {
+	if($gid == 1 || $gid == 2) {
+		$r = TRUE;
+	} elseif($gid == 3 || $gid == 4 || $gid == 5) {
 		$group = $grouplist[$gid] ?? array();
 		$forum = $forumlist[$fid] ?? array();
 		$r = !empty($group[$access]) && in_string($uid, $forum['moduids'] ?? '');
@@ -162,41 +124,7 @@ function forum_access_mod($fid, $gid, $access) {
 	return $r;
 }
 
-// 关闭主题没有独立的 allowclose 字段，统一沿用版主置顶权限；权限策略集中在此处定义
+// 关闭主题没有独立的 allowclose 字段，统一沿用版主置顶权限
 function forum_access_close($fid, $gid) {
 	return forum_access_mod($fid, $gid, 'allowtop');
 }
-
-function forum_is_mod($fid, $gid, $uid) {
-	// hook forum_is_mod_start.php
-	global $conf, $grouplist, $forumlist;
-	if($gid == 1 || $gid == 2) return TRUE; // 管理员有所有权限
-	if($gid == 3 || $gid == 4 || $gid == 5) {
-		if($fid == 0) return TRUE; // 此处不严谨！
-		$group = $grouplist[$gid] ?? array();
-		$forum = $forumlist[$fid] ?? array();
-		return in_string($uid, $forum['moduids'] ?? '');
-	}
-	// hook forum_is_mod_end.php
-	return FALSE;
-}
-
-// ------------> 其他方法
-
-function forum_access_format(&$access) {
-	// hook model_forum_access_format_start.php
-	if(empty($access)) return;
-	// hook model_forum_access_format_end.php
-}
-
-function forum_access_count($cond = array()) {
-	// hook model_forum_access_count_start.php
-	$n = db_count('forum_access', $cond);
-	// hook model_forum_access_count_end.php
-	return $n;
-}
-
-
-// hook model_forum_access_end.php
-
-?>

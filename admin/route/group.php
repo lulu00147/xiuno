@@ -31,7 +31,6 @@ if(empty($action) || $action == 'list') {
 		$namearr = param('name', array(''));
 		$creditsfromarr = param('creditsfrom', array(0));
 		$creditstoarr = param('creditsto', array(0));
-		$arrlist = array();
 		
 		// hook admin_group_list_post_start.php
 		
@@ -55,7 +54,7 @@ if(empty($action) || $action == 'list') {
 		// 删除 / delete
 		$deletearr = array_diff_key($grouplist, $gidarr);
 		foreach($deletearr as $k=>$v) {
-			if(in_array($k, $system_group)) continue;
+			if(in_array($k, $system_group, TRUE)) continue;
 			group_delete($k);
 		}
 		
@@ -104,9 +103,9 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {	
 		
-		$name = param('name');
-		$creditsfrom = param('creditsfrom');
-		$creditsto = param('creditsto');
+		$name = param('name', '');
+		$creditsfrom = intval(param('creditsfrom', 0));
+		$creditsto = intval(param('creditsto', 0));
 		$allowread = param('allowread', 0);
 		$allowthread = param('allowthread', 0);
 		$allowpost = param('allowpost', 0);

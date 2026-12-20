@@ -26,17 +26,6 @@ if(empty($action)) {
 	
 	include _include(APP_PATH.'view/htm/my.htm');
 	
-/*	
-} elseif($action == 'profile') {
-	
-	if($ajax) {
-		// user_safe_info($user);
-		message(0, $user);
-	} else {
-		include _include(APP_PATH.'view/htm/my_profile.htm');
-	}
-*/
-	
 } elseif($action == 'password') {
 	
 	if($method == 'GET') {
@@ -49,14 +38,15 @@ if(empty($action)) {
 		
 		// hook my_password_post_start.php
 		
-		$password_old = param('password_old', '', FALSE);
-		$password_new = param('password_new', '', FALSE);
-		$password_new_repeat = param('password_new_repeat', '', FALSE);
-		$password_new_repeat != $password_new AND message(-1, lang('repeat_password_incorrect'));
+		$password_old = param('password_old', '');
+		$password_new = param('password_new', '');
+		$password_new_repeat = param('password_new_repeat', '');
+		!hash_equals($password_new, $password_new_repeat) AND message(-1, lang('repeat_password_incorrect'));
 		!is_password($password_new, $err) AND message('password_new', $err);
 		!user_password_verify($password_old, $user) AND message('password_old', lang('old_password_incorrect'));
 		$r = user_update($uid, array('password'=>user_password_hash($password_new)));
 		$r === FALSE AND message(-1, lang('password_modify_failed'));
+		user_token_set($uid);
 		
 		// hook my_password_post_end.php
 		message(0, lang('password_modify_successfully'));
@@ -94,9 +84,7 @@ if(empty($action)) {
 		
 		// hook my_avatar_post_start.php
 		
-		$width = param('width');
-		$height = param('height');
-		$data = param('data', '', FALSE);
+		$data = param('data', '');
 		
 		empty($data) AND message(-1, lang('data_is_empty'));
 		$data = base64_decode_file_data($data);
@@ -109,10 +97,10 @@ if(empty($action)) {
 		$img === FALSE AND message(-1, 'Invalid image data');
 		imagesavealpha($img, TRUE);
 		ob_start();
-		imagepng($img);
+		$ok = imagepng($img);
 		$png = ob_get_clean();
 		unset($img);
-		$png === FALSE AND message(-1, 'Invalid image data');
+		(!$ok || $png === '') AND message(-1, 'Invalid image data');
 		
 		$filename = "$uid.png";
 		$dir = substr(sprintf("%09d", $uid), 0, 3).'/';

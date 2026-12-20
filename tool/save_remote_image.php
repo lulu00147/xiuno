@@ -46,7 +46,7 @@ while($processed < $limit) {
 				if(str_starts_with($url, $localurl)) continue 2;
 			}
 			$ext = strtolower(file_ext((string)parse_url($url, PHP_URL_PATH)));
-			if(!in_array($ext, array('gif', 'jpg', 'jpeg', 'png', 'bmp'), TRUE)) continue;
+			if(!in_array($ext, array('gif', 'jpg', 'jpeg', 'png', 'bmp', 'webp'), TRUE)) continue;
 			$imgdata = http_get($url, '', 10, 1, array('public_only' => TRUE, 'max_size' => 5242880));
 			if($imgdata === FALSE) continue;
 			$filesize = strlen($imgdata);

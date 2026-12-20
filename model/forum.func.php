@@ -39,7 +39,7 @@ function forum__find($cond = array(), $orderby = array(), $page = 1, $pagesize =
 	return $forumlist;
 }
 
-// ------------> 关联 CURD，主要是强相关的数据，比如缓存。弱相关的大量数据需要另外处理。
+// ------------> 关联 CURD，主要是强相关的数据，比如缓存。
 
 function forum_create($arr) {
 	// hook model_forum_create_start.php
@@ -60,32 +60,30 @@ function forum_update($fid, $arr) {
 function forum_read($fid) {
 	// hook model_forum_read_start.php
 	global $conf, $forumlist;
-	if($conf['cache']['enable']) {
+	if(!empty($conf['cache']['enable'])) {
 		return empty($forumlist[$fid]) ? array() : $forumlist[$fid];
-	} else {
-		$forum = forum__read($fid);
-		forum_format($forum);
-		return $forum;
 	}
+	$forum = forum__read($fid);
+	forum_format($forum);
 	// hook model_forum_read_end.php
+	return $forum;
 }
 
 // 关联数据删除
 function forum_delete($fid) {
-	// 分批删除板块下的主题，避免一次拉取全部数据导致超时
-	$cond = array('fid'=>$fid);
-
 	// hook model_forum_delete_start.php
+	$cond = array('fid'=>$fid);
 	while(TRUE) {
-		$threadlist = db_find('thread', $cond, array(), 1, 500, '', array('tid', 'uid'));
+		$threadlist = db_find('thread', $cond, array(), 1, 500, '', array('tid'));
 		if(empty($threadlist)) break;
-		foreach($threadlist as $thread) thread_delete($thread['tid']);
+		$deleted = 0;
+		foreach($threadlist as $thread) {
+			thread_delete($thread['tid']) !== FALSE AND $deleted++;
+		}
+		if($deleted === 0) break;
 	}
-
 	$r = forum__delete($fid);
-	
 	forum_access_delete_by_fid($fid);
-	
 	forum_list_cache_delete();
 	// hook model_forum_delete_end.php
 	return $r;
@@ -95,6 +93,7 @@ function forum_find($cond = array(), $orderby = array('rank'=>-1), $page = 1, $p
 	// hook model_forum_find_start.php
 	$forumlist = forum__find($cond, $orderby, $page, $pagesize);
 	if($forumlist) foreach ($forumlist as &$forum) forum_format($forum);
+	unset($forum);
 	// hook model_forum_find_end.php
 	return $forumlist;
 }
@@ -104,9 +103,7 @@ function forum_find($cond = array(), $orderby = array('rank'=>-1), $page = 1, $p
 function forum_format(&$forum) {
 	global $conf;
 	if(empty($forum)) return;
-	
 	// hook model_forum_format_start.php
-	
 	$forum['create_date_fmt'] = date('Y-n-j', $forum['create_date']);
 	$forum['icon_url'] = $forum['icon'] ? $conf['upload_url']."forum/$forum[fid].png" : 'view/img/forum.png';
 	$forum['accesslist'] = $forum['accesson'] ? forum_access_find_by_fid($forum['fid']) : array();
@@ -114,16 +111,10 @@ function forum_format(&$forum) {
 	if($forum['moduids']) {
 		$modlist = user_find_by_uids($forum['moduids']);
 		foreach($modlist as &$mod) $mod = user_safe_info($mod);
+		unset($mod);
 		$forum['modlist'] = $modlist;
 	}
 	// hook model_forum_format_end.php
-}
-
-function forum_count($cond = array()) {
-	// hook model_forum_count_start.php
-	$n = db_count('forum', $cond);
-	// hook model_forum_count_end.php
-	return $n;
 }
 
 function forum_maxid() {
@@ -133,13 +124,10 @@ function forum_maxid() {
 	return $n;
 }
 
-// 从缓存中读取 forum_list 数据x
 function forum_list_cache() {
-	global $conf, $forumlist;
+	global $forumlist;
 	$forumlist = cache_get('forumlist');
-	
 	// hook model_forum_list_cache_start.php
-	
 	if($forumlist === NULL || $forumlist === FALSE) {
 		$forumlist = forum_find();
 		cache_set('forumlist', $forumlist, 60);
@@ -148,14 +136,10 @@ function forum_list_cache() {
 	return $forumlist;
 }
 
-// 更新 forumlist 缓存
 function forum_list_cache_delete() {
-	global $conf;
 	static $deleted = FALSE;
 	if($deleted) return;
-	
 	// hook model_forum_list_cache_delete_start.php
-	
 	cache_delete('forumlist');
 	$deleted = TRUE;
 	// hook model_forum_list_cache_delete_end.php
@@ -163,14 +147,12 @@ function forum_list_cache_delete() {
 
 // 对 $forumlist 权限过滤，查看权限没有，则隐藏
 function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
-	global $conf, $grouplist;
+	global $grouplist;
 	if(empty($forumlist)) return array();
 	if($gid == 1) return $forumlist;
 	$forumlist_filter = $forumlist;
 	$group = $grouplist[$gid] ?? array();
-	
 	// hook model_forum_list_access_filter_start.php
-	
 	foreach($forumlist_filter as $fid=>$forum) {
 		$deny = empty($forum['accesson'])
 			? empty($group[$allow])
@@ -181,30 +163,3 @@ function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
 	// hook model_forum_list_access_filter_end.php
 	return $forumlist_filter;
 }
-
-function forum_filter_moduid($moduids) {
-	$moduids = trim($moduids);
-	if(empty($moduids)) return '';
-	$arr = explode(',', $moduids);
-	$r = array();
-	foreach($arr as $_uid) {
-		$_uid = intval($_uid);
-		$_user = user_read($_uid);
-		if(empty($_user)) continue;
-		if($_user['gid'] > 4) continue;
-		$r[] = $_uid;
-	}
-	return implode(',', $r);
-}
-
-
-function forum_safe_info($forum) {
-	// hook model_forum_safe_info_start.php
-	//unset($forum['moduids']);
-	// hook model_forum_safe_info_end.php
-	return $forum;
-}
-
-// hook model_forum_end.php
-
-?>

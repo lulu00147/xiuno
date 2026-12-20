@@ -37,7 +37,7 @@ function queue_delete($queueid, $v) {
 }
 
 // 销毁某个队列
-function queue_destory($queueid) {
+function queue_destroy($queueid) {
 	$r = db_delete('queue', array('queueid'=>$queueid));
 	return $r;
 }

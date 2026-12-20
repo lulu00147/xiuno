@@ -21,7 +21,7 @@ if(empty($action) || $action == 'list') {
 	$totalpage = ceil($threads / $pagesize);
 	
 	$queueid = _SESSION('thread_find_queueid');
-	$queueid AND queue_destory($queueid);
+	$queueid AND queue_destroy($queueid);
 	$queueid = $time;
 	$_SESSION['thread_find_queueid'] = $queueid;
 
@@ -33,23 +33,11 @@ if(empty($action) || $action == 'list') {
 		);
 	}
 	
-	//$queue_count = queue_count($queueid);
 	
 	// hook admin_thread_list_end.php
 	
 	include _include(ADMIN_PATH."view/htm/thread_list.htm");
 	
-// 全表扫描，每次扫描 1000 条记录
-/*
-	搜索条件，并且关系：
-	create_date (start, end) 
-	last_date (start, end) 
-	fid = 
-	uid =
-	userip =
-	views (start, end)
-	subject like '%keyword%'
-*/
 } elseif($action == 'scan') {
 	
 	$queueid = _SESSION('thread_find_queueid');
@@ -84,7 +72,7 @@ if(empty($action) || $action == 'list') {
 	// hook admin_thread_scan_start.php
 	$threadlist = thread_find_by_fid($fid, $page, $pagesize);
 	
-	if($page == 1) $queueid AND queue_destory($queueid);
+	if($page == 1) $queueid AND queue_destroy($queueid);
 	
 	$tids = array();
 	// 查找到的数据存到 cache，并且返回
@@ -95,10 +83,6 @@ if(empty($action) || $action == 'list') {
 		if($cond['create_date_end'] && $thread['create_date'] > $cond['create_date_end']) continue; 
 		if($_uid !== '' && $thread['uid'] != $cond['uid']) continue; 
 		if($cond['userip'] && $thread['userip'] != $cond['userip']) continue; 
-		//if($cond['views_start'] && $thread['views'] > $cond['views_start']) continue; 
-		//if($cond['views_end'] && $thread['views'] > $cond['views_end']) continue; 
-		//if($cond['posts_start'] && $thread['posts'] > $cond['posts_start']) continue; 
-		//if($cond['posts_end'] && $thread['posts'] > $cond['posts_end']) continue; 
 		if($cond['keyword'] && stripos($thread['subject'], $cond['keyword']) === FALSE) continue; 
 		
 		// hook admin_thread_scan_for.php
@@ -121,12 +105,7 @@ if(empty($action) || $action == 'list') {
 	// hook admin_thread_operation_start.php
 	for($i = 0; $i < $pagesize; $i++) {
 		$tid = queue_pop($queueid);
-		if(!$tid) {
-			//queue_destory($queueid);
-			//unset($_SESSION['thread_find_queueid']);
-			break;
-			//message(0, '删除全部完成');
-		}
+		if(!$tid) break;
 		if($op == 'delete') {
 			thread_delete($tid);
 		} elseif($op == 'close') {

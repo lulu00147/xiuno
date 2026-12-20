@@ -81,6 +81,11 @@ $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 ck('可信代理声明 https', request_is_https() === TRUE);
 unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 
+// 5b. jump/pagination 输出转义
+$jump = jump('hi<script>', '\"><script>alert(1)</script>');
+ck('jump 转义消息与 URL', !str_contains($jump, '\"><script>') && str_contains($jump, '&quot;&gt;&lt;script&gt;'));
+ck('pagination_tpl 转义 URL', str_contains(pagination_tpl('"><x>', '1'), '&quot;&gt;&lt;x&gt;'));
+
 // 6. 文件与 JSON 辅助
 ck('file_ext 无后缀返回 attach', file_ext('noext') === 'attach');
 ck('file_pre 无后缀返回原名', file_pre('noext') === 'noext');
@@ -89,7 +94,6 @@ ck('xn_json_encode 默认不格式化', !str_contains($json, "\n"));
 ck('xn_json_encode pretty 生效', str_contains(xn_json_encode(array('a'=>1), TRUE), "\n"));
 $f = $tmp.'atomic.txt';
 ck('原子写入', file_put_contents_atomic($f, 'hello') === 5 && file_get_contents($f) === 'hello');
-ck('原地写入', file_put_contents_try($f, 'world!') === 6 && file_get_contents($f) === 'world!');
 ck('json decode BOM', xn_json_decode("\xEF\xBB\xBF{\"a\":1}") === array('a'=>1));
 
 // 7. Zip Slip 防护

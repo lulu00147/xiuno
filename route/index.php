@@ -24,7 +24,7 @@ if($thread_list_from_default) {
 	$pagination = pagination(url("$route-{page}"), $threads, $page, $pagesize);
 	
 	// hook thread_find_by_fids_before.php
-	$threadlist = thread_find_by_fids($fids, $page, $pagesize, $order, $threads);
+	$threadlist = thread_find_by_fids($fids, $page, $pagesize, $order);
 }
 
 // 查找置顶帖

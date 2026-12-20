@@ -1,70 +1,49 @@
 <?php
 
 function cache_new($cacheconf, $db = NULL) {
-	// 缓存初始化，这里并不会产生连接！在真正使用的时候才连接。
-	// 这里采用最笨拙的方式而不采用 new $classname 的方式，有利于 opcode 缓存。
-	if($cacheconf && !empty($cacheconf['enable'])) {
-		$type = $cacheconf['type'] ?? '';
-		switch ($type) {
-			case 'redis': 	  $cache = new cache_redis($cacheconf['redis']); 	     break;
-			case 'memcached': $cache = new cache_memcached($cacheconf['memcached']); break;
-			case 'db':
-				$conf = $cacheconf['db'] ?? array();
-				$db AND $conf['db'] = $db;
-				$cache = new cache_db($conf);
-				break;
-			default: return xn_error(-1, '不支持的 cache type:'.$type);
-		}
-		return $cache;
+	// 缓存初始化不建立连接，真正使用时才连接
+	if(empty($cacheconf) || empty($cacheconf['enable'])) return NULL;
+	$type = $cacheconf['type'] ?? '';
+	switch ($type) {
+		case 'redis': return new cache_redis($cacheconf['redis'] ?? array());
+		case 'memcached': return new cache_memcached($cacheconf['memcached'] ?? array());
+		case 'db':
+			$conf = $cacheconf['db'] ?? array();
+			$db AND $conf['db'] = $db;
+			return new cache_db($conf);
+		default: return xn_error(-1, '不支持的 cache type:'.$type);
 	}
-	return NULL;
+}
+
+function cache_key($k, $c) {
+	$k = (string)$k;
+	strlen($k) > 32 AND $k = hash('sha256', $k);
+	return $c->cachepre.$k;
 }
 
 function cache_get($k, $c = NULL) {
-	$cache = $_SERVER['cache'];
-	$c = $c ? $c : $cache;
+	$c = $c ?: ($_SERVER['cache'] ?? NULL);
 	if(!$c) return FALSE;
-	
-	strlen($k) > 32 AND $k = hash('sha256', $k);
-	
-	$k = $c->cachepre.$k;
-	$r = $c->get($k);
-	return $r;
+	return $c->get(cache_key($k, $c));
 }
 
 function cache_set($k, $v, $life = 0, $c = NULL) {
-	$cache = $_SERVER['cache'];
-	$c = $c ? $c : $cache;
+	$c = $c ?: ($_SERVER['cache'] ?? NULL);
 	if(!$c) return FALSE;
-	
-	strlen($k) > 32 AND $k = hash('sha256', $k);
-	
-	$k = $c->cachepre.$k;
-	$r = $c->set($k, $v, $life);
-	return $r;
+	return $c->set(cache_key($k, $c), $v, $life);
 }
 
 function cache_delete($k, $c = NULL) {
-	$cache = $_SERVER['cache'];
-	$c = $c ? $c : $cache;
+	$c = $c ?: ($_SERVER['cache'] ?? NULL);
 	if(!$c) return FALSE;
-	
-	strlen($k) > 32 AND $k = hash('sha256', $k);
-	
-	$k = $c->cachepre.$k;
-	$r = $c->delete($k);
-	return $r;
+	return $c->delete(cache_key($k, $c));
 }
 
 // 尽量避免调用此方法，不会清理保存在 kv 中的数据，逐条 cache_delete() 比较保险
 function cache_truncate($c = NULL) {
-	$cache = $_SERVER['cache'];
-	$c = $c ? $c : $cache;
+	$c = $c ?: ($_SERVER['cache'] ?? NULL);
 	if(!$c) return FALSE;
-	
-	//$k = $c->cachepre.$k;
-	$r = $c->truncate();
-	return $r;
+	return $c->truncate();
 }
 
 ?>

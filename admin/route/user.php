@@ -32,11 +32,6 @@ if(empty($action) || $action == 'list') {
 	$n = user_count($cond);
 	$userlist = user_find($cond, array('uid'=>-1), $page, $pagesize);
 	$pagination = pagination(url("user-list-$srchtype-".xn_urlencode($keyword).'-{page}'), $n, $page, $pagesize);
-	$pager = pager(url("user-list-$srchtype-".xn_urlencode($keyword).'-{page}'), $n, $page, $pagesize);
-
-	foreach ($userlist as &$_user) {
-		$_user['group'] = array_value($grouplist, $_user['gid'], '');
-	}
 
 	// hook admin_user_list_end.php
 	
@@ -65,9 +60,9 @@ if(empty($action) || $action == 'list') {
 
 	} elseif ($method == 'POST') {
 
-		$email = param('email', '', FALSE);
-		$username = param('username', '', FALSE);
-		$password = param('password', '', FALSE);
+		$email = param('email', '');
+		$username = param('username', '');
+		$password = param('password', '');
 		$_gid = param('_gid', 0);
 		
 		// hook admin_user_create_post_start.php
@@ -76,8 +71,8 @@ if(empty($action) || $action == 'list') {
 		empty($username) AND message('username', lang('please_input_username'));
 		empty($password) AND message('password', lang('please_input_password'));
 		!is_password($password, $err) AND message('password', $err);
-		$email AND !is_email($email, $err) AND message('email', $err);
-		$username AND !is_username($username, $err) AND message('username', $err);
+		!is_email($email, $err) AND message('email', $err);
+		!is_username($username, $err) AND message('username', $err);
 
 		$_user = user_read_by_email($email);
 		$_user AND message('email', lang('email_is_in_use'));
@@ -129,9 +124,9 @@ if(empty($action) || $action == 'list') {
 
 	} elseif($method == 'POST') {
 
-		$email = param('email', '', FALSE);
-		$username = param('username', '', FALSE);
-		$password = param('password', '', FALSE);
+		$email = param('email', '');
+		$username = param('username', '');
+		$password = param('password', '');
 		$_gid = param('_gid', 0);
 		
 		// hook admin_user_update_post_start.php

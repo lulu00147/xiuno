@@ -1,251 +1,144 @@
 <?php
 
-// 此处的 $db 是局部变量，要注意，它返回后在定义为全局变量，可以有多个实例。
+// 创建数据库驱动实例（不建立真实连接，连接在首次查询时建立）
 function db_new($dbconf) {
 	global $errno, $errstr;
-	// 数据库初始化，这里并不会产生连接！
-	if($dbconf) {
-		//print_r($dbconf);
-		// 代码不仅仅是给人看的，更重要的是给编译器分析的，不要玩 $db = new $dbclass()，那样不利于优化和 opcache 。
-		$type = $dbconf['type'] ?? '';
-		switch ($type) {
-			case 'pdo_sqlite': $db = new db_pdo_sqlite($dbconf['pdo_sqlite']);	break;
-			default: return xn_error(-1, 'Unsupported db type: '.$type);
-		}
-		if(!$db || ($db && $db->errstr)) {
-			$errno = -1;
-			$errstr = $db->errstr;
-			return FALSE;
-		}
-		return $db;
+	if(!$dbconf) return NULL;
+	$type = $dbconf['type'] ?? '';
+	if($type !== 'pdo_sqlite') return xn_error(-1, 'Unsupported db type: '.$type);
+	$db = new db_pdo_sqlite($dbconf['pdo_sqlite'] ?? array());
+	if($db->errstr !== '') {
+		$errno = -1;
+		$errstr = $db->errstr;
+		return FALSE;
 	}
-	return NULL;
+	return $db;
 }
 
-// 测试连接
 function db_connect($d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	if(!$d) return FALSE;
 	$r = $d->connect();
-	
 	db_errno_errstr($r, $d);
-	
 	return $r;
 }
 
-function db_close($d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	$r = $d->close();
-	
-	db_errno_errstr($r, $d);
-	
-	return $r;
-}
-
-function db_sql_find_one($sql, $d = NULL, $params = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	$arr = $d->sql_find_one($sql, $params);
-	
-	db_errno_errstr($arr, $d, $sql);
-	
-	return $arr;
-}
-
-function db_sql_find($sql, $key = NULL, $d = NULL, $params = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	$arr = $d->sql_find($sql, $key, $params);
-	
-	db_errno_errstr($arr, $d, $sql);
-	
-	return $arr;
-}
-
-// 如果为 INSERT 或者 REPLACE，则返回自增 ID；
-// 如果为 UPDATE 或者 DELETE，则返回受影响的行数；
-// 对于非自增的表，INSERT 后，返回的一直是 0
-// 判断是否执行成功: db_exec() === FALSE
+// 如果为 INSERT 或者 REPLACE，则返回自增 ID；UPDATE/DELETE 返回受影响行数；失败返回 FALSE
 function db_exec($sql, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	DEBUG AND xn_log($sql, 'db_exec');
-	
 	$n = $d->exec($sql);
-	
 	db_errno_errstr($n, $d, $sql);
-	
 	return $n;
 }
 
 // 预处理语句执行（参数绑定），SQL 会被驱动在连接内缓存复用
 function db_exec_params($sql, $params = array(), $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	DEBUG AND xn_log($sql.' '.xn_json_encode($params), 'db_exec_params');
-	
 	$n = $d->exec($sql, $params);
-	
 	db_errno_errstr($n, $d, $sql);
-	
 	return $n;
 }
 
 function db_count($table, $cond = array(), $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$r = $d->count($d->tablepre.$table, $cond);
-	
 	db_errno_errstr($r, $d);
-	
 	return $r;
 }
 
 function db_maxid($table, $field, $cond = array(), $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$r = $d->maxid($d->tablepre.$table, $field, $cond);
-	
 	db_errno_errstr($r, $d);
-	
 	return $r;
 }
 
-// 事务：多语句写入合并为一次提交，减少锁竞争；出错时调用 db_rollback()
-// 支持嵌套调用（SQLite 使用 SAVEPOINT）
+// 事务：多语句写入合并为一次提交，支持嵌套（SQLite 使用 SAVEPOINT）
 function db_begin($d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	return $d->begin();
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	return $d ? $d->begin() : FALSE;
 }
 
 function db_commit($d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	return $d->commit();
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	return $d ? $d->commit() : FALSE;
 }
 
 function db_rollback($d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	return $d->rollback();
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	return $d ? $d->rollback() : FALSE;
 }
 
-// NO SQL 封装
 function db_create($table, $arr, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	
 	return db_insert($table, $arr, $d);
 }
 
 function db_insert($table, $arr, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$params = array();
 	$sqladd = db_array_to_insert_params($arr, $params);
 	if(!$sqladd) return FALSE;
-	return db_exec_params("INSERT INTO {$d->tablepre}$table $sqladd", $params, $d);
+	return db_exec_params("INSERT INTO ".db_ident($d->tablepre.$table)." $sqladd", $params, $d);
 }
 
 function db_replace($table, $arr, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$params = array();
 	$sqladd = db_array_to_insert_params($arr, $params);
 	if(!$sqladd) return FALSE;
-	return db_exec_params("REPLACE INTO {$d->tablepre}$table $sqladd", $params, $d);
+	return db_exec_params("REPLACE INTO ".db_ident($d->tablepre.$table)." $sqladd", $params, $d);
 }
 
 function db_update($table, $cond, $update, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$params = array();
 	$sqladd = db_array_to_update_params($update, $params);
 	if(!$sqladd) return FALSE;
 	$condadd = db_cond_to_params($cond, $params);
-	return db_exec_params("UPDATE {$d->tablepre}$table SET $sqladd$condadd", $params, $d);
+	return db_exec_params("UPDATE ".db_ident($d->tablepre.$table)." SET $sqladd$condadd", $params, $d);
 }
 
 function db_delete($table, $cond, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	$params = array();
 	$condadd = db_cond_to_params($cond, $params);
-	return db_exec_params("DELETE FROM {$d->tablepre}$table $condadd", $params, $d);
+	return db_exec_params("DELETE FROM ".db_ident($d->tablepre.$table)." $condadd", $params, $d);
 }
 
 function db_truncate($table, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	
-	return $d->truncate($d->tablepre.$table);
-}
-
-function db_read($table, $cond, $d = NULL) {
-	$db = $_SERVER['db'];
-	$d = $d ? $d : $db;
-	if(!$d) return FALSE;
-	
-	$params = array();
-	$sqladd = db_cond_to_params($cond, $params);
-	$sql = "SELECT * FROM {$d->tablepre}$table $sqladd LIMIT 1";
-	return db_sql_find_one($sql, $d, $params);
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	return $d ? $d->truncate($d->tablepre.$table) : FALSE;
 }
 
 function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL) {
-	$db = $_SERVER['db'];
-	
-	// 高效写法，定参有利于编译器优化
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col);
 }
 
 function db_find_one($table, $cond = array(), $orderby = array(), $col = array(), $d = NULL) {
-	$db = $_SERVER['db'];
-	
-	// 高效写法，定参有利于编译器优化
-	$d = $d ? $d : $db;
+	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	
 	return $d->find_one($table, $cond, $orderby, $col);
 }
 
 // 保存 $db 错误到全局
 function db_errno_errstr($r, $d = NULL, $sql = '') {
 	global $errno, $errstr;
-	if($r === FALSE) { //  && $d->errno != 0
+	if($r === FALSE) {
 		$errno = $d->errno;
 		$errstr = $d->errstr;
-		$s = 'SQL:'.$sql."\r\nerrno: ".$errno.", errstr: ".$errstr;
-		xn_log($s, 'db_error');
+		xn_log('SQL:'.$sql."\r\nerrno: ".$errno.", errstr: ".$errstr, 'db_error');
 	}
 }
 
@@ -254,89 +147,78 @@ function db_ident($name) {
 	return '`'.str_replace('`', '``', (string)$name).'`';
 }
 
-// -------------------> 参数化条件构造（预处理语句使用）
-
-/*
-// 格式：
-array('id'=>123, 'groupid'=>123)
-array('id'=>array(1,2,3,4,5))
-array('id'=>array('>' => 100, '<' => 200))
-array('username'=>array('LIKE' => 'jack'))
-*/
+// 参数化条件构造
+// array('id'=>123)
+// array('id'=>array(1,2,3,4,5))
+// array('id'=>array('>' => 100, '<' => 200))
+// array('username'=>array('LIKE' => 'jack'))
 function db_cond_to_params($cond, &$params) {
-	$s = '';
-	if(!empty($cond)) {
-		$s = ' WHERE ';
-		foreach($cond as $k=>$v) {
-			if(!is_array($v)) {
-				$params[] = $v;
-				$s .= db_ident($k)."=? AND ";
-			} elseif(empty($v)) {
-				// 空数组作为 IN 条件时，不应匹配任何行
-				$s .= '1=0 AND ';
-			} elseif(isset($v[0])) {
-				$s .= '(';
-				foreach ($v as $v1) {
+	if(empty($cond)) return '';
+	$ops = array('>'=>'>', '<'=>'<', '>='=>'>=', '<='=>'<=', '!='=>'!=', '<>'=>'<>', '='=>'=');
+	$parts = array();
+	foreach($cond as $k=>$v) {
+		$col = db_ident($k);
+		if(!is_array($v)) {
+			$params[] = $v;
+			$parts[] = "$col=?";
+		} elseif(empty($v)) {
+			// 空数组作为 IN 条件时，不应匹配任何行
+			$parts[] = '1=0';
+		} elseif(array_is_list($v)) {
+			$or = array();
+			foreach($v as $v1) {
+				$params[] = $v1;
+				$or[] = "$col=?";
+			}
+			$parts[] = '('.implode(' OR ', $or).')';
+		} else {
+			foreach($v as $k1=>$v1) {
+				if($k1 === 'LIKE') {
+					$params[] = '%'.$v1.'%';
+					$parts[] = "$col LIKE ?";
+				} elseif(isset($ops[$k1])) {
 					$params[] = $v1;
-					$s .= db_ident($k)."=? OR ";
-				}
-				$s = substr($s, 0, -4);
-				$s .= ') AND ';
-			} else {
-				foreach($v as $k1=>$v1) {
-					if($k1 === 'LIKE') {
-						$k1 = ' LIKE ';
-						$v1 = "%$v1%";
-					}
-					$params[] = $v1;
-					$s .= db_ident($k)."$k1? AND ";
+					$parts[] = $col.$ops[$k1].'?';
+				} else {
+					$parts[] = '1=0';
 				}
 			}
 		}
-		$s = substr($s, 0, -4);
 	}
-	return $s;
+	return $parts ? ' WHERE '.implode(' AND ', $parts) : '';
 }
 
 function db_array_to_update_params($arr, &$params) {
-	$s = '';
+	$parts = array();
 	foreach($arr as $k=>$v) {
 		$op = substr($k, -1);
 		if($op === '+' || $op === '-') {
-			$k = substr($k, 0, -1);
+			$col = substr($k, 0, -1);
 			$params[] = $v;
-			$s .= db_ident($k)."=$k$op?,";
+			$parts[] = db_ident($col).'='.db_ident($col).$op.'?';
 		} else {
 			$params[] = $v;
-			$s .= db_ident($k)."=?,";
+			$parts[] = db_ident($k).'=?';
 		}
 	}
-	return substr($s, 0, -1);
+	return implode(',', $parts);
 }
 
 function db_array_to_insert_params($arr, &$params) {
+	if(!$arr) return '';
 	$keys = array();
 	foreach($arr as $k=>$v) {
 		$keys[] = db_ident($k);
 		$params[] = $v;
 	}
-	if(!$keys) return '';
 	return '('.implode(',', $keys).') VALUES ('.implode(',', array_fill(0, count($keys), '?')).')';
 }
 
-
 // 排序子句构造（仅字段名，方向数字化）
 function db_orderby_to_sqladd($orderby) {
-	$s = '';
-	if(!empty($orderby)) {
-		$s .= ' ORDER BY ';
-		$comma = '';
-		foreach($orderby as $k=>$v) {
-			$s .= $comma.db_ident($k).' '.($v == 1 ? 'ASC' : 'DESC');
-			$comma = ',';
-		}
+	$parts = array();
+	foreach((array)$orderby as $k=>$v) {
+		$parts[] = db_ident($k).($v == 1 ? ' ASC' : ' DESC');
 	}
-	return $s;
+	return $parts ? ' ORDER BY '.implode(',', $parts) : '';
 }
-
-?>

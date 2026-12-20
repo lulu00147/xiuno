@@ -61,7 +61,6 @@
 <script>
 
 
-//if(!debug) $.alert('<?php echo lang('forum_edit_tip');?>');
 
 var maxfid = <?php echo $maxfid;?>;
 
@@ -116,7 +115,6 @@ jadd.on('click', function() {
 	var jclone = jarrlist.find('tr').last().clone();
 	jclone.insertAfter(jarrlist.find('tr').last());
 	var jfid = jclone.find('input[name^="fid"]');
-	//var rowid = xn.intval(jfid.val()) + 1;
 	var rowid = ++maxfid;
 	jfid.val(rowid);
 	jclone.attr('rowid', rowid);

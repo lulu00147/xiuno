@@ -10,9 +10,7 @@ user_login_check();
 
 if($action == 'create') {
 	
-	$tid = param(2);
-	$quick = param(3);
-	$quotepid = param(4);
+	$tid = param(2, 0);
 		
 	$thread = thread_read($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
@@ -22,10 +20,7 @@ if($action == 'create') {
 	$forum = forum_read($fid);
 	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
-	$r = forum_access_user($fid, $gid, 'allowpost');
-	if(!$r) {
-		message(-1, lang('user_group_insufficient_privilege'));
-	}
+	forum_access_user($fid, $gid, 'allowpost') OR message(-1, lang('user_group_insufficient_privilege'));
 	
 	($thread['closed'] && ($gid == 0 || $gid > 5)) AND message(-1, lang('thread_has_already_closed'));
 	
@@ -45,10 +40,11 @@ if($action == 'create') {
 		
 		// hook post_post_start.php
 		
-		$message = param('message', '', FALSE);
+		$message = param('message', '');
 		empty($message) AND message('message', lang('please_input_message'));
 		
 		$doctype = param('doctype', 0);
+		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
 		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
 		$thread['top'] > 0 AND thread_top_cache_delete();
@@ -70,8 +66,6 @@ if($action == 'create') {
 		$pid = post_create($post, $fid, $gid);
 		empty($pid) AND message(-1, lang('create_post_failed'));
 		
-		// thread_top_create($fid, $tid);
-
 		$post = post_read($pid);
 		$post['floor'] = $thread['posts'] + 2;
 		$postlist = array($post);
@@ -83,7 +77,6 @@ if($action == 'create') {
 		// hook post_post_end.php
 		
 		// 直接返回帖子的 html
-		// return the html string to browser.
 		$return_html = param('return_html', 0);
 		if($return_html) {
 			$filelist = array();
@@ -113,7 +106,6 @@ if($action == 'create') {
 	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
 	$isfirst = $post['isfirst'];
-	
 	!forum_access_user($fid, $gid, 'allowpost') AND message(-1, lang('user_group_insufficient_privilege'));
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate');
 	!$allowupdate AND !$post['allowupdate'] AND message(-1, lang('have_no_privilege_to_update'));
@@ -143,9 +135,10 @@ if($action == 'create') {
 		
 	} elseif($method == 'POST') {
 		
-		$subject = param('subject', '', FALSE);
-		$message = param('message', '', FALSE);
+		$subject = param('subject', '');
+		$message = param('message', '');
 		$doctype = param('doctype', 0);
+		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
 		
 		// hook post_update_post_start.php
 		
@@ -176,7 +169,6 @@ if($action == 'create') {
 		// hook post_update_post_end.php
 		
 		message(0, lang('update_successfully'));
-		//message(0, array('pid'=>$pid, 'subject'=>$subject, 'message'=>$message));
 	}
 	
 } elseif($action == 'delete') {
@@ -199,7 +191,6 @@ if($action == 'create') {
 	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
 	$isfirst = $post['isfirst'];
-	
 	!forum_access_user($fid, $gid, 'allowpost') AND message(-1, lang('user_group_insufficient_privilege'));
 	$allowdelete = forum_access_mod($fid, $gid, 'allowdelete');
 	!$allowdelete AND !$post['allowdelete'] AND message(-1, lang('insufficient_delete_privilege'));
@@ -207,12 +198,7 @@ if($action == 'create') {
 	
 	// hook post_delete_middle.php
 
-	if($isfirst) {
-		thread_delete($tid);
-	} else {
-		post_delete($pid);
-		//post_list_cache_delete($tid);
-	}
+	$isfirst ? thread_delete($tid) : post_delete($pid);
 	
 	// hook post_delete_end.php
 	

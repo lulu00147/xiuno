@@ -26,14 +26,15 @@ function url($url, $extra = array()) {
 		$query = $url;
 	}
 	
-	if($conf['url_rewrite_on'] == 0) {
-		$r = $path . '?' . $query . '.htm';
-	} elseif($conf['url_rewrite_on'] == 1) {
+	$mode = intval($conf['url_rewrite_on']);
+	if($mode === 1) {
 		$r = $path . $query . '.htm';
-	} elseif($conf['url_rewrite_on'] == 2) {
+	} elseif($mode === 2) {
 		$r = $path . '?' . str_replace('-', '/', $query);
-	} elseif($conf['url_rewrite_on'] == 3) {
+	} elseif($mode === 3) {
 		$r = $path . str_replace('-', '/', $query);
+	} else {
+		$r = $path . '?' . $query . '.htm';
 	}
 	// 附加参数
 	if($extra) {
@@ -53,7 +54,7 @@ function check_runlevel() {
 	global $conf, $method, $gid;
 	
 	$rules = array(
-		'user'=>array('login', 'create', 'logout', 'sendinitpw', 'synlogin')
+		'user'=>array('login', 'create', 'logout', 'synlogin')
 	);
 	
 	// hook model_check_runlevel_start.php
@@ -73,7 +74,6 @@ function check_runlevel() {
 		case 2: ($gid == 0 || $method != 'GET') AND message(-1, lang('runlevel_reson_2')); break;
 		case 3: $gid == 0 AND message(-1, lang('runlevel_reson_3')); break;
 		case 4: $method != 'GET' AND message(-1, lang('runlevel_reson_4')); break;
-		//case 5: break;
 	}
 	// hook model_check_runlevel_end.php
 }
@@ -129,17 +129,17 @@ function xn_lock_start($lockname = '', $life = 10) {
 	$lockfile = $conf['tmp_path'].'lock_'.$lockname.'.lock';
 	if(strpos($lockfile, "\0") !== FALSE) return FALSE;
 	if(is_file($lockfile)) {
-		// 大于 $life 秒，删除锁
 		if($time - filemtime($lockfile) > $life) {
 			xn_unlink($lockfile);
 		} else {
-			// 锁存在，上锁失败。
 			return FALSE;
 		}
 	}
-	
-	$r = file_put_contents($lockfile, $time, LOCK_EX);
-	return $r;
+	$fp = is_file($lockfile) ? FALSE : fopen($lockfile, 'x');
+	if(!$fp) return FALSE;
+	$r = fwrite($fp, (string)$time);
+	fclose($fp);
+	return $r !== FALSE;
 }
 
 // 删除锁

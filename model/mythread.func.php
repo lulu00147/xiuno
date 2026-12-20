@@ -30,40 +30,6 @@ function mythread_delete($uid, $tid) {
 	return $r;
 }
 
-function mythread_delete_by_uid($uid) {
-	// hook model_mythread_delete_by_uid_start.php
-	$r = db_delete('mythread', array('uid'=>$uid));
-	// hook model_mythread_delete_by_uid_end.php
-	return $r;
-}
-
-function mythread_delete_by_fid($fid) {
-	// hook model_mythread_delete_by_fid_start.php
-	$pagesize = 1000;
-	$lasttid = 0;
-	$n = 0;
-	$found = FALSE;
-	while(TRUE) {
-		$threadlist = db_find('thread', array('fid'=>$fid, 'tid'=>array('>'=>$lasttid)), array('tid'=>1), 1, $pagesize, 'tid', array('tid'));
-		if(empty($threadlist)) break;
-		$found = TRUE;
-		$tidarr = arrlist_values($threadlist, 'tid');
-		$r = db_delete('mythread', array('tid'=>$tidarr));
-		if($r === FALSE) return FALSE;
-		$n += $r;
-		$lasttid = end($tidarr);
-	}
-	// hook model_mythread_delete_by_fid_end.php
-	return $found ? $n : TRUE;
-}
-
-function mythread_delete_by_tid($tid) {
-	// hook model_mythread_delete_by_tid_start.php
-	$r = db_delete('mythread', array('tid'=>$tid));
-	// hook model_mythread_delete_by_tid_end.php
-	return $r;
-}
-
 function mythread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
 	// hook model_mythread_find_start.php
 	$mythreadlist = db_find('mythread', $cond, $orderby, $page, $pagesize);

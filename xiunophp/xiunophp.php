@@ -27,9 +27,6 @@ if(IN_CMD) {
 	!isset($_SERVER['REQUEST_METHOD']) AND $_SERVER['REQUEST_METHOD'] = 'GET';
 } else {
 	header("Content-type: text/html; charset=utf-8");
-	//header("Cache-Control: max-age=0;"); // 手机返回的时候回导致刷新
-	//header("Cache-Control: no-store;");
-	//header("X-Powered-By: XiunoPHP 4.0");
 }
 
 // hook xiunophp_include_before.php
@@ -45,7 +42,6 @@ include XIUNOPHP_PATH.'cache_redis.class.php';
 
 include XIUNOPHP_PATH.'db.func.php';
 include XIUNOPHP_PATH.'cache.func.php';
-include XIUNOPHP_PATH.'image.func.php';
 include XIUNOPHP_PATH.'array.func.php';
 include XIUNOPHP_PATH.'xn_encrypt.func.php';
 include XIUNOPHP_PATH.'misc.func.php';
@@ -55,13 +51,13 @@ include XIUNOPHP_PATH.'http.func.php';
 // hook xiunophp_include_after.php
 
 empty($conf) AND $conf = array('db'=>array(), 'cache'=>array(), 'tmp_path'=>'./', 'log_path'=>'./', 'timezone'=>'Asia/Shanghai');
-empty($conf['tmp_path']) AND $conf['tmp_path'] = ini_get('upload_tmp_dir');
+empty($conf['tmp_path']) AND $conf['tmp_path'] = ini_get('upload_tmp_dir') ?: './';
 empty($conf['log_path']) AND $conf['log_path'] = './';
 
 $ip = ip();
 $longip = ip2long($ip);
 $longip < 0 AND $longip = sprintf("%u", $longip); // fix 32 位 OS 下溢出的问题
-$useragent = _SERVER('HTTP_USER_AGENT');
+$useragent = (string)_SERVER('HTTP_USER_AGENT', '');
 
 // 语言包变量
 !isset($lang) AND $lang = array();
@@ -71,7 +67,6 @@ $errno = 0;
 $errstr = '';
 
 // error_handle
-// register_shutdown_function('xn_shutdown_handle');
 DEBUG AND set_error_handler('error_handle', -1);
 empty($conf['timezone']) AND $conf['timezone'] = 'Asia/Shanghai';
 date_default_timezone_set($conf['timezone']);
@@ -86,11 +81,8 @@ $_REQUEST = array_merge($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER['REQUEST_
 !isset($_SERVER['REMOTE_ADDR']) AND $_SERVER['REMOTE_ADDR'] = '';
 !isset($_SERVER['SERVER_ADDR']) AND $_SERVER['SERVER_ADDR'] = '';
 
-// $_SERVER['REQUEST_METHOD'] === 'PUT' ? @parse_str(file_get_contents('php://input', false , null, -1 , $_SERVER['CONTENT_LENGTH']), $_PUT) : $_PUT = array(); // 不需要支持 PUT
 $ajax = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower(trim($_SERVER['HTTP_X_REQUESTED_WITH'])) == 'xmlhttprequest') || param('ajax');
 $method = $_SERVER['REQUEST_METHOD'];
-
-
 
 // 保存到超级全局变量，防止冲突被覆盖。
 $_SERVER['starttime'] = $starttime;
@@ -105,12 +97,8 @@ $_SERVER['errstr'] = $errstr;
 $_SERVER['method'] = $method;
 $_SERVER['ajax'] = $ajax;
 
-
-
-
 // 初始化 db cache，这里并没有连接，在获取数据的时候会自动连接。
 $db = !empty($conf['db']) ? db_new($conf['db']) : NULL;
-//$db AND $db->errno AND xn_message(-1, $db->errstr); // 安装的时候检测过了，不必每次都检测。但是要考虑环境移植。
 
 $cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 

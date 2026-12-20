@@ -57,7 +57,6 @@ if(empty($action)) {
 		// hook user_login_get_start.php
 
 		$referer = user_http_referer();
-
 		$header['title'] = lang('user_login');
 
 		// hook user_login_get_end.php
@@ -68,8 +67,8 @@ if(empty($action)) {
 
 		// hook user_login_post_start.php
 
-		$email = param('email', '', FALSE);			// 邮箱或者手机号 / email or mobile
-		$password = param('password', '', FALSE);
+		$email = param('email', '');			// 邮箱或者手机号 / email or mobile
+		$password = param('password', '');
 		empty($email) AND message('email', lang('email_is_empty'));
 		if(is_email($email, $err)) {
 			$_user = user_read_by_email($email);
@@ -115,7 +114,6 @@ if(empty($action)) {
 
 		// hook user_create_get_start.php
 
-		$referer = user_http_referer();
 		$header['title'] = lang('create_user');
 
 		// hook user_create_get_end.php
@@ -126,10 +124,9 @@ if(empty($action)) {
 
 		// hook user_create_post_start.php
 
-		$email = param('email', '', FALSE);
-		$username = param('username', '', FALSE);
-		$password = param('password', '', FALSE);
-		$code = param('code', '', FALSE);
+		$email = param('email', '');
+		$username = param('username', '');
+		$password = param('password', '');
 		empty($email) AND message('email', lang('please_input_email'));
 		empty($username) AND message('username', lang('please_input_username'));
 		empty($password) AND message('password', lang('please_input_password'));
@@ -162,9 +159,6 @@ if(empty($action)) {
 		$user = user_read($uid);
 
 		// 更新 session
-
-		unset($_SESSION['user_create_email']);
-		unset($_SESSION['user_create_code']);
 		sess_regenerate();
 		$_SESSION['uid'] = $uid;
 		user_token_set($uid);
@@ -188,7 +182,6 @@ if(empty($action)) {
 	// hook user_logout_end.php
 
 	message(0, jump(lang('logout_successfully'), http_referer(), 1));
-	//message(0, jump('退出成功', './', 1));
 
 // 简单的同步登陆实现：| sync login implement simply
 /*
@@ -198,15 +191,16 @@ if(empty($action)) {
 } elseif($action == 'synlogin') {
 
 	// 检查过来的 token | check token
-	$token = param('token', '', FALSE);
-	$return_url = param('return_url', '', FALSE);
+	$token = param('token', '');
+	$return_url = param('return_url', '');
 
 	$s = xn_decrypt($token);
-	!$s AND message(-1, lang('unauthorized_access'));
+	$s === '' AND message(-1, lang('unauthorized_access'));
 	$arr = explode("\t", $s);
 	count($arr) != 2 AND message(-1, lang('unauthorized_access'));
 	list($_time, $_useragent) = $arr;
 	!hash_equals((string)$useragent, (string)$_useragent) AND message(-1, lang('authorized_get_failed'));
+	!preg_match('#^https?://#i', $return_url) AND message(-1, lang('unauthorized_access'));
 
 	empty($_SESSION['return_url']) AND $_SESSION['return_url'] = $return_url;
 	if(!$uid) {
@@ -230,12 +224,9 @@ if(empty($action)) {
 
 		// 将 token 附加到 URL，跳转回去 | add token into URL, jump back
 		$sep = strpos($return_url, '?') === FALSE ? '?' : '&';
-		$url = xn_urldecode($return_url).$sep.'token='.$s;
-		//$url = xn_url_add_arg($return_url, 'token', $s);
+		$url = $return_url.$sep.'token='.$s;
 		http_location($url);
 	}
-
-} else {
 
 }
 

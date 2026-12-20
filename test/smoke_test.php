@@ -26,6 +26,8 @@ ck('db_cond_to_params 空值', str_contains(db_cond_to_params(array('tid'=>array
 $_REQUEST['raw'] = "a'\"<b>";
 ck('param 默认返回原始值', param('raw') === "a'\"<b>");
 
+$p = array();
+ck('db_cond_to_params 非法操作符不命中', str_contains(db_cond_to_params(array('tid'=>array('DROP'=>'x')), $p), '1=0'));
 ck('ip_valid', ip_valid('1.2.3.4') && !ip_valid('999.1.1.1'));
 ck('ip_in_list CIDR', ip_in_list('10.0.1.2', array('10.0.0.0/8')) && !ip_in_list('11.0.0.1', array('10.0.0.0/8')));
 

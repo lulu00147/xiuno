@@ -78,7 +78,7 @@ function attach_delete($aid) {
 	$attach = attach_read($aid);
 	if(empty($attach)) return FALSE;
 	$path = $conf['upload_path'].'attach/'.$attach['filename'];
-	file_exists($path) AND unlink($path);
+	is_file($path) AND xn_unlink($path);
 	
 	$r = attach__delete($aid);
 
@@ -106,7 +106,7 @@ function attach_delete_by_pid($pid) {
 		$deleted = 0;
 		foreach($attachlist as $attach) {
 			$path = $conf['upload_path'].'attach/'.$attach['filename'];
-			file_exists($path) AND unlink($path);
+			is_file($path) AND xn_unlink($path);
 			$r = attach__delete($attach['aid']);
 			$r !== FALSE AND $deleted++;
 		}
@@ -127,7 +127,7 @@ function attach_delete_by_uid($uid) {
 		$deleted = 0;
 		foreach($attachlist as $attach) {
 			$path = $conf['upload_path'].'attach/'.$attach['filename'];
-			file_exists($path) AND unlink($path);
+			is_file($path) AND xn_unlink($path);
 			$r = attach__delete($attach['aid']);
 			$r !== FALSE AND $deleted++;
 		}
@@ -136,14 +136,6 @@ function attach_delete_by_uid($uid) {
 	}
 	// hook model_attach_delete_by_uid_end.php
 	return $n;
-}
-
-function attach_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
-	// hook model_attach_find_start.php
-	$attachlist = attach__find($cond, $orderby, $page, $pagesize);
-	if($attachlist) foreach ($attachlist as &$attach) attach_format($attach);
-	// hook model_attach_find_end.php
-	return $attachlist;
 }
 
 // 获取 $filelist $imagelist
@@ -205,99 +197,64 @@ function attach_gc() {
 	if(is_array($tmpfiles)) {
 		foreach($tmpfiles as $file) {
 			// 清理超过一天还没处理的临时文件
-			if($time - filemtime($file) > 86400) {
-				unlink($file);
-			}
+			if($time - filemtime($file) > 86400) xn_unlink($file);
 		}
 	}
 	// hook model_attach_gc_end.php
 }
 
-// 关联 session 中的临时文件，并不会重新统计 images, files
+// 关联 session 中的临时文件，并更新 images/files 统计
 function attach_assoc_post($pid) {
 	global $uid, $time, $conf;
-	$sess_tmp_files = _SESSION('tmp_files');
-	//if(empty($tmp_files)) return;
-
-	
 	$post = post__read($pid);
-	if(empty($post)) return;
+	if(empty($post)) return FALSE;
 	
 	// hook attach_assoc_post_start.php
 	
 	$tid = $post['tid'];
 	$post['message_old'] = $post['message_fmt'];
-	
-	// 把临时文件 upload/tmp/xxx.xxx 也处理了
-	//preg_match_all('#src="upload/tmp/(\w+\.\w+)"#', $post['message_old'], $m);
-	//$use_tmp_files = $m[1]; // 实际使用的临时文件，不用的全部删除？如果是两个帖子一起编辑？
-	
-	// 将 session 中的数据和 message 中的数据合并。
-	//$tmp_files = array_unique(array_merge($sess_tmp_files, $use_tmp_files));
-	
+	$tmp_files = _SESSION('tmp_files');
+	is_array($tmp_files) OR $tmp_files = array();
 	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ym');
+	$day = date($attach_dir_save_rule, $time);
+	$path = $conf['upload_path'].'attach/'.$day;
+	$url = $conf['upload_url'].'attach/'.$day;
 	
-	$tmp_files = $sess_tmp_files;
-	if($tmp_files) {
-		foreach($tmp_files as $file) {
-			
-			// 将文件移动到 upload/attach 目录
-			$filename = file_name($file['url']);
-			
-			$day = date($attach_dir_save_rule, $time);
-			$path = $conf['upload_path'].'attach/'.$day;
-			$url = $conf['upload_url'].'attach/'.$day;
-			!is_dir($path) AND mkdir($path, 0777, TRUE);
-			
-			$destfile = $path.'/'.$filename;
-			$desturl = $url.'/'.$filename;
-			$r = xn_copy($file['path'], $destfile);
-			!$r AND xn_log("xn_copy($file[path]), $destfile) failed, pid:$pid, tid:$tid", 'php_error');
-			if(is_file($destfile) && filesize($destfile) == filesize($file['path'])) {
-				if(is_file($file['path'])) unlink($file['path']);
-			}
-			$arr = array(
-				'tid'=>$tid,
-				'pid'=>$pid,
-				'uid'=>$uid,
-				'filesize'=>$file['filesize'],
-				'width'=>$file['width'],
-				'height'=>$file['height'],
-				'filename'=>"$day/$filename",
-				'orgfilename'=>$file['orgfilename'],
-				'filetype'=>$file['filetype'],
-				'create_date'=>$time,
-				'comment'=>'',
-				'downloads'=>0,
-				'isimage'=>$file['isimage']
-			);
-			
-			// 插入后，进行关联
-			$aid = attach_create($arr);
-			$post['message'] = str_replace($file['url'], $desturl, $post['message']);
-			$post['message_fmt'] = str_replace($file['url'], $desturl, $post['message_fmt']);
-			
+	foreach($tmp_files as $file) {
+		$filename = file_name($file['url']);
+		!is_dir($path) AND mkdir($path, 0777, TRUE);
+		$destfile = $path.'/'.$filename;
+		$desturl = $url.'/'.$filename;
+		$r = xn_copy($file['path'], $destfile);
+		if(!$r) {
+			xn_log("xn_copy({$file['path']}, $destfile) failed, pid:$pid, tid:$tid", 'php_error');
+			continue;
 		}
+		if(is_file($destfile) && filesize($destfile) == filesize($file['path'])) {
+			xn_unlink($file['path']);
+		}
+		attach_create(array(
+			'tid'=>$tid,
+			'pid'=>$pid,
+			'uid'=>$uid,
+			'filesize'=>$file['filesize'],
+			'width'=>$file['width'],
+			'height'=>$file['height'],
+			'filename'=>"$day/$filename",
+			'orgfilename'=>$file['orgfilename'],
+			'filetype'=>$file['filetype'],
+			'create_date'=>$time,
+			'comment'=>'',
+			'downloads'=>0,
+			'isimage'=>$file['isimage']
+		));
+		$post['message'] = str_replace($file['url'], $desturl, $post['message']);
+		$post['message_fmt'] = str_replace($file['url'], $desturl, $post['message_fmt']);
 	}
-
-	// 清空 session
-	$_SESSION['tmp_files'] = array();
 	
+	$_SESSION['tmp_files'] = array();
 	$post['message_old'] != $post['message_fmt'] AND post__update($pid, array('message'=>$post['message'], 'message_fmt'=>$post['message_fmt']));
 	
-	// 处理不在 message 中的图片，删除掉没有插入的图片附件
-	/*
-	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
-	foreach($imagelist as $k=>$attach) {
-		$url = $conf['upload_url'].'attach/'.$attach['filename'];
-		if(strpos($post['message_fmt'], $url) === FALSE) {
-			unset($imagelist[$k]);
-			attach_delete($attach['aid']);
-		}
-	}
-	*/
-	
-	// 更新 images files
 	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
 	$images = count($imagelist);
 	$files = count($filelist);
@@ -305,7 +262,6 @@ function attach_assoc_post($pid) {
 	post__update($pid, array('images'=>$images, 'files'=>$files));
 	
 	// hook attach_assoc_post_end.php
-	
 	return TRUE;
 }
 

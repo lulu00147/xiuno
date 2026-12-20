@@ -4,9 +4,8 @@
 // 注意：WAL 依赖共享内存，数据库文件必须放在本机磁盘，不能放在 NFS 等网络文件系统。
 class db_pdo_sqlite {
 
-	public $conf = array(); // 配置
-	public $wlink = NULL;  // 写连接
-	public $rlink = NULL;  // 读连接（SQLite 与写共用同一连接）
+	public $conf = array();
+	public $wlink = NULL;  // 写连接（SQLite 读写共用）
 	public $link = NULL;   // 最后一次使用的连接
 	public $errno = 0;
 	public $errstr = '';
@@ -20,23 +19,15 @@ class db_pdo_sqlite {
 		$this->tablepre = $conf['master']['tablepre'] ?? '';
 	}
 	
-	// 根据配置文件连接
 	public function connect() {
 		return (bool)$this->connect_master();
 	}
 	
-	// 连接写服务器
 	public function connect_master() {
 		if($this->wlink) return $this->wlink;
 		$host = $this->conf['master']['host'] ?? '';
 		$this->wlink = $this->real_connect($host);
-		$this->rlink = $this->wlink;
 		return $this->wlink;
-	}
-	
-	// SQLite 无读写分离，读连接与写连接一致
-	public function connect_slave() {
-		return $this->connect_master();
 	}
 	
 	private function db_file($host) {
@@ -50,21 +41,16 @@ class db_pdo_sqlite {
 	
 	public function real_connect($host) {
 		$file = $this->db_file($host);
-		if($file !== ':memory:') {
-			$dir = dirname($file);
-			if(!is_dir($dir)) {
-				$this->error(-1, '数据库目录不存在: '.$dir);
-				return FALSE;
-			}
+		if($file !== ':memory:' && !is_dir(dirname($file))) {
+			$this->error(-1, '数据库目录不存在: '.dirname($file));
+			return FALSE;
 		}
 		try {
-			$attr = array(
+			$link = new PDO('sqlite:'.$file, '', '', array(
 				PDO::ATTR_TIMEOUT => 5,
 				PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 				PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-			);
-			$link = new PDO('sqlite:'.$file, '', '', $attr);
-			// 每个连接都要设置 synchronous（连接级）；WAL 一旦开启会持久化到数据库文件，已是 WAL 时不再重复切换
+			));
 			$link->exec('PRAGMA busy_timeout = 5000');
 			$jm = strtolower((string)$link->query('PRAGMA journal_mode')->fetchColumn());
 			$jm !== 'wal' AND $link->exec('PRAGMA journal_mode = WAL');
@@ -84,12 +70,11 @@ class db_pdo_sqlite {
 		if($params !== NULL) {
 			$st = $this->run_prepared($sql, $params);
 			if(!$st) return FALSE;
-			$r = $st->fetch();
-			return $r === FALSE ? NULL : $r;
+		} else {
+			$st = $this->query($sql);
+			if(!$st) return FALSE;
 		}
-		$query = $this->query($sql);
-		if(!$query) return $query;
-		$r = $query->fetch();
+		$r = $st->fetch();
 		return $r === FALSE ? NULL : $r;
 	}
 	
@@ -97,39 +82,39 @@ class db_pdo_sqlite {
 		if($params !== NULL) {
 			$st = $this->run_prepared($sql, $params);
 			if(!$st) return FALSE;
-			$arrlist = $st->fetchAll();
 		} else {
-			$query = $this->query($sql);
-			if(!$query) return $query;
-			$arrlist = $query->fetchAll();
+			$st = $this->query($sql);
+			if(!$st) return FALSE;
 		}
+		$arrlist = $st->fetchAll();
 		$key AND $arrlist = arrlist_change_key($arrlist, $key);
 		return $arrlist;
 	}
 	
 	public function find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array()) {
-		$page = max(1, $page);
+		$page = max(1, intval($page));
+		$pagesize = max(1, intval($pagesize));
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
 		$orderby = db_orderby_to_sqladd($orderby);
 		$offset = ($page - 1) * $pagesize;
-		$cols = $col ? implode(',', $col) : '*';
-		return $this->sql_find("SELECT $cols FROM {$this->tablepre}$table $cond$orderby LIMIT $offset,$pagesize", $key, $params);
+		$cols = $col ? implode(',', array_map('db_ident', $col)) : '*';
+		return $this->sql_find('SELECT '.$cols.' FROM '.db_ident($this->tablepre.$table)." $cond$orderby LIMIT $offset,$pagesize", $key, $params);
 	}
 	
 	public function find_one($table, $cond = array(), $orderby = array(), $col = array()) {
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
 		$orderby = db_orderby_to_sqladd($orderby);
-		$cols = $col ? implode(',', $col) : '*';
-		return $this->sql_find_one("SELECT $cols FROM {$this->tablepre}$table $cond$orderby LIMIT 1", $params);
+		$cols = $col ? implode(',', array_map('db_ident', $col)) : '*';
+		return $this->sql_find_one('SELECT '.$cols.' FROM '.db_ident($this->tablepre.$table)." $cond$orderby LIMIT 1", $params);
 	}
 	
 	public function query($sql) {
 		$attempt = 0;
 		while(TRUE) {
-			if(!$this->rlink && !$this->connect_slave()) return FALSE;
-			$link = $this->link = $this->rlink;
+			if(!$this->wlink && !$this->connect_master()) return FALSE;
+			$link = $this->link = $this->wlink;
 			try {
 				$query = $link->query($sql);
 			} catch (PDOException $e) {
@@ -140,10 +125,6 @@ class db_pdo_sqlite {
 					usleep(2000 * $attempt);
 					continue;
 				}
-				return FALSE;
-			}
-			if($query === FALSE) {
-				$this->error();
 				return FALSE;
 			}
 			$this->errno = 0;
@@ -178,10 +159,6 @@ class db_pdo_sqlite {
 				}
 				return FALSE;
 			}
-			if($n === FALSE) {
-				$this->error();
-				return FALSE;
-			}
 			$this->errno = 0;
 			$this->errstr = '';
 			if(count($this->sqls) < 1000) $this->sqls[] = $sql;
@@ -200,27 +177,24 @@ class db_pdo_sqlite {
 	public function count($table, $cond = array()) {
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
-		$sql = "SELECT COUNT(*) AS num FROM `$table` $cond";
-		$arr = $this->sql_find_one($sql, $params);
+		$arr = $this->sql_find_one('SELECT COUNT(*) AS num FROM '.db_ident($table)." $cond", $params);
 		return !empty($arr) ? intval($arr['num']) : $arr;
 	}
 	
 	public function maxid($table, $field, $cond = array()) {
 		$params = array();
 		$sqladd = db_cond_to_params($cond, $params);
-		$sql = "SELECT MAX($field) AS maxid FROM `$table` $sqladd";
-		$arr = $this->sql_find_one($sql, $params);
+		$arr = $this->sql_find_one('SELECT MAX('.db_ident($field).') AS maxid FROM '.db_ident($table)." $sqladd", $params);
 		return !empty($arr) ? intval($arr['maxid']) : $arr;
 	}
 	
 	public function truncate($table) {
-		$r = $this->exec("DELETE FROM `$table`");
+		$r = $this->exec('DELETE FROM '.db_ident($table));
 		if($r !== FALSE && $this->wlink) {
 			try {
-				// 清空后重置自增序列
-				$this->wlink->exec("DELETE FROM sqlite_sequence WHERE name = ".$this->wlink->quote($table));
+				// 清空后重置自增序列；无 AUTOINCREMENT 的表 sqlite_sequence 可能不存在，忽略
+				$this->wlink->exec('DELETE FROM sqlite_sequence WHERE name = '.$this->wlink->quote($table));
 			} catch (PDOException $e) {
-				// 表没有 AUTOINCREMENT 时 sqlite_sequence 可能不存在，忽略
 			}
 		}
 		return $r;
@@ -260,11 +234,7 @@ class db_pdo_sqlite {
 		$this->link = $this->wlink;
 		$depth = $this->tx_depth - 1;
 		try {
-			if($depth === 0) {
-				$this->wlink->exec('COMMIT');
-			} else {
-				$this->wlink->exec('RELEASE SAVEPOINT xn_sp'.$depth);
-			}
+			$this->wlink->exec($depth === 0 ? 'COMMIT' : 'RELEASE SAVEPOINT xn_sp'.$depth);
 			$this->tx_depth = $depth;
 			return TRUE;
 		} catch (PDOException $e) {
@@ -287,12 +257,13 @@ class db_pdo_sqlite {
 			$this->tx_depth = $depth;
 			return TRUE;
 		} catch (PDOException $e) {
+			$this->fail($e);
 			return FALSE;
 		}
 	}
 	
 	public function version() {
-		$r = $this->sql_find_one("SELECT sqlite_version() AS v");
+		$r = $this->sql_find_one('SELECT sqlite_version() AS v');
 		return $r['v'] ?? '';
 	}
 	
@@ -333,7 +304,6 @@ class db_pdo_sqlite {
 	}
 	
 	private function bind(PDOStatement $st, array $params) {
-		if(!$params) return;
 		$i = 1;
 		foreach($params as $v) {
 			if(is_int($v)) {
@@ -343,7 +313,7 @@ class db_pdo_sqlite {
 			} elseif($v === NULL) {
 				$st->bindValue($i++, NULL, PDO::PARAM_NULL);
 			} else {
-				$st->bindValue($i++, $v, PDO::PARAM_STR);
+				$st->bindValue($i++, (string)$v, PDO::PARAM_STR);
 			}
 		}
 	}
@@ -359,16 +329,14 @@ class db_pdo_sqlite {
 		return $this->tx_depth === 0 && in_array((int)$this->errno, array(5, 6, 8), TRUE);
 	}
 	
-	// 设置错误。
 	public function error($errno = 0, $errstr = '') {
 		$error = $this->link ? $this->link->errorInfo() : array(0, 0, '');
-		$this->errno = $errno ? $errno : (isset($error[1]) ? $error[1] : 0);
-		$this->errstr = $errstr !== '' ? $errstr : (isset($error[2]) ? $error[2] : '');
+		$this->errno = $errno ? $errno : ($error[1] ?? 0);
+		$this->errstr = $errstr !== '' ? $errstr : ($error[2] ?? '');
 	}
 	
 	public function close() {
 		$this->wlink = NULL;
-		$this->rlink = NULL;
 		$this->link = NULL;
 		$this->stmts = array();
 		$this->tx_depth = 0;
@@ -379,5 +347,3 @@ class db_pdo_sqlite {
 		$this->close();
 	}
 }
-
-?>

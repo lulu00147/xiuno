@@ -74,9 +74,7 @@ xn.options = {}; // 全局配置
 xn.options.water_image_url = 'view/img/water-small.png';// 默认水印路径
 
 xn.htmlspecialchars = function(s) {
-	s = s.replace(/</g, "&lt;");
-	s = s.replace(/>/g, "&gt;");
-	return s;
+	return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 };
 
 // 标准的 urlencode()

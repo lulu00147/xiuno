@@ -6,17 +6,6 @@ function xn_key(): string {
 	return isset($conf['auth_key']) ? (string)$conf['auth_key'] : '';
 }
 
-// 安全的校验 key，过期时间 100 秒，使用 HMAC-SHA256。
-function xn_safe_key(): string {
-	$time = _SERVER('time');
-	$useragent = _SERVER('useragent');
-	$key = xn_key();
-	$behind = intval(substr($time, -2, 2));
-	$t = $behind > 80 ? $time - 20 : ($behind < 20 ? $time - 40 : $time);
-	$front = substr($t, 0, -2);
-	return hash_hmac('sha256', $useragent.$front, $key);
-}
-
 function xn_cipher_key(string $key): string {
 	return hash('sha256', $key, TRUE);
 }

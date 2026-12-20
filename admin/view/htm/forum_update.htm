@@ -128,7 +128,6 @@ var jaccesslist = $('#accesslist_div');
 
 // toggle
 jform.find('input[name="accesson"]').on('click', function() {
-	//jaccesslist.collapse('toggle'); bootstrap toggler have bug
 	jaccesslist.toggle('fast');
 	return true;
 });
@@ -155,7 +154,6 @@ jmoduids.on('keyup blur', function(e) {
 			jmodnames.text(message);
 		} else {
 			alert(message);
-			//$.alert(message);
 		}
 	});
 });

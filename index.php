@@ -12,9 +12,6 @@ define('APP_PATH', dirname(__FILE__).'/'); // __DIR__
 
 version_compare(PHP_VERSION, '8.6.1', '<') AND exit('Xiuno BBS requires PHP 8.6.1 or later.');
 
-// !ini_get('zlib.output_compression') AND ob_start('ob_gzhandler');
-
-//ob_start('ob_gzhandler');
 $conffile = APP_PATH.'conf/conf.php';
 is_file($conffile) OR exit('<script>window.location="install/"</script>');
 $conf = include $conffile;
@@ -29,13 +26,9 @@ $_SERVER['conf'] = $conf;
 // 统一加载源码，由 OPcache 缓存，避免维护两份代码
 include XIUNOPHP_PATH.'xiunophp.php';
 
-// 测试数据库连接 / try to connect database
-//db_connect() OR exit($errstr);
-
 include APP_PATH.'model/plugin.func.php';
 include _include(APP_PATH.'model.inc.php');
 include _include(APP_PATH.'index.inc.php');
 
-//file_put_contents((ini_get('xhprof.output_dir') ? : '/tmp') . '/' . uniqid() . '.xhprof.xhprof', serialize(xhprof_disable()));
 
 ?>

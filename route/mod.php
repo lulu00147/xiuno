@@ -6,8 +6,6 @@ include _include(APP_PATH.'model/modlog.func.php');
 
 $action = param(1);
 
-
-
 // hook mod_start.php
 
 if($action == 'top') {
@@ -28,7 +26,6 @@ if($action == 'top') {
 		
 		foreach($threadlist as &$thread) {
 			$fid = $thread['fid'];
-			$tid = $thread['tid'];
 			if($top == 3 && ($gid != 1 && $gid != 2)) {
 				continue;
 			}
@@ -73,7 +70,6 @@ if($action == 'top') {
 		
 		foreach($threadlist as &$thread) {
 			$fid = $thread['fid'];
-			$tid = $thread['tid'];
 			// 关闭权限统一由 forum_access_close() 定义（当前沿用 allowtop）
 			if(forum_access_close($fid, $gid)) {
 				thread_update($tid, array('closed'=>$close));
@@ -114,7 +110,6 @@ if($action == 'top') {
 		
 		foreach($threadlist as &$thread) {
 			$fid = $thread['fid'];
-			$tid = $thread['tid'];
 			if(forum_access_mod($fid, $gid, 'allowdelete')) {
 				thread_delete($tid);
 				$arr = array(
@@ -156,7 +151,6 @@ if($action == 'top') {
 		
 		foreach($threadlist as &$thread) {
 			$fid = $thread['fid'];
-			$tid = $thread['tid'];
 			if(forum_access_mod($fid, $gid, 'allowmove')) {
 				if($fid == $newfid) continue;
 				thread_update($tid, array('fid'=>$newfid));

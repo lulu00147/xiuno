@@ -13,7 +13,6 @@ if(DEBUG < 3) {
 	// 管理组检查 / check admin group
 	if($gid != 1) {
 		cookie_clear('bbs_sid');
-		//http_403();
 		http_location(url('../user-login'));
 	}
 	
@@ -37,12 +36,6 @@ switch ($route) {
 	default: 
 		// hook admin_index_route_case_default.php
 		include _include(ADMIN_PATH.'route/index.php'); 	break;
-		/*
-		!is_word($route) AND http_404();
-		$routefile = _include(ADMIN_PATH."route/$route.php");
-		!is_file($routefile) AND  http_404();
-		include $routefile;
-		*/
 }
 
 ?>

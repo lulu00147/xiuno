@@ -58,6 +58,7 @@ Xiuno BBS 4.0 采用 MIT 协议发布，您可以自由修改、派生版本、�
 	
 	// hook lang_zh_cn_bbs_install.php
 
+	'install_failed' => '写入初始化数据失败',
 );
 
 ?>

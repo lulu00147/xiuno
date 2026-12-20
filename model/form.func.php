@@ -28,17 +28,6 @@ function form_checkbox($name, $checked = 0, $txt = '', $val = 1) {
 	return '<label class="custom-input custom-checkbox mr-4"><input type="checkbox" name="'.form_esc($name).'" value="'.form_esc($val).'" '.$add.' /> '.form_esc($txt).'</label>';
 }
 
-/*
-	form_multi_checkbox('cateid[]', array('value1'=>'text1', 'value2'=>'text2'), array('value1'));
-*/
-function form_multi_checkbox($name, $arr, $checked = array()) {
-	$s = '';
-	foreach($arr as $value=>$text) {
-		$s .= form_checkbox($name, in_array($value, $checked), $text, $value);
-	}
-	return $s;
-}
-
 function form_select($name, $arr, $checked = 0, $id = TRUE) {
 	if(empty($arr)) return '';
 	$idadd = $id === TRUE ? 'id="'.form_esc($name).'"' : ($id ? 'id="'.form_esc($id).'"' : '');
@@ -65,20 +54,12 @@ function form_text($name, $value, $width = FALSE, $holdplacer = '') {
 	return '<input type="text" name="'.form_esc($name).'" id="'.form_esc($name).'" placeholder="'.form_esc($holdplacer).'" value="'.form_esc($value).'" class="form-control"'.form_style($width).' />';
 }
 
-function form_hidden($name, $value) {
-	return '<input type="hidden" name="'.form_esc($name).'" id="'.form_esc($name).'" value="'.form_esc($value).'" />';
-}
-
 function form_textarea($name, $value, $width = FALSE, $height = FALSE) {
 	return '<textarea name="'.form_esc($name).'" id="'.form_esc($name).'" class="form-control"'.form_style($width, $height).'>'.form_esc($value).'</textarea>';
 }
 
 function form_password($name, $value, $width = FALSE) {
 	return '<input type="password" name="'.form_esc($name).'" id="'.form_esc($name).'" class="form-control" value="'.form_esc($value).'"'.form_style($width).' />';
-}
-
-function form_time($name, $value, $width = FALSE) {
-	return '<input type="text" name="'.form_esc($name).'" id="'.form_esc($name).'" class="form-control" value="'.form_esc($value).'"'.form_style($width).' />';
 }
 
 ?>

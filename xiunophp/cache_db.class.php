@@ -8,7 +8,6 @@ class cache_db {
 	
 	public $conf = array();
 	public $db = NULL;
-	public $link = NULL;
 	public $table = 'cache';
 	public $cachepre = '';
 	public $errno = 0;
@@ -50,7 +49,7 @@ class cache_db {
 			return FALSE;
 		}
 		if(!$arr) return NULL;
-		if($arr['expiry'] && $time > $arr['expiry']) {
+		if($arr['expiry'] && $time >= $arr['expiry']) {
 			db_delete($this->table, array('k'=>$k), $this->db);
 			return NULL;
 		}
@@ -73,12 +72,6 @@ class cache_db {
 			return FALSE;
 		}
 		return TRUE;
-	}
-	public function error($errno, $errstr) {
-		$this->errno = $errno;
-		$this->errstr = $errstr;
-	}
-	public function __destruct() {
 	}
 }
 

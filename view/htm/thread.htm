@@ -260,14 +260,12 @@ function resize_image() {
 				this.org_width = img_width;
 				this.org_height = img_height;
 			}
-			//var percent = xn.min(100, xn.ceil((img_width / jmessage_width) * 100));
 			if(img_width > jmessage_width) {
 				if(this.tagName == 'IMG') {
 					jimg.width(jmessage_width);
 					jimg.css('height', 'auto');
 					jimg.css('cursor', 'pointer');
 					jimg.on('click', function() {
-						//window.open(jimg.attr('src'));
 					});
 				} else {
 					jimg.width(jmessage_width);

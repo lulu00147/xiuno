@@ -102,24 +102,18 @@ function group_format(&$group) {
 	
 }
 
-function group_name($gid) {
-	global $grouplist;
-	return isset($grouplist[$gid]['name']) ? $grouplist[$gid]['name'] : '';
-}
-
-
-function group_count($cond = array()) {
-	$n = db_count('group', $cond);
-	// hook model_group_format_end.php
-	return $n;
-}
-
 function group_maxid() {
 	// hook model_group_maxid_start.php
 	$n = db_maxid('group', 'gid');
 	// hook model_group_maxid_end.php
 	return $n;
 }
+
+function group_name($gid) {
+	global $grouplist;
+	return isset($grouplist[$gid]['name']) ? $grouplist[$gid]['name'] : '';
+}
+
 
 // 从缓存中读取 forum_list 数据
 function group_list_cache() {

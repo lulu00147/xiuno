@@ -56,7 +56,6 @@ function user__delete($uid) {
 
 function user_create($arr) {
 	// hook model_user_create_start.php
-	global $conf;
 	$r = user__create($arr);
 	
 	// 全站统计
@@ -124,11 +123,15 @@ function user_delete($uid) {
 	$user = user_read($uid);
 	if(empty($user)) return NULL;
 	
-	// 分批清理主题帖
+	// 分批清理主题帖，防止删除失败导致死循环
 	while(TRUE) {
 		$threadlist = mythread_find_by_uid($uid, 1, 500);
 		if(empty($threadlist)) break;
-		foreach($threadlist as $thread) thread_delete($thread['tid']);
+		$deleted = 0;
+		foreach($threadlist as $thread) {
+			thread_delete($thread['tid']) !== FALSE AND $deleted++;
+		}
+		if($deleted === 0) break;
 	}
 	
 	// 清理回帖
@@ -157,9 +160,10 @@ function user_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 2
 	// hook model_user_find_start.php
 	$userlist = db_find('user', $cond, $orderby, $page, $pagesize);
 	if($userlist) foreach ($userlist as &$user) {
-		$g_static_users[$user['uid']] = $user;
 		user_format($user);
+		$g_static_users[$user['uid']] = $user;
 	}
+	unset($user);
 	// hook model_user_find_end.php
 	return $userlist;
 }
@@ -197,15 +201,8 @@ function user_count($cond = array()) {
 	return $n;
 }
 
-function user_maxid($cond = array()) {
-	// hook model_user_maxid_start.php
-	$n = db_maxid('user', 'uid');
-	// hook model_user_maxid_end.php
-	return $n;
-}
-
 function user_format(&$user) {
-	global $conf, $grouplist;
+	global $conf;
 	if(empty($user)) return;
 
 	// hook model_user_format_start.php
@@ -228,7 +225,6 @@ function user_format(&$user) {
 
 
 function user_guest() {
-	global $conf;
 	static $guest = NULL;
 	// hook model_user_guest_start.php
 	
@@ -254,16 +250,15 @@ function user_guest() {
 
 // 根据积分来调整用户组
 function user_update_group($uid) {
-	global $conf, $grouplist;
+	global $grouplist;
 	$user = user__read($uid);
 	if(empty($user) || $user['gid'] < 100) return FALSE;
 	
 	// hook model_user_update_group_start.php
 	
-	// 遍历 credits 范围，调整用户组
+	$n = $user['posts'] + $user['threads']; // 根据发帖数
 	foreach($grouplist as $group) {
 		if($group['gid'] < 100) continue;
-		$n = $user['posts'] + $user['threads']; // 根据发帖数
 		// hook model_user_update_group_policy_start.php
 		if($n >= $group['creditsfrom'] && $n <= $group['creditsto']) {
 			if($user['gid'] != $group['gid']) {
@@ -282,11 +277,12 @@ function user_find_by_uids($uids) {
 	// hook model_user_find_by_uids_start.php
 	$uids = trim($uids);
 	if(empty($uids)) return array();
-	$arr = explode(',', $uids);
 	$r = array();
-	foreach($arr as $_uid) {
+	foreach(explode(',', $uids) as $_uid) {
+		$_uid = intval($_uid);
+		if($_uid <= 0) continue;
 		$user = user_read_cache($_uid);
-		if(empty($user)) continue;
+		if(empty($user) || empty($user['uid'])) continue;
 		$r[$user['uid']] = $user;
 	}
 	// hook model_user_find_by_uids_end.php
@@ -319,19 +315,16 @@ function user_safe_info($user) {
 
 // 用户
 function user_token_get() {
-	global $time;
-	$_uid = user_token_get_do();
 	// hook model_user_token_get_start.php
-
+	$_uid = user_token_get_do();
 	// hook model_user_token_get_end.php
-	
 	return $_uid;
 }
 
 // 用户
 function user_token_get_do() {
-	global $time, $ip, $conf;
-	$token = param('bbs_token', '', FALSE);
+	global $time;
+	$token = param('bbs_token', '');
 	
 	// hook model_user_token_get_do_start.php
 	
@@ -356,7 +349,7 @@ function user_token_get_do() {
 
 // 设置 token，防止 sid 过期后被删除
 function user_token_set($uid) {
-	global $time, $conf;
+	global $time;
 	if(empty($uid)) return;
 	$token = user_token_gen($uid);
 	cookie_set('bbs_token', $token, $time + 8640000);
@@ -365,14 +358,13 @@ function user_token_set($uid) {
 }
 
 function user_token_clear() {
-	global $time, $conf;
 	cookie_clear('bbs_token');
 	
 	// hook model_user_token_clear_end.php
 }
 
 function user_token_gen($uid) {
-	global $ip, $time, $conf;
+	global $ip, $time;
 	
 	// hook model_user_token_gen_start.php
 	
@@ -403,7 +395,7 @@ function user_login_check() {
 // 获取用户来路
 function user_http_referer() {
 	// hook user_http_referer_start.php
-	$referer = param('referer', '', FALSE); // 优先从参数获取 | GET is priority
+	$referer = param('referer', ''); // 优先从参数获取 | GET is priority
 	empty($referer) AND $referer = array_value($_SERVER, 'HTTP_REFERER', '');
 	
 	$referer = str_replace(array('\"', '"', '<', '>', ' ', '*', "\t", "\r", "\n"), '', $referer); // 干掉特殊字符 strip special chars
@@ -421,22 +413,6 @@ function user_http_referer() {
 	// hook user_http_referer_end.php
 	return $referer;
 }
-
-function user_auth_check($token) {
-	// hook user_auth_check_start.php
-	global $time;
-	$s = xn_decrypt($token);
-	empty($s) AND message(-1, lang('decrypt_failed'));
-	$arr = explode('-', $s);
-	count($arr) != 3 AND message(-1, lang('encrypt_failed'));
-	list($_ip, $_time, $_uid) = $arr;
-	$_user = user_read($_uid);
-	empty($_user) AND message(-1, lang('user_not_exists'));
-	$time - $_time > 3600 AND message(-1, lang('link_has_expired'));
-	// hook user_auth_check_end.php
-	return $_user;
-}
-
 
 // hook model_user_end.php
 

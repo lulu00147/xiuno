@@ -6,8 +6,6 @@ define('INSTALL_PATH', dirname(__FILE__).'/');
 
 define('MESSAGE_HTM_PATH', INSTALL_PATH.'view/htm/message.htm');
 
-// 切换到上一级目录，操作很方便。
-
 $conf = (include APP_PATH.'conf/conf.default.php');
 
 // 安装界面语言：优先使用上一步选择的语言
@@ -36,7 +34,6 @@ $action = param('action');
 is_file(APP_PATH.'conf/conf.php') AND message(0, jump(lang('installed_tips'), '../'));
 
 
-
 // 第一步，阅读
 if(empty($action)) {
 
@@ -44,7 +41,6 @@ if(empty($action)) {
 		$input = array();
 		$input['lang'] = form_select('lang', array('zh-cn'=>'简体中文', 'en-us'=>'English'), $conf['lang']);
 
-		// 修改 conf.php
 		include INSTALL_PATH."view/htm/index.htm";
 	} else {
 		$_lang = param('lang');
@@ -68,8 +64,6 @@ if(empty($action)) {
 		$env = $write = array();
 		get_env($env, $write);
 		include INSTALL_PATH."view/htm/env.htm";
-	} else {
-
 	}
 
 } elseif($action == 'db') {
@@ -85,9 +79,9 @@ if(empty($action)) {
 
 	} else {
 
-		$adminemail = param('adminemail', '', FALSE);
-		$adminuser = param('adminuser', '', FALSE);
-		$adminpass = param('adminpass', '', FALSE);
+		$adminemail = param('adminemail', '');
+		$adminuser = param('adminuser', '');
+		$adminpass = param('adminpass', '');
 
 		empty($adminuser) AND message('adminuser', lang('adminuser_is_empty'));
 		empty($adminpass) AND message('adminpass', lang('adminpass_is_empty'));
@@ -96,7 +90,7 @@ if(empty($action)) {
 		!is_password($adminpass, $err) AND message('adminpass', $err);
 		!is_email($adminemail, $err) AND message('adminemail', $err);
 
-		$path = trim((string)param('path', '', FALSE));
+		$path = trim((string)param('path', ''));
 		empty($path) AND message('path', lang('dbpath_is_empty'));
 
 		$conf['db'] = array(
@@ -110,7 +104,7 @@ if(empty($action)) {
 		$_SERVER['db'] = $db = db_new($conf['db']);
 		db_connect($db) === FALSE AND message(-1, "$errstr (errno: $errno)");
 
-		// 连接成功以后，开始建表，导数据。
+		// 连接成功以后，开始建表并导入初始数据
 		install_sql_file(INSTALL_PATH.'install_sqlite.sql');
 
 		// 缓存复用当前数据库连接
@@ -121,14 +115,14 @@ if(empty($action)) {
 
 		// 管理员密码
 		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>user_password_hash($adminpass), 'create_date'=>$time, 'create_ip'=>$longip);
-		db_update('user', array('uid'=>1), $update);
+		db_update('user', array('uid'=>1), $update) === FALSE AND message(-1, lang('install_failed'));
 
 		$replace = array();
 		$replace['db'] = $conf['db'];
 		$replace['lang'] = $_lang;
 		$replace['auth_key'] = xn_rand(64);
 		$replace['installed'] = 1;
-		file_replace_var(APP_PATH.'conf/conf.php', $replace);
+		file_replace_var(APP_PATH.'conf/conf.php', $replace) === FALSE AND message(-1, lang('please_set_conf_file_writable'));
 
 		// 处理语言包
 		group_update(0, array('name'=>lang('group_0')));
@@ -151,6 +145,5 @@ if(empty($action)) {
 		message(0, jump(lang('conguralation_installed'), '../'));
 	}
 }
-
 
 ?>

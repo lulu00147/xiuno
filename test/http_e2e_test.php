@@ -204,6 +204,21 @@ ck('后台编辑页不再二次转义', str_contains($formhtml2, 'value="A&amp;B
 list($code, $forumhtml) = e2e_req('GET', $base.'/index.php?forum-1.htm');
 ck('前台版块名/简介输出转义', str_contains($forumhtml, 'A&amp;B &quot;quote&quot; &lt;x&gt;') && !str_contains($forumhtml, '<script>alert(1)</script>'));
 
+// 6. 后台各列表页可正常渲染（模板变量与转义回归）
+$admin_pages = array(
+	'index' => '后台首页',
+	'setting-base' => '站点设置',
+	'group-list' => '用户组管理',
+	'user-list' => '用户管理',
+	'thread-list' => '主题管理',
+	'other-cache' => '缓存管理',
+	'plugin-local' => '插件管理',
+);
+foreach($admin_pages as $q => $label) {
+	list($code, $body) = e2e_req('GET', $base.'/admin/index.php?'.$q.'.htm');
+	ck($label.'页面正常渲染', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
+}
+
 // 停止服务器并清理
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);

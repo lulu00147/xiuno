@@ -49,9 +49,6 @@ $runtime = runtime_init();
 // 检测站点运行级别 / restricted access
 check_runlevel();
 
-// 全站的设置数据，站点名称，描述，关键词
-// $setting = kv_get('setting');
-
 $route = param(0, 'index');
 
 // hook index_inc_route_before.php

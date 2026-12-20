@@ -35,8 +35,7 @@ if(empty($action) || $action == 'list') {
 		
 		// hook admin_forum_list_post_start.php
 		
-		$arrlist = array();
-		foreach($fidarr as $k=>$v) {
+		foreach(array_keys($fidarr) as $k) {
 			if(!is_int($k) || $k <= 0) continue;
 			$arr = array(
 				'fid'=>$k,
@@ -52,10 +51,8 @@ if(empty($action) || $action == 'list') {
 				forum_update($k, $arr);
 			}
 			// icon
-			if(!empty($iconarr[$k])) {
-				
-				$s = array_value($iconarr, $k);
-				$data = base64_decode_file_data($s);
+			if(!empty($iconarr[$k]) && extension_loaded('gd')) {
+				$data = base64_decode_file_data(array_value($iconarr, $k));
 				$img = $data === FALSE ? FALSE : imagecreatefromstring($data);
 				if($img !== FALSE) {
 					ob_start();
@@ -63,7 +60,7 @@ if(empty($action) || $action == 'list') {
 					$png = ob_get_clean();
 					unset($img);
 					$iconfile = APP_PATH."upload/forum/".intval($k).".png";
-					file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
+					$png !== '' AND file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
 				}
 			}
 			
@@ -73,7 +70,7 @@ if(empty($action) || $action == 'list') {
 		// 删除 / delete
 		$deletearr = array_diff_key($forumlist, $fidarr);
 		foreach($deletearr as $k=>$v) {
-			if(in_array($k, $system_forum)) continue;
+			if(in_array($k, $system_forum, TRUE)) continue;
 			// hook admin_forum_list_delete_before.php
 			forum_delete($k);
 			// hook admin_forum_list_delete_end.php
@@ -106,13 +103,12 @@ if(empty($action) || $action == 'list') {
 		$accesslist = forum_access_find_by_fid($_fid);
 		
 		if(empty($accesslist)) {
-			foreach($grouplist as $group) {
-				$accesslist[$group['gid']] = $group; // 字段名相同，直接覆盖。 / same field, directly overwrite
-			}
+			$accesslist = $grouplist;
 		} else {
 			foreach($accesslist as &$access) {
-				$access['name'] = $grouplist[$access['gid']]['name']; // 字段名相同，直接覆盖。 / same field, directly overwrite
+				$access['name'] = $grouplist[$access['gid']]['name'] ?? '';
 			}
+			unset($access);
 		}
 		
 		$input = array();
@@ -130,11 +126,11 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {	
 		
-		$name = param('name', '', FALSE);
+		$name = param('name', '');
 		$rank = param('rank', 0);
-		$brief = param('brief', '', FALSE);
-		$announcement = param('announcement', '', FALSE);
-		$modnames = param('modnames', '', FALSE);
+		$brief = param('brief', '');
+		$announcement = param('announcement', '');
+		$modnames = param('modnames', '');
 		$accesson = param('accesson', 0);
 		$moduids = user_names_to_ids($modnames);
 		
@@ -182,45 +178,19 @@ if(empty($action) || $action == 'list') {
 		message(0, lang('edit_sucessfully'));	
 	}
 
-// 废弃
-} elseif($action == 'getname') {
-	
-	$uids = xn_urldecode(param(2));
-	$arr = explode(',', $uids);
-	$names = array();
-	$err = '';
-	
-	// hook admin_forum_getname_start.php
-	
-	foreach($arr as $_uid) {
-		$_uid = intval($_uid);
-		if(empty($_uid)) continue;
-		$_user = user_read($_uid);
-		if(empty($_user)) { $err .= lang('item_not_exists', array('item'=>$_uid)); continue; }
-		if($_user['gid'] > 4) { $err .= lang('item_not_moderator', array('item'=>$_uid));  continue; }
-		$names[] = $_user['username'];
-	}
-	$s = implode(',', $names);
-	$err AND message(-1, $err);
-	
-	// hook admin_forum_getname_end.php
-	
-	message(0, $s);
-	
+
 } elseif($action == 'delete') {
 	
 	$_fid = param(2, 0);
 	$_forum = forum_read($_fid);
 	empty($_forum) AND message(-1, lang('forum_not_exists'));
 	
-	in_array($_fid, $system_forum) AND message(-1, 'Not allowed');;
+	in_array($_fid, $system_forum) AND message(-1, 'Not allowed');
 	
 	// hook admin_forum_delete_start.php
 
 	$n = thread_count(array('fid'=>$_fid));
 	$n AND message(-1, lang('forum_delete_thread_before_delete_forum'));
-
-	// 二级版块（fup）为已下线的插件功能，当前 schema 无层级字段，无需检查子版块。
 
 	forum_delete($_fid);
 	

@@ -11,12 +11,12 @@ function admin_token_key() {
 }
 
 function admin_token_check() {
-	global $longip, $time, $useragent, $conf;
+	global $longip, $time;
 	$key = admin_token_key();
 	
 	// hook admin_token_check_start.php
 	
-	$admin_token = param('bbs_admin_token', '', FALSE);
+	$admin_token = param('bbs_admin_token', '');
 	if(empty($admin_token)) {
 		$_REQUEST[0] = 'index';
 		$_REQUEST[1] = 'login';
@@ -49,7 +49,7 @@ function admin_token_check() {
 }
 
 function admin_token_set() {
-	global $longip, $time, $useragent, $conf;
+	global $longip, $time;
 	$key = admin_token_key();
 	
 	// hook admin_token_set_start.php

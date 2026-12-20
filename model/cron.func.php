@@ -18,7 +18,7 @@ function cron_run($force = 0) {
 		if($lock === NULL) {
 			cache_set('cron_lock_1', 1, 10); // 设置 10 秒超时
 			
-			sess_gc($conf['online_hold_time']);
+			sess_gc($conf['online_hold_time'] ?? 3600);
 			
 			$runtime['onlines'] = max(1, online_count());
 			

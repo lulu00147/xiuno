@@ -2,93 +2,46 @@
 
 <div class="row">
 	<div class="col-12">
-		<div class="row">
-			<div class="col-md-4">
-				<div class="btn-group mb-3" role="group">
-					<?php echo admin_tab_active($menu['plugin']['tab'], $action);?>
-				</div>
-			</div>
-			<div class="col-md-8 text-right">
-				<div class="btn-group mb-3" role="group">
-					<?php echo $pugin_cate_html;?>
-				</div>
-			</div>
-			
+		<div class="btn-group mb-3" role="group">
+			<?php echo admin_tab_active($menu['plugin']['tab'], 'local');?>
 		</div>
 		<div class="card">
 			<div class="card-body">
 				<div class="table-responsive">
 					<table class="table">
 						<?php foreach($pluginlist as $dir=>$plugin) { ?>
-											
-						<?php
-							$plugin['name'] = array_value($plugin, 'name');
-							$plugin['brief'] = array_value($plugin, 'brief');
-							$plugin['version_fmt'] = $action == 'local' ? $plugin['version'] : array_value($plugin, 'official_version');
-						?>
-	
 						<tr valign="top" dir="<?php echo form_esc($dir); ?>">
 							<td width="80" class="text-center">
-								<a href="<?php echo url("plugin-read-$dir");?>" target="_blank">
+								<a href="<?php echo url("plugin-read-$dir"); ?>">
 									<img src="<?php echo form_esc($plugin['icon_url']); ?>" width="54" height="54" />
 								</a>
-								
 							</td>
 							<td width="300">
-								<a href="<?php echo url("plugin-read-$dir");?>"><b><?php echo form_esc($plugin['name']); ?> </b></a>
-								<span class="small">v<?php echo form_esc($plugin['version']); ?> </span>
-								<?php if($plugin['have_upgrade']) { ?>
-								<span class="small text-danger font-weight-bold">v<?php echo form_esc(array_value($plugin, 'official_version')); ?> </span>
-								<?php } ?>
-	
+								<a href="<?php echo url("plugin-read-$dir"); ?>"><b><?php echo form_esc($plugin['name']); ?></b></a>
+								<span class="small">v<?php echo form_esc($plugin['version']); ?></span>
 								<br /><span class="small text-muted"><?php echo form_esc($dir); ?></span>
-								
 								<?php if(!empty($plugin['username'])) { ?>
 								<br /><span class="small text-muted"><?php echo lang('author'); ?>：
-								<a href="http://bbs.xiuno.com/user-<?php echo intval($plugin['uid'] ?? 0);?>.htm" target="_blank"><?php echo form_esc($plugin['username'] ?? '');?></span></a>
+								<a href="http://bbs.xiuno.com/user-<?php echo intval($plugin['uid']); ?>.htm" target="_blank"><?php echo form_esc($plugin['username']); ?></a></span>
 								<?php } ?>
-							</td>
-							<td width="100">
-								<?php $price = isset($plugin['official']['price']) ? $plugin['official']['price'] : 0; ?>
-								<span class="price" <?php echo $price == 0 ? 'style="color: #aaa"' : ''; ?>><?php echo intval($price); ?>元</span>
 							</td>
 							<td>
 								<p class="grey"><?php echo form_esc($plugin['brief']); ?></p>
 							</td>
 							<td width="250" align="right">
-							
-								<?php if($action == 'official_fee' && !$plugin['downloaded']) { ?>
-								<a role="button" class="btn btn-primary btn-sm buy" href="<?php echo url("plugin-read-$dir"); ?>"><?php echo lang('buy');?></a>
-								<?php } ?>
-	
-								<?php if($action == 'official_free' && !$plugin['downloaded']) { ?>
-								<a role="button" class="btn btn-primary btn-sm download" href="<?php echo url("plugin-download-$dir"); ?>"><?php echo lang('download');?></a>
-								<?php } ?>
-								
-								<?php if($plugin['setting_url']) { ?>
-								<a role="button" class="btn btn-primary btn-sm setting" href="<?php echo url("plugin-setting-$dir"); ?>"><?php echo lang('setting');?></a>
-								<?php } ?>
-								
-								<?php if(!$plugin['installed'] && $plugin['downloaded']) { ?>
-								<a role="button" class="btn btn-primary btn-sm install" href="<?php echo url("plugin-install-$dir"); ?>"><?php echo lang('install');?></a>
-								<?php } ?>
-								
-								<?php if($plugin['installed'] && $plugin['enable']) { ?>
-								<a role="button" class="btn btn-secondary btn-sm disable" href="<?php echo url("plugin-disable-$dir"); ?>"><?php echo lang('disable');?></a>
-								<?php } ?>
-								
-								<?php if($plugin['installed'] && !$plugin['enable']) { ?>
-								<a role="button" class="btn btn-secondary btn-sm enable" href="<?php echo url("plugin-enable-$dir"); ?>"><?php echo lang('enable');?></a>
-								<?php } ?>
-								
-								<?php if($plugin['installed']) { ?>
-								<a role="button" class="btn btn-danger btn-sm unstall confirm" data-confirm-text="<?php echo lang('plugin_unstall_confirm_tips', array('name'=>$plugin['name']));?>" href="<?php echo url("plugin-unstall-$dir"); ?>"><?php echo lang('unstall');?></a>
-								<?php } ?>
-								
-								<?php if($plugin['have_upgrade']) { ?>
-								<a role="button" class="btn btn-primary btn-sm upgrade" href="<?php echo url("plugin-upgrade-$dir"); ?>"><?php echo lang('update');?></a>
-								<?php } ?>
-								
+							<?php if($plugin['setting_url']) { ?>
+							<a role="button" class="btn btn-primary btn-sm setting" href="<?php echo url("plugin-setting-$dir"); ?>"><?php echo lang('setting'); ?></a>
+							<?php } ?>
+							<?php if(!$plugin['installed']) { ?>
+							<a role="button" class="btn btn-primary btn-sm install" href="<?php echo url("plugin-install-$dir"); ?>"><?php echo lang('install'); ?></a>
+							<?php } else { ?>
+							<?php if($plugin['enable']) { ?>
+							<a role="button" class="btn btn-secondary btn-sm disable" href="<?php echo url("plugin-disable-$dir"); ?>"><?php echo lang('disable'); ?></a>
+							<?php } else { ?>
+							<a role="button" class="btn btn-secondary btn-sm enable" href="<?php echo url("plugin-enable-$dir"); ?>"><?php echo lang('enable'); ?></a>
+							<?php } ?>
+							<a role="button" class="btn btn-danger btn-sm unstall confirm" data-confirm-text="<?php echo form_esc(lang('plugin_unstall_confirm_tips', array('name'=>$plugin['name']))); ?>" href="<?php echo url("plugin-unstall-$dir"); ?>"><?php echo lang('unstall'); ?></a>
+							<?php } ?>
 							</td>
 						</tr>
 						<?php } ?>
@@ -96,11 +49,7 @@
 				</div>
 			</div>
 		</div>
-		
-		<?php if($pagination) { ?> <nav><ul class="pagination justify-content-center"><?php echo $pagination; ?></ul></nav> <?php } ?>
-		
 	</div>
-	
 </div>
 
 <?php include _include(ADMIN_PATH.'view/htm/footer.inc.htm');?>

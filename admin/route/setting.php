@@ -34,8 +34,8 @@ if($action == 'base') {
 		
 	} else {
 		
-		$sitebrief = param('sitebrief', '', FALSE);
-		$sitename = param('sitename', '', FALSE);
+		$sitebrief = param('sitebrief', '');
+		$sitename = param('sitename', '');
 		$runlevel = param('runlevel', 0);
 		$user_create_on = param('user_create_on', 0);
 		$url_rewrite_on = param('url_rewrite_on', 0);

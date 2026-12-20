@@ -46,7 +46,7 @@ function thread__find($cond = array(), $orderby = array(), $page = 1, $pagesize 
 }
 
 function thread_create($arr, &$pid) {
-	global $conf, $gid;
+	global $gid;
 	$fid = $arr['fid'];
 	$uid = $arr['uid'];
 	$subject = $arr['subject'];
@@ -70,7 +70,7 @@ function thread_create($arr, &$pid) {
 	
 	if(db_begin() === FALSE) return FALSE;
 	$pid = post__create($post, $gid);
-	if($pid === FALSE) {
+	if(!$pid) {
 		db_rollback();
 		return FALSE;
 	}
@@ -90,7 +90,7 @@ function thread_create($arr, &$pid) {
 	// hook model_thread__create_before.php
 	
 	$tid = thread__create($thread);
-	if($tid === FALSE) {
+	if(!$tid) {
 		db_rollback();
 		return FALSE;
 	}
@@ -129,8 +129,9 @@ function thread_create($arr, &$pid) {
 
 // 不要在大循环里调用此函数！比较耗费资源。
 function thread_update($tid, $arr) {
-	global $conf, $time;
+	global $time;
 	$thread = thread__read($tid);
+	if(empty($thread)) return FALSE;
 	
 	// hook model_thread_update_start.php
 	
@@ -166,11 +167,11 @@ function thread_update($tid, $arr) {
 function thread_inc_views($tid, $n = 1) {
 	// hook model_thread_inc_views_start.php
 	global $conf, $db;
-	$tablepre = $db->tablepre;
-	if(!$conf['update_views_on']) return TRUE;
+	if(empty($conf['update_views_on'])) return TRUE;
+	$table = db_ident($db->tablepre.'thread');
 	$tid = intval($tid);
 	$n = intval($n);
-	$r = db_exec_params("UPDATE `{$tablepre}thread` SET views=views+? WHERE tid=?", array($n, $tid));
+	$r = db_exec_params("UPDATE $table SET views=views+? WHERE tid=?", array($n, $tid));
 	// hook model_thread_inc_views_end.php
 	return $r;
 }
@@ -195,7 +196,7 @@ function thread_read_cache($tid) {
 
 // 删除主题
 function thread_delete($tid) {
-	global $conf, $time;
+	global $time;
 	$thread = thread__read($tid);
 	if(empty($thread)) return TRUE;
 	$fid = $thread['fid'];
@@ -204,7 +205,7 @@ function thread_delete($tid) {
 	// hook model_thread_delete_start.php
 	
 	// 删除所有回帖，同时更新 posts 统计数
-	$n = post_delete_by_tid($tid);
+	post_delete_by_tid($tid);
 	
 	// 删除我的主题
 	$uid AND mythread_delete($uid, $tid);
@@ -252,8 +253,8 @@ function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize =
 // $order: tid/lastpid
 // 按照: 发帖时间/最后回复时间 倒序，不包含置顶帖
 function thread__find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid') {
-	global $conf, $forumlist, $runtime;
-	$forum = $fid ? $forumlist[$fid] : array();
+	global $forumlist, $runtime;
+	$forum = $fid ? ($forumlist[$fid] ?? array()) : array();
 	$threads = empty($forum) ? $runtime['threads'] : $forum['threads'];
 	
 	// hook model__thread_find_by_fid_start.php
@@ -290,7 +291,7 @@ function thread__find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid'
 // $order: tid/lastpid
 // 按照: 发帖时间/最后回复时间 倒序，包含置顶帖
 function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid') {
-	global $conf, $forumlist, $runtime;
+	global $conf;
 
 	// hook model_thread_find_by_fid_start.php
 
@@ -310,7 +311,7 @@ function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid')
 }
 
 // 从多个版块获取列表数据
-function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid', $threads = FALSE) {
+function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid') {
 	
 	// hook model_thread_find_by_fids_start.php
 	
@@ -320,22 +321,6 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	
 	return $threadlist;
 }
-
-// 默认搜索标题
-function thread_find_by_keyword($keyword) {
-	// hook model_thread_find_by_keyword_start.php
-	$threadlist = db_find('thread', array('subject'=>array('LIKE'=>$keyword)), array(), 1, 60);
-	$threadlist = arrlist_multisort($threadlist, 'tid', FALSE); // 用 PHP 排序，避免数据库排序消耗。
-	if($threadlist) {
-		foreach ($threadlist as &$thread) {
-			thread_format($thread);
-			$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
-		}
-	}
-	// hook model_thread_find_by_keyword_end.php
-	return $threadlist;
-}
-
 
 function thread_format(&$thread) {
 	
@@ -356,7 +341,6 @@ function thread_format(&$thread) {
 	$thread['forumname'] = $forum['name'];
 	
 	if($thread['last_date'] == $thread['create_date']) {
-		//$thread['last_date'] = 0;
 		$thread['last_date_fmt'] = '';
 		$thread['lastuid'] = 0;
 		$thread['lastusername'] = '';
@@ -370,19 +354,9 @@ function thread_format(&$thread) {
 	
 	$thread['top_class'] = $thread['top'] ? 'top_'.$thread['top'] : '';
 
-	$thread['pages'] = ceil($thread['posts'] / $conf['postlist_pagesize']);
+	$thread['pages'] = ceil($thread['posts'] / ($conf['postlist_pagesize'] ?? 100));
 		
 	// hook model_thread_format_end.php
-}
-
-function thread_format_last_date(&$thread) {
-	// hook model_thread_format_last_date_start.php
-	if($thread['last_date'] != $thread['create_date']) {
-		$thread['last_date_fmt'] = humandate($thread['last_date']);
-	} else {
-		$thread['create_date_fmt'] = humandate($thread['create_date']);
-	}
-	// hook model_thread_format_last_date_end.php
 }
 
 function thread_count($cond = array()) {
@@ -392,36 +366,9 @@ function thread_count($cond = array()) {
 	return $n;
 }
 
-function thread_maxid() {
-	// hook model_thread_maxid_start.php
-	$n = db_maxid('thread', 'tid');
-	// hook model_thread_maxid_end.php
-	return $n;
-}
-
-function thread_safe_info($thread) {
-	// hook model_thread_safe_info_start.php
-	unset($thread['userip']);
-	if(!empty($thread['user'])) {
-		$thread['user'] = user_safe_info($thread['user']);
-	}
-	// hook model_thread_safe_info_end.php
-	return $thread;
-}
-
-function thread_get_level($n, $levelarr) {
-	// hook model_thread_get_level_start.php
-	foreach($levelarr as $k=>$level) {
-		if($n <= $level) return $k;
-	}
-	// hook model_thread_get_level_end.php
-	return $k;
-}
-
-
 // 对 $threadlist 权限过滤
 function thread_list_access_filter(&$threadlist, $gid) {
-	global $conf, $forumlist;
+	global $forumlist;
 	if(empty($threadlist)) return;
 	
 	// hook model_thread_list_access_filter_start.php
@@ -446,7 +393,7 @@ function thread_find_by_tids($tids, $order = array()) {
 	$found = array();
 	foreach(array_chunk($tids, 500) as $chunk) {
 		$list = db_find('thread', array('tid'=>$chunk), array(), 1, 500, 'tid');
-		foreach($list as $tid=>$thread) $found[$tid] = $thread;
+		if($list) foreach($list as $tid=>$thread) $found[$tid] = $thread;
 	}
 	$result = array();
 	foreach($tids as $tid) {

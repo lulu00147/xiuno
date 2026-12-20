@@ -24,7 +24,7 @@ ck('错误密码拒绝', !user_password_verify('wrong', array('password'=>$h)));
 
 // 2. 表单转义全覆盖
 ck('form_text 转义', str_contains(form_text('k', '"><script>'), '&quot;&gt;&lt;script&gt;'));
-ck('form_hidden 转义', str_contains(form_hidden('k', '"><script>'), '&quot;&gt;&lt;script&gt;'));
+ck('form_password 转义', str_contains(form_password('k', '"><script>'), '&quot;&gt;&lt;script&gt;'));
 ck('form_textarea 转义', str_contains(form_textarea('k', '<b>x</b>'), '&lt;b&gt;'));
 
 // 3. IP：仅可信代理链采信 XFF

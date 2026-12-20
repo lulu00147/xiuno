@@ -49,7 +49,7 @@ function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 
 
 // 回帖
 function post_create($arr, $fid, $gid) {
-	global $conf, $time;
+	global $time;
 	
 	// hook model_post_create_start.php
 	
@@ -75,13 +75,10 @@ function post_create($arr, $fid, $gid) {
 		forum__update($fid, array('todayposts+'=>1));
 	}
 	
-	//post_list_cache_delete($tid);
-	
 	// 更新板块信息。
 	forum_list_cache_delete();
 	
 	// 关联附件
-	$message = $arr['message'];
 	attach_assoc_post($pid);
 	
 	// 更新用户的用户组
@@ -98,15 +95,11 @@ function post_create($arr, $fid, $gid) {
 }
 
 // 编辑回帖
-function post_update($pid, $arr, $tid = 0) {
-	global $conf, $user, $gid;
+function post_update($pid, $arr) {
+	global $gid;
 
 	$post = post__read($pid);
 	if(empty($post)) return FALSE;
-	$tid = $post['tid'];
-	$uid = $post['uid'];
-	$isfirst = $post['isfirst'];
-	
 	// hook model_post_update_start.php
 
 	
@@ -142,14 +135,14 @@ function post_read_cache($pid) {
 
 // $tid 用来清理缓存
 function post_delete($pid) {
-	global $conf, $time;
+	global $time;
 	$post = post_read_cache($pid);
 	if(empty($post)) return TRUE; // 已经不存在了。
 	
 	$tid = $post['tid'];
 	$uid = $post['uid'];
 	$thread = thread_read_cache($tid);
-	$fid = $thread['fid'];
+	$fid = $thread['fid'] ?? 0;
 	
 	// hook model_post_delete_start.php
 	
@@ -166,8 +159,6 @@ function post_delete($pid) {
 				forum__update($fid, array('todayposts-'=>1));
 			}
 		}
-	} else {
-		//post_list_cache_delete($tid);
 	}
 	
 	($post['images'] || $post['files']) AND attach_delete_by_pid($pid);
@@ -190,8 +181,12 @@ function post_delete_by_tid($tid) {
 	while(TRUE) {
 		$postlist = post_find_by_tid($tid, 1, 500);
 		if(empty($postlist)) break;
-		foreach($postlist as $post) post_delete($post['pid']);
-		$n += count($postlist);
+		$deleted = 0;
+		foreach($postlist as $post) {
+			post_delete($post['pid']) !== FALSE AND $deleted++;
+		}
+		$n += $deleted;
+		if($deleted === 0) break;
 	}
 	// hook model_post_delete_by_tid_end.php
 	return $n;
@@ -204,29 +199,18 @@ function post_delete_by_uid($uid) {
 	while(TRUE) {
 		$postlist = db_find('post', array('uid'=>$uid), array(), 1, 500);
 		if(empty($postlist)) break;
-		foreach($postlist as $post) post_delete($post['pid']);
-		$n += count($postlist);
+		$deleted = 0;
+		foreach($postlist as $post) {
+			post_delete($post['pid']) !== FALSE AND $deleted++;
+		}
+		$n += $deleted;
+		if($deleted === 0) break;
 	}
 	// hook model_post_delete_by_uid_end.php
 	return $n;
 }
 
-function post_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
-	// hook model_post_find_start.php
-	$postlist = post__find($cond, $orderby, $page, $pagesize);
-	$floor = 1;
-	if($postlist) foreach($postlist as &$post) {
-		$post['floor'] = $floor++;
-		post_format($post);
-	}
-	// hook model_post_find_end.php
-	return $postlist;
-}
-
-// 此处有缓存，是否有必要？
 function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
-	global $conf;
-	
 	// hook model_post_find_by_tid_start.php
 	
 	$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
@@ -243,29 +227,6 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
 	return $postlist;
 }
 
-// <img src="/view/img/face/1.gif"/>
-// <blockquote class="blockquote">
-function user_post_message_format(&$s) {
-	if(xn_strlen($s) < 100) return;
-	$s = preg_replace('#<blockquote\s+class="blockquote">.*?</blockquote>#is', '', $s);
-	$s = str_ireplace(array('<br>', '<br />', '<br/>', '</p>', '</tr>', '</div>', '</li>', '</dd>', '</dt>'), "\r\n", $s);
-	$s = str_ireplace(array('&nbsp;'), " ", $s);
-	$s = strip_tags($s);
-	$s = preg_replace('#[\r\n]+#', "\n", $s);
-	$s = xn_substr(trim($s), 0, 100);
-	$s = str_replace("\n", '<br>', $s);
-}
-
-
-/*
-function post_list_cache_delete($tid) {
-	// hook model_post_list_cache_delete_start.php
-	global $conf;
-	$r = cache_delete("postlist_$tid");
-	// hook model_post_list_cache_delete_end.php
-	return $r;
-}*/
-
 // ------------> 其他方法
 
 function post_count($cond = array()) {
@@ -274,33 +235,6 @@ function post_count($cond = array()) {
 	// hook model_post_count_end.php
 	return $n;
 }
-
-function post_maxid() {
-	// hook model_post_maxid_start.php
-	$n = db_maxid('post', 'pid');
-	// hook model_post_maxid_end.php
-	return $n;
-}
-
-function post_safe_info($post) {
-	// hook model_post_safe_info_start.php
-	unset($post['userip']);
-	if(!empty($post['user'])) {
-		$post['user'] = user_safe_info($post['user']);
-	}
-	// hook model_post_safe_info_end.php
-	return $post;
-}
-
-function post_find_by_pids($pids, $order = array('pid'=>-1)) {
-	// hook model_post_find_by_pids_start.php
-	if(!$pids) return array();
-	$postlist = db_find('post', array('pid'=>$pids), $order, 1, 1000, 'pid');
-	if($postlist) foreach($postlist as &$post) post_format($post);
-	// hook model_post_find_by_pids_end.php
-	return $postlist;
-}
-
 
 // 返回已做 HTML 转义并带高亮标签的标题，调用方按安全 HTML 输出
 function post_highlight_keyword($str, $k) {
@@ -341,7 +275,7 @@ function post_file_list_html($filelist, $include_delete = FALSE) {
 }
 
 function post_format(&$post) {
-	global $conf, $uid, $sid, $gid, $longip;
+	global $uid, $gid;
 	if(empty($post)) return;
 	$post['create_date_fmt'] = humandate($post['create_date']);
 	
@@ -355,10 +289,11 @@ function post_format(&$post) {
 	!isset($post['floor']) AND  $post['floor'] = '';
 	
 	$thread = thread_read_cache($post['tid']);
+	$fid = $thread['fid'] ?? 0;
 	
 	// 权限判断
-	$post['allowupdate'] = ($uid == $post['uid']) || forum_access_mod($thread['fid'], $gid, 'allowupdate');
-	$post['allowdelete'] = ($uid == $post['uid']) || forum_access_mod($thread['fid'], $gid, 'allowdelete');
+	$post['allowupdate'] = ($uid == $post['uid']) || forum_access_mod($fid, $gid, 'allowupdate');
+	$post['allowdelete'] = ($uid == $post['uid']) || forum_access_mod($fid, $gid, 'allowdelete');
 	
 	$post['user_url'] = url("user-$post[uid]".($post['uid'] ? '' : "-$post[pid]"));
 	
@@ -430,25 +365,6 @@ function post_quote($quotepid) {
 	return $r;
 }
 
-
-// 对 $threadlist 权限过滤
-function post_list_access_filter(&$postlist, $gid) {
-	global $conf, $forumlist;
-	if(empty($postlist)) return;
-	
-	// hook model_post_list_access_filter_start.php
-	
-	foreach($postlist as $pid=>$post) {
-		$thread = thread__read($post['tid']);
-		$fid = $thread['fid'];
-		if(empty($forumlist[$fid]['accesson'])) continue;
-		if($thread['top'] > 0) continue;
-		if(!forum_access_user($fid, $gid, 'allowread')) {
-			unset($postlist[$pid]);
-		}
-	}
-	// hook model_post_list_access_filter_end.php
-}
 
 // hook model_post_end.php
 

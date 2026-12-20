@@ -1,6 +1,6 @@
 <?php
 
-// 仅使用 PHP 官方 Memcached 扩展（不再兼容已废弃的 Memcache 扩展）。
+// 仅使用 PHP 官方 Memcached 扩展
 class cache_memcached {
 
 	public $conf = array();
@@ -11,7 +11,7 @@ class cache_memcached {
 
 	public function __construct(array $conf = array()) {
 		if(!extension_loaded('Memcached')) {
-			$this->error(1, 'Memcached 扩展没有加载，请检查您的 PHP 版本');
+			$this->error(-1, 'Memcached 扩展没有加载，请检查您的 PHP 版本');
 			return;
 		}
 		$this->conf = $conf;
@@ -21,13 +21,11 @@ class cache_memcached {
 	public function connect() {
 		if($this->link) return $this->link;
 		if(!extension_loaded('Memcached')) return $this->error(-1, 'Memcached 扩展没有加载');
-		$conf = $this->conf;
 		$memcached = new Memcached();
-		if(!$memcached->addServer($conf['host'], $conf['port'])) {
+		if(!$memcached->addServer($this->conf['host'] ?? 'localhost', (int)($this->conf['port'] ?? 11211))) {
 			return $this->error(-1, '连接 Memcached 服务器失败。');
 		}
-		$this->link = $memcached;
-		return $this->link;
+		return $this->link = $memcached;
 	}
 
 	public function set($k, $v, $life = 0) {

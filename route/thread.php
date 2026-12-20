@@ -49,7 +49,7 @@ if($action == 'create') {
 		empty($subject) AND message('subject', lang('please_input_subject'));
 		xn_strlen($subject) > 128 AND message('subject', lang('subject_length_over_limit', array('maxlength'=>128)));
 		
-		$message = param('message', '', FALSE);
+		$message = param('message', '');
 		empty($message) AND message('message', lang('please_input_message'));
 		$doctype = param('doctype', 0);
 		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
@@ -84,8 +84,6 @@ if($action == 'create') {
 	$page = max(1, param(2, 1));
 	$keyword = param(3);
 	$pagesize = $conf['postlist_pagesize'];
-	//$pagesize = 10;
-	//$page == 1 AND $pagesize++;
 	
 	// hook thread_info_start.php
 	
@@ -125,9 +123,8 @@ if($action == 'create') {
 	
 	$pagination = pagination(url("thread-$tid-{page}$keywordurl"), $thread['posts'] + 1, $page, $pagesize);
 	
-	$header['title'] = $thread['subject'].'-'.$forum['name'].'-'.$conf['sitename']; 
-	//$header['mobile_title'] = lang('thread_detail');
-	$header['mobile_title'] = $forum['name'];;
+	$header['title'] = $thread['subject'].'-'.$forum['name'].'-'.$conf['sitename'];
+	$header['mobile_title'] = $forum['name'];
 	$header['mobile_link'] = url("forum-$fid");
 	$header['keywords'] = ''; 
 	$header['description'] = $thread['subject'];
