@@ -5,28 +5,29 @@
 
 // 无缓存
 function kv__get($k) {
+	global $time;
 	$arr = db_find_one('kv', array('k'=>$k));
-	return $arr ? xn_json_decode($arr['v']) : NULL;
+	if(!$arr) return NULL;
+	if($arr['expiry'] && $arr['expiry'] < $time) {
+		db_delete('kv', array('k'=>$k));
+		return NULL;
+	}
+	return xn_json_decode($arr['v']);
 }
 function kv_get($k) {
-	static $static = array();
-	strlen($k) > 32 AND $k = md5($k);
-	if(!isset($static[$k])) {
-		$static[$k] = kv__get($k);
-	}
-	return $static[$k];
+	strlen($k) > 32 AND $k = hash('sha256', $k);
+	return kv__get($k);
 }
 function kv_set($k, $v, $life = 0) {
-	strlen($k) > 32 AND $k = md5($k);
-	$arr = array(
-		'k'=>$k,
-		'v'=>xn_json_encode($v),
-	);
-	$r = db_replace('kv', $arr);
-	return $r;
+	global $time;
+	strlen($k) > 32 AND $k = hash('sha256', $k);
+	$expiry = $life ? $time + $life : 0;
+	$tablepre = $_SERVER['db']->tablepre;
+	$sql = "INSERT INTO `{$tablepre}kv` (`k`,`v`,`expiry`) VALUES (?,?,?) ON CONFLICT(`k`) DO UPDATE SET `v`=excluded.`v`, `expiry`=excluded.`expiry`";
+	return db_exec_params($sql, array($k, xn_json_encode($v), $expiry));
 }
 function kv_delete($k) {
-	strlen($k) > 32 AND $k = md5($k);
+	strlen($k) > 32 AND $k = hash('sha256', $k);
 	$r = db_delete('kv', array('k'=>$k));
 	return $r;
 }
@@ -43,7 +44,7 @@ function kv_cache_get($k) {
 }
 function kv_cache_set($k, $v, $life = 0) {
 	cache_set($k, $v, $life);
-	$r = kv_set($k, $v);
+	$r = kv_set($k, $v, $life);
 	return $r;
 }
 function kv_cache_delete($k) {

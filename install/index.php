@@ -27,6 +27,7 @@ include APP_PATH.'model/user.func.php';
 include APP_PATH.'model/group.func.php';
 include APP_PATH.'model/form.func.php';
 include APP_PATH.'model/forum.func.php';
+include APP_PATH.'model/check.func.php';
 include INSTALL_PATH.'install.func.php';
 
 $action = param('action');
@@ -48,7 +49,7 @@ if(empty($action)) {
 	} else {
 		$_lang = param('lang');
 		!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = 'zh-cn';
-		setcookie('lang', $_lang);
+		cookie_set('lang', $_lang, $time + 86400);
 
 		http_location('index.php?action=license');
 	}
@@ -84,15 +85,18 @@ if(empty($action)) {
 
 	} else {
 
-		$adminemail = param('adminemail');
-		$adminuser = param('adminuser');
-		$adminpass = param('adminpass');
+		$adminemail = param('adminemail', '', FALSE);
+		$adminuser = param('adminuser', '', FALSE);
+		$adminpass = param('adminpass', '', FALSE);
 
 		empty($adminuser) AND message('adminuser', lang('adminuser_is_empty'));
 		empty($adminpass) AND message('adminpass', lang('adminpass_is_empty'));
 		empty($adminemail) AND message('adminemail', lang('adminemail_is_empty'));
+		!is_username($adminuser, $err) AND message('adminuser', $err);
+		!is_password($adminpass, $err) AND message('adminpass', $err);
+		!is_email($adminemail, $err) AND message('adminemail', $err);
 
-		$path = trim((string)param('path'));
+		$path = trim((string)param('path', '', FALSE));
 		empty($path) AND message('path', lang('dbpath_is_empty'));
 
 		$conf['db'] = array(
@@ -113,10 +117,10 @@ if(empty($action)) {
 		$_SERVER['cache'] = $cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 
 		// 初始化
-		copy(APP_PATH.'conf/conf.default.php', APP_PATH.'conf/conf.php');
+		copy(APP_PATH.'conf/conf.default.php', APP_PATH.'conf/conf.php') OR message(-1, lang('please_set_conf_file_writable'));
 
 		// 管理员密码
-		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>user_password_hash($adminpass), 'salt'=>'', 'create_date'=>$time, 'create_ip'=>$longip);
+		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>user_password_hash($adminpass), 'create_date'=>$time, 'create_ip'=>$longip);
 		db_update('user', array('uid'=>1), $update);
 
 		$replace = array();
@@ -135,10 +139,6 @@ if(empty($action)) {
 		group_update(6, array('name'=>lang('group_6')));
 		group_update(7, array('name'=>lang('group_7')));
 		group_update(101, array('name'=>lang('group_101')));
-		group_update(102, array('name'=>lang('group_102')));
-		group_update(103, array('name'=>lang('group_103')));
-		group_update(104, array('name'=>lang('group_104')));
-		group_update(105, array('name'=>lang('group_105')));
 
 		forum_update(1, array('name'=>lang('default_forum_name'), 'brief'=>lang('default_forum_brief')));
 

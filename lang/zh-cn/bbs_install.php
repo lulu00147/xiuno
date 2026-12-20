@@ -27,6 +27,7 @@ return array(
 	'os' => '操作系统',
 	'unix_like' => '类 UNIX',
 	'php_version' => 'PHP 版本',
+	'pdo_sqlite' => 'PDO SQLite 扩展',
 	
 	'step_2_title' => '二、数据库设置',
 	'db_type' => '数据库类型',
@@ -36,7 +37,7 @@ return array(
 	'admin_pw' => '管理员密码',
 	'installing_about_moment' => '正在安装，大概需要一分钟左右',
 	'license_title' => 'Xiuno BBS 4.0 中文版授权协议',
-	'license_content' => '感谢您选择 Xiuno BBS 4.0，它是一款国产、小巧、稳定、支持在大数据量下仍然保持高负载能力的轻论坛。它只有 20 多个表，源代码压缩后 1M 左右，运行速度非常快，处理单次请求在 0.01 秒级别，在有 APC、Yac、XCache 的环境下可以跑到 0.00x 秒，对第三方类库依赖极少，仅仅前端依赖 jquery.js，作者认为它就像一辆纯手工打造的法拉利，动力强劲，没有一丝赘肉，方便部署和维护，是一个非常好的二次开发的基石。
+	'license_content' => '感谢您选择 Xiuno BBS 4.0，它是一款国产、小巧、稳定、支持在大数据量下仍然保持高负载能力的轻论坛。它只有 20 多个表，源代码压缩后 1M 左右，运行速度非常快，处理单次请求在 0.01 秒级别，配合 OPcache 可以跑到 0.00x 秒，对第三方类库依赖极少，仅仅前端依赖 jquery.js，作者认为它就像一辆纯手工打造的法拉利，动力强劲，没有一丝赘肉，方便部署和维护，是一个非常好的二次开发的基石。
 	
 Xiuno BBS 4.0 采用 Bootstrap 4 + JQuery 3 作为前端类库，全面支持移动端浏览器；后端 XiunoPHP 4.0 支持了 NoSQL 的方式操作各种数据库，这个版本是一个巨大的飞跃。
 	

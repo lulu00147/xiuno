@@ -167,7 +167,7 @@ function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
 	if(empty($forumlist)) return array();
 	if($gid == 1) return $forumlist;
 	$forumlist_filter = $forumlist;
-	$group = $grouplist[$gid];
+	$group = $grouplist[$gid] ?? array();
 	
 	// hook model_forum_list_access_filter_start.php
 	

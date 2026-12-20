@@ -13,6 +13,12 @@ function get_env(&$env, &$write) {
 	$env['php_version']['need'] = '8.6.1';
 	$env['php_version']['status'] = version_compare(PHP_VERSION, '8.6.1', '>=');
 
+	$env['pdo_sqlite']['name'] = lang('pdo_sqlite');
+	$env['pdo_sqlite']['must'] = TRUE;
+	$env['pdo_sqlite']['current'] = extension_loaded('pdo_sqlite') ? 'On' : 'Off';
+	$env['pdo_sqlite']['need'] = 'On';
+	$env['pdo_sqlite']['status'] = extension_loaded('pdo_sqlite') ? 1 : 0;
+
 	// 目录可写
 	$writedir = array(
 		'../conf/',

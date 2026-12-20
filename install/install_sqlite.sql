@@ -7,7 +7,6 @@ CREATE TABLE bbs_user (
   realname TEXT NOT NULL DEFAULT '',
   password TEXT NOT NULL DEFAULT '',
   password_sms TEXT NOT NULL DEFAULT '',
-  salt TEXT NOT NULL DEFAULT '',
   mobile TEXT NOT NULL DEFAULT '',
   qq TEXT NOT NULL DEFAULT '',
   threads INTEGER NOT NULL DEFAULT 0,
@@ -25,7 +24,7 @@ CREATE TABLE bbs_user (
 CREATE UNIQUE INDEX bbs_user_username ON bbs_user(username);
 CREATE UNIQUE INDEX bbs_user_email ON bbs_user(email);
 CREATE INDEX bbs_user_gid ON bbs_user(gid);
-INSERT INTO bbs_user (uid, gid, email, username, password, salt) VALUES (1, 1, 'admin@admin.com', 'admin', 'd98bb50e808918dd45a8d92feafc4fa3', '123456');
+INSERT INTO bbs_user (uid, gid, email, username, password) VALUES (1, 1, 'admin@admin.com', 'admin', '');
 
 DROP TABLE IF EXISTS bbs_group;
 CREATE TABLE bbs_group (
@@ -187,7 +186,8 @@ CREATE TABLE bbs_session (
   useragent TEXT NOT NULL DEFAULT '',
   data TEXT NOT NULL DEFAULT '',
   bigdata INTEGER NOT NULL DEFAULT 0,
-  last_date INTEGER NOT NULL DEFAULT 0
+  last_date INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX bbs_session_ip ON bbs_session(ip);
 CREATE INDEX bbs_session_fid ON bbs_session(fid);
@@ -238,14 +238,3 @@ CREATE TABLE bbs_queue (
 CREATE UNIQUE INDEX bbs_queue_queueid_v ON bbs_queue(queueid, v);
 CREATE INDEX bbs_queue_expiry ON bbs_queue(expiry);
 
-DROP TABLE IF EXISTS bbs_table_day;
-CREATE TABLE bbs_table_day (
-  `year` INTEGER NOT NULL DEFAULT 0,
-  `month` INTEGER NOT NULL DEFAULT 0,
-  `day` INTEGER NOT NULL DEFAULT 0,
-  create_date INTEGER NOT NULL DEFAULT 0,
-  `table` TEXT NOT NULL DEFAULT '',
-  maxid INTEGER NOT NULL DEFAULT 0,
-  `count` INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (`year`, `month`, `day`, `table`)
-);

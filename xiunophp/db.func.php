@@ -249,27 +249,9 @@ function db_errno_errstr($r, $d = NULL, $sql = '') {
 	}
 }
 
-// 安全的错误信息
-function db_errstr_safe($errno, $errstr) {
-	return $errstr;
-}
-
-// 使用 PDO::quote() 按驱动转义字符串；无连接时退化为标准 SQL 单引号加倍
-function db_quote($v, $d = NULL) {
-	if($d === NULL) {
-		$d = $_SERVER['db'] ?? ($GLOBALS['db'] ?? NULL);
-	}
-	if(is_object($d) && method_exists($d, 'quote')) {
-		$r = $d->quote($v);
-		if($r !== FALSE) return $r;
-	}
-	return "'".str_replace("'", "''", (string)$v)."'";
-}
-
-function db_sql_value($v, $d = NULL) {
-	if(is_int($v) || is_float($v)) return $v;
-	if(is_bool($v)) return $v ? 1 : 0;
-	return db_quote($v, $d);
+// 标识符转义：字段名/表名仅允许来自代码内部与配置
+function db_ident($name) {
+	return '`'.str_replace('`', '``', (string)$name).'`';
 }
 
 // -------------------> 参数化条件构造（预处理语句使用）
@@ -288,7 +270,7 @@ function db_cond_to_params($cond, &$params) {
 		foreach($cond as $k=>$v) {
 			if(!is_array($v)) {
 				$params[] = $v;
-				$s .= "`$k`=? AND ";
+				$s .= db_ident($k)."=? AND ";
 			} elseif(empty($v)) {
 				// 空数组作为 IN 条件时，不应匹配任何行
 				$s .= '1=0 AND ';
@@ -296,7 +278,7 @@ function db_cond_to_params($cond, &$params) {
 				$s .= '(';
 				foreach ($v as $v1) {
 					$params[] = $v1;
-					$s .= "`$k`=? OR ";
+					$s .= db_ident($k)."=? OR ";
 				}
 				$s = substr($s, 0, -4);
 				$s .= ') AND ';
@@ -307,7 +289,7 @@ function db_cond_to_params($cond, &$params) {
 						$v1 = "%$v1%";
 					}
 					$params[] = $v1;
-					$s .= "`$k`$k1? AND ";
+					$s .= db_ident($k)."$k1? AND ";
 				}
 			}
 		}
@@ -323,10 +305,10 @@ function db_array_to_update_params($arr, &$params) {
 		if($op === '+' || $op === '-') {
 			$k = substr($k, 0, -1);
 			$params[] = $v;
-			$s .= "`$k`=$k$op?,";
+			$s .= db_ident($k)."=$k$op?,";
 		} else {
 			$params[] = $v;
-			$s .= "`$k`=?,";
+			$s .= db_ident($k)."=?,";
 		}
 	}
 	return substr($s, 0, -1);
@@ -335,7 +317,7 @@ function db_array_to_update_params($arr, &$params) {
 function db_array_to_insert_params($arr, &$params) {
 	$keys = array();
 	foreach($arr as $k=>$v) {
-		$keys[] = '`'.str_replace('`', '``', $k).'`';
+		$keys[] = db_ident($k);
 		$params[] = $v;
 	}
 	if(!$keys) return '';
@@ -343,81 +325,18 @@ function db_array_to_insert_params($arr, &$params) {
 }
 
 
-// -------------------> 兼容辅助函数（字符串拼接版本，供插件/测试使用）
-
-function db_cond_to_sqladd($cond, $d = NULL) {
-	$s = '';
-	if(!empty($cond)) {
-		$s = ' WHERE ';
-		foreach($cond as $k=>$v) {
-			if(!is_array($v)) {
-				$v = db_sql_value($v, $d);
-				$s .= "`$k`=$v AND ";
-			} elseif(empty($v)) {
-				$s .= '1=0 AND ';
-			} elseif(isset($v[0])) {
-				$s .= '(';
-				foreach ($v as $v1) {
-					$v1 = db_sql_value($v1, $d);
-					$s .= "`$k`=$v1 OR ";
-				}
-				$s = substr($s, 0, -4);
-				$s .= ') AND ';
-			} else {
-				foreach($v as $k1=>$v1) {
-					if($k1 == 'LIKE') {
-						$k1 = ' LIKE ';
-						$v1="%$v1%";
-					}
-					$v1 = db_sql_value($v1, $d);
-					$s .= "`$k`$k1$v1 AND ";
-				}
-			}
-		}
-		$s = substr($s, 0, -4);
-	}
-	return $s;
-}
-
+// 排序子句构造（仅字段名，方向数字化）
 function db_orderby_to_sqladd($orderby) {
 	$s = '';
 	if(!empty($orderby)) {
 		$s .= ' ORDER BY ';
 		$comma = '';
 		foreach($orderby as $k=>$v) {
-			$s .= $comma."`$k` ".($v == 1 ? ' ASC ' : ' DESC ');
+			$s .= $comma.db_ident($k).' '.($v == 1 ? 'ASC' : 'DESC');
 			$comma = ',';
 		}
 	}
 	return $s;
-}
-
-function db_array_to_update_sqladd($arr, $d = NULL) {
-	$s = '';
-	foreach($arr as $k=>$v) {
-		$op = substr($k, -1);
-		if($op == '+' || $op == '-') {
-			$k = substr($k, 0, -1);
-			$v = db_sql_value($v, $d);
-			$s .= "`$k`=$k$op$v,";
-		} else {
-			$v = db_sql_value($v, $d);
-			$s .= "`$k`=$v,";
-		}
-	}
-	return substr($s, 0, -1);
-}
-
-function db_array_to_insert_sqladd($arr, $d = NULL) {
-	$keys = array();
-	$values = array();
-	foreach($arr as $k=>$v) {
-		$keys[] = '`'.str_replace('`', '``', $k).'`';
-		$values[] = db_sql_value($v, $d);
-	}
-	$keystr = implode(',', $keys);
-	$valstr = implode(',', $values);
-	return "($keystr) VALUES ($valstr)";
 }
 
 ?>

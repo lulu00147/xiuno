@@ -329,7 +329,7 @@ function thread_find_by_keyword($keyword) {
 	if($threadlist) {
 		foreach ($threadlist as &$thread) {
 			thread_format($thread);
-			$thread['subject'] = post_highlight_keyword($thread['subject'], $keyword);
+			$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
 		}
 	}
 	// hook model_thread_find_by_keyword_end.php
@@ -435,6 +435,7 @@ function thread_list_access_filter(&$threadlist, $gid) {
 	// hook model_thread_list_access_filter_end.php
 }
 
+// 返回以 tid 为键的数组，保持与 thread__find() 一致，便于置顶帖合并去重
 function thread_find_by_tids($tids, $order = array()) {
 	// hook model_thread_find_by_tids_start.php
 	$tids = is_array($tids) ? $tids : explode(',', (string)$tids);
@@ -442,14 +443,27 @@ function thread_find_by_tids($tids, $order = array()) {
 	if(empty($tids)) return array();
 
 	// 分批查询，避免超过单批上限时静默截断
-	$threadlist = array();
+	$found = array();
 	foreach(array_chunk($tids, 500) as $chunk) {
-		$list = db_find('thread', array('tid'=>$chunk), $order, 1, 500, 'tid');
-		foreach($list as $thread) $threadlist[$thread['tid']] = $thread;
+		$list = db_find('thread', array('tid'=>$chunk), array(), 1, 500, 'tid');
+		foreach($list as $tid=>$thread) $found[$tid] = $thread;
 	}
-	foreach($threadlist as &$thread) thread_format($thread);
+	$result = array();
+	foreach($tids as $tid) {
+		if(!isset($found[$tid])) continue;
+		$thread = $found[$tid];
+		thread_format($thread);
+		$result[$tid] = $thread;
+	}
+	if($order) {
+		$k = key($order);
+		$asc = current($order) == 1;
+		uasort($result, function($a, $b) use ($k, $asc) {
+			return $asc ? ($a[$k] <=> $b[$k]) : ($b[$k] <=> $a[$k]);
+		});
+	}
 	// hook model_thread_find_by_tids_end.php
-	return array_values($threadlist);
+	return $result;
 }
 
 // 查找 lastpid

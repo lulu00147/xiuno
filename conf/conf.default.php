@@ -64,7 +64,6 @@ return array (
 	'pagesize' => 20,
 	'postlist_pagesize' => 100,
 	'cache_thread_list_pages' => 10,
-	'online_update_span' => 120,	// 在线更新频度，大站设置的长一些
 	'online_hold_time' => 3600,	// 在线的时间
 	'session_delay_update' => 60,	// 会话低优先级字段（last_date/url/fid）最多每 60 秒落库一次，期间无变化则不写库
 	'upload_image_width' => 927,	// 上传图片自动缩略的最大宽度
@@ -77,7 +76,7 @@ return array (
 	'admin_bind_ip' => 0,		// 后台是否绑定 IP
 	
 	'cdn_on' => 0,
-	'trusted_proxy' => array(),	// 可信反向代理 IP/CIDR，未配置时不信任 X-Forwarded-For
+	'trusted_proxy' => array(),	// 可信反向代理 IP/CIDR；仅 cdn_on=1 且直连地址在此列表时才采信 X-Forwarded-For
 	
 	/* 支持多种 URL 格式：
 		0: ?thread-create-1.htm

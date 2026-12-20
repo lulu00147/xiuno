@@ -128,7 +128,7 @@ function forum_access_user($fid, $gid, $access) {
 	global $conf, $grouplist, $forumlist;
 	if(empty($forumlist[$fid])) return FALSE;
 	if($gid == 1) return TRUE; // 管理员组拥有所有版块权限，与 forum_list_access_filter 保持一致
-	$group = $grouplist[$gid];
+	$group = $grouplist[$gid] ?? array();
 	$forum = $forumlist[$fid];
 	if($forum['accesson']) {
 		$r = (!isset($group[$access]) || $group[$access]) && !empty($forum['accesslist'][$gid][$access]);
@@ -151,9 +151,9 @@ function forum_access_mod($fid, $gid, $access) {
 	
 	if($gid == 1 || $gid == 2) return TRUE; // 管理员有所有权限
 	if($gid == 3 || $gid == 4 || $gid == 5) {
-		$group = $grouplist[$gid];
-		$forum = $forumlist[$fid];
-		$r = !empty($group[$access]) && in_string($uid, $forum['moduids']);
+		$group = $grouplist[$gid] ?? array();
+		$forum = $forumlist[$fid] ?? array();
+		$r = !empty($group[$access]) && in_string($uid, $forum['moduids'] ?? '');
 	} else {
 		$r = FALSE;
 	}
@@ -173,9 +173,9 @@ function forum_is_mod($fid, $gid, $uid) {
 	if($gid == 1 || $gid == 2) return TRUE; // 管理员有所有权限
 	if($gid == 3 || $gid == 4 || $gid == 5) {
 		if($fid == 0) return TRUE; // 此处不严谨！
-		$group = $grouplist[$gid];
-		$forum = $forumlist[$fid];
-		return in_string($uid, $forum['moduids']);
+		$group = $grouplist[$gid] ?? array();
+		$forum = $forumlist[$fid] ?? array();
+		return in_string($uid, $forum['moduids'] ?? '');
 	}
 	// hook forum_is_mod_end.php
 	return FALSE;
