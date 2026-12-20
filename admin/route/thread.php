@@ -136,6 +136,6 @@ if(empty($action) || $action == 'list') {
 	include _include(ADMIN_PATH."view/htm/thread_found.htm");
 }
 
-// hook admin_thread_start.php
+// hook admin_thread_end.php
 
 ?>

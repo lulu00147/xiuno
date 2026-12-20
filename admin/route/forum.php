@@ -185,7 +185,7 @@ if(empty($action) || $action == 'list') {
 	$_forum = forum_read($_fid);
 	empty($_forum) AND message(-1, lang('forum_not_exists'));
 	
-	in_array($_fid, $system_forum) AND message(-1, 'Not allowed');
+	in_array($_fid, $system_forum) AND message(-1, lang('forum_cant_delete_system_reserved'));
 	
 	// hook admin_forum_delete_start.php
 

@@ -24,26 +24,13 @@ if($action == 'top') {
 			
 		// hook mod_top_start.php
 		
-		foreach($threadlist as &$thread) {
+		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
-			if($top == 3 && ($gid != 1 && $gid != 2)) {
-				continue;
-			}
+			if($top == 3 && ($gid != 1 && $gid != 2)) continue;
 			if(forum_access_mod($fid, $gid, 'allowtop')) {
 				thread_top_change($tid, $top);
-				$arr = array(
-					'uid' => $uid,
-					'tid' => $thread['tid'],
-					'pid' => $thread['firstpid'],
-					'subject' => $thread['subject'],
-					'comment' => '',
-					'create_date' => $time,
-					'action' => 'top',
-				);
-				
 				// hook mod_top_log_create_before.php
-				modlog_create($arr);
-				
+				modlog_create_thread('top', $thread);
 			}
 		}
 		
@@ -68,23 +55,13 @@ if($action == 'top') {
 			
 		// hook mod_close_start.php
 		
-		foreach($threadlist as &$thread) {
+		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			// 关闭权限统一由 forum_access_close() 定义（当前沿用 allowtop）
 			if(forum_access_close($fid, $gid)) {
 				thread_update($tid, array('closed'=>$close));
-				$arr = array(
-					'uid' => $uid,
-					'tid' => $thread['tid'],
-					'pid' => $thread['firstpid'],
-					'subject' => $thread['subject'],
-					'comment' => '',
-					'create_date' => $time,
-					'action' => 'close',
-				);
-				
 				// hook mod_close_log_create_before.php
-				modlog_create($arr);
+				modlog_create_thread('close', $thread);
 			}
 		}
 		
@@ -108,21 +85,12 @@ if($action == 'top') {
 		
 		// hook mod_delete_start.php
 		
-		foreach($threadlist as &$thread) {
+		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			if(forum_access_mod($fid, $gid, 'allowdelete')) {
 				thread_delete($tid);
-				$arr = array(
-					'uid' => $uid,
-					'tid' => $thread['tid'],
-					'pid' => $thread['firstpid'],
-					'subject' => $thread['subject'],
-					'comment' => '',
-					'create_date' => $time,
-					'action' => 'delete',
-				);
 				// hook mod_delete_log_create_before.php
-				modlog_create($arr);
+				modlog_create_thread('delete', $thread);
 			}
 		}
 		
@@ -149,22 +117,13 @@ if($action == 'top') {
 		
 		// hook mod_move_start.php
 		
-		foreach($threadlist as &$thread) {
+		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			if(forum_access_mod($fid, $gid, 'allowmove')) {
 				if($fid == $newfid) continue;
 				thread_update($tid, array('fid'=>$newfid));
-				$arr = array(
-					'uid' => $uid,
-					'tid' => $thread['tid'],
-					'pid' => $thread['firstpid'],
-					'subject' => $thread['subject'],
-					'comment' => '',
-					'create_date' => $time,
-					'action' => 'move',
-				);
 				// hook mod_move_log_create_before.php
-				modlog_create($arr);
+				modlog_create_thread('move', $thread);
 			}
 		}
 		
@@ -181,7 +140,7 @@ if($action == 'top') {
 	
 	$_uid = param(2, 0);
 	
-	$method != 'POST' AND message(-1, 'Method error');
+	$method != 'POST' AND message(-1, lang('method_error'));
 	
 	empty($group['allowdeleteuser']) AND message(-1, lang('insufficient_delete_user_privilege'));
 	

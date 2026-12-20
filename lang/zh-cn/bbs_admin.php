@@ -121,7 +121,7 @@ return array(
 	'group_name'=>'用户组名',
 	'group_credits_from'=>'起始积分',
 	'group_credits_to'=>'结束积分',
-	'group_id'=>'用户组ID',	'group_edit_tips'=>'请谨慎编辑用户组，一旦确定后不要轻易变动，否则可能会导致用户关联错误，一般在正式运营时就不要再变动。',
+	'group_id'=>'用户组ID',
 	'admin_privilege'=>'管理权限',
 	'top'=>'置顶',
 	'ban_user'=>'禁止用户',

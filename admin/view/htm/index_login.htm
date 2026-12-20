@@ -32,7 +32,6 @@
 <script>
 var jform = $('#form');
 var jsubmit = $('#submit');
-var jemail = $('#email');
 var jpassword = $('#password').focus();
 jform.on('submit', function() {
 	jform.reset();
@@ -41,9 +40,6 @@ jform.on('submit', function() {
 	$.xpost(jform.attr('action'), postdata, function(code, message) {
 		if(code == 0) {
 			jsubmit.button(message).delay(1000).location('./');
-		} else if(code == 'email') {
-			jemail.alert(message).focus();
-			jsubmit.button('reset');
 		} else if(code == 'password') {
 			jpassword.alert(message).focus();
 			jsubmit.button('reset');

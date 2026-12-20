@@ -140,25 +140,6 @@ jaccesslist.find('tr').each(function(k, v) {
 	});
 });
 
-// 版主姓名：
-/*
-var jmoduids = jform.find('input[name="moduids"]');
-var jmodnames = $('#modnames');
-jmoduids.on('keyup blur', function(e) {
-	if(e.type == 'keyup' && e.keyCode != 188) return;
-	jmoduids.tooltip('dispose');
-	$.xget(xn.url('forum-getname-'+xn.urlencode(jmoduids.val())), function(code, message) {
-		if(code > 0) {
-			jmoduids.alert(message).focus();
-		} else if(code ==0) {
-			jmodnames.text(message);
-		} else {
-			alert(message);
-		}
-	});
-});
-*/
-
 $('#nav li.nav-item-forum').addClass('active');
 </script>
 

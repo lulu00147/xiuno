@@ -204,6 +204,15 @@ ck('后台编辑页不再二次转义', str_contains($formhtml2, 'value="A&amp;B
 list($code, $forumhtml) = e2e_req('GET', $base.'/index.php?forum-1.htm');
 ck('前台版块名/简介输出转义', str_contains($forumhtml, 'A&amp;B &quot;quote&quot; &lt;x&gt;') && !str_contains($forumhtml, '<script>alert(1)</script>'));
 
+// 5b. 版主操作回归：关闭主题（覆盖按 tid 遍历及 modlog 记录）
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('tidarr' => array(1), 'close' => 1, '_token' => $itoken), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$closed = (int)$pdo->query('SELECT closed FROM bbs_thread WHERE tid=1')->fetchColumn();
+$logcount = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=1 AND action='close'")->fetchColumn();
+ck('版主关闭主题生效并记录日志', is_array($j) && ($j['code'] ?? '') === '0' && $closed === 1 && $logcount === 1);
+$pdo = NULL;
+
 // 6. 后台各列表页可正常渲染（模板变量与转义回归）
 $admin_pages = array(
 	'index' => '后台首页',

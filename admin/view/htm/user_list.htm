@@ -79,18 +79,12 @@
 <?php include _include(ADMIN_PATH.'view/htm/footer.inc.htm');?>
 
 <script>
-var jbody = $("#userbody");
-var jcreate = $('#create');
 var jconfirm = $("#confirm");
 var jsearch = $("#search");
 var jsrchtype = $("#srchtype");
 var jkeyword = $('#keyword');
 var juserlist = $('#userlist');
 jsrchtype.val(jsrchtype.attr('value'));
-
-jcreate.on('click', function(event) {
-	window.location = xn.url('user-create');
-});
 
 jsearch.on('click', function(){
 	var srchtype = jsrchtype.val();

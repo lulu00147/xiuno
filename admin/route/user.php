@@ -181,7 +181,7 @@ if(empty($action) || $action == 'list') {
 	
 	$_user = user_read($_uid);
 	empty($_user) AND message(-1, lang('user_not_exists'));
-	($_user['gid'] == 1) AND message(-1, 'admin_cant_be_deleted');
+	($_user['gid'] == 1) AND message(-1, lang('admin_cant_be_deleted'));
 
 	$r = user_delete($_uid);
 	$r === FALSE AND message(-1, lang('delete_failed'));

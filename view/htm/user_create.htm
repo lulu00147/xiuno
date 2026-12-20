@@ -75,36 +75,7 @@
 <script>
 var jform = $('#form');
 var jsubmit = $('#submit');
-var jsend = $('#sendcode');
 var referer = <?php echo xn_json_encode(http_referer());?>;
-jsend.on('click', function() {
-	jform.reset();
-	jsend.button('loading');
-	var postdata = jform.serialize();
-	$.xpost(jsend.attr('action'), postdata, function(code, message) {
-		if(code == 0) {
-			$('#code').focus();
-			var t = 60; // 倒计时
-			jsend.button('<?php echo lang('user_send_sucessfully');?> 60 ');
-			jsubmit.button('reset');
-			// 倒计时，重新发送
-			var handler = setInterval(function() {
-				jsend.button('<?php echo lang('user_send_sucessfully');?> '+(--t)+' ');
-				if(t == 0) {
-					clearInterval(handler);
-					jsend.button('reset');
-				}
-			}, 1000);
-		} else if(code < 0) {
-			$.alert(message, -1);
-			jsend.button('reset');
-		} else {
-			jform.find('[name="'+code+'"]').alert(message).focus();
-			jsend.button('reset');
-		}
-	});
-	return false;
-});
 
 jform.on('submit', function() {
 	var postdata = jform.serializeObject();
