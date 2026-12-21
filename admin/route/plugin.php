@@ -23,11 +23,9 @@ if($action === 'read') {
 
 } elseif($action === 'install') {
 
-	plugin_lock_start();
 	$dir = param_word(2);
-	plugin_check_exists($dir);
-	$name = $plugins[$dir]['name'];
-	plugin_check_dependency($dir, 'install');
+	$name = plugin_action_check($dir, 'install');
+	plugin_lock_start();
 	plugin_install($dir);
 	$installfile = APP_PATH."plugin/$dir/install.php";
 	if(is_file($installfile)) include _include($installfile);
@@ -47,11 +45,9 @@ if($action === 'read') {
 
 } elseif($action === 'unstall') {
 
-	plugin_lock_start();
 	$dir = param_word(2);
-	plugin_check_exists($dir);
-	$name = $plugins[$dir]['name'];
-	plugin_check_dependency($dir, 'unstall');
+	$name = plugin_action_check($dir, 'unstall');
+	plugin_lock_start();
 	plugin_unstall($dir);
 	$unstallfile = APP_PATH."plugin/$dir/unstall.php";
 	if(is_file($unstallfile)) include _include($unstallfile);
@@ -60,22 +56,18 @@ if($action === 'read') {
 
 } elseif($action === 'enable') {
 
-	plugin_lock_start();
 	$dir = param_word(2);
-	plugin_check_exists($dir);
-	$name = $plugins[$dir]['name'];
-	plugin_check_dependency($dir, 'install');
+	$name = plugin_action_check($dir, 'install');
+	plugin_lock_start();
 	plugin_enable($dir);
 	plugin_lock_end();
 	message(0, jump(lang('plugin_enable_sucessfully', array('name'=>$name)), http_referer(), 1));
 
 } elseif($action === 'disable') {
 
-	plugin_lock_start();
 	$dir = param_word(2);
-	plugin_check_exists($dir);
-	$name = $plugins[$dir]['name'];
-	plugin_check_dependency($dir, 'unstall');
+	$name = plugin_action_check($dir, 'unstall');
+	plugin_lock_start();
 	plugin_disable($dir);
 	plugin_lock_end();
 	message(0, jump(lang('plugin_disable_sucessfully', array('name'=>$name)), http_referer(), 3));
@@ -93,6 +85,15 @@ if($action === 'read') {
 	$header['title'] = lang('local_plugin');
 	$header['mobile_title'] = lang('local_plugin');
 	include _include(ADMIN_PATH.'view/htm/plugin_list.htm');
+}
+
+// 校验目录与依赖必须在加锁前完成：message() 会直接 exit，校验失败不应留下锁文件
+function plugin_action_check($dir, $action) {
+	global $plugins;
+	plugin_check_exists($dir);
+	$dep = ($action === 'install' || $action === 'enable') ? 'install' : 'unstall';
+	plugin_check_dependency($dir, $dep);
+	return $plugins[$dir]['name'];
 }
 
 function plugin_check_dependency($dir, $action = 'install') {

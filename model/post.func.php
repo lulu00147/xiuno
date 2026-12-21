@@ -262,9 +262,9 @@ function post_file_list_html($filelist, $include_delete = FALSE) {
 	// hook model_post_file_list_html_start.php
 	
 	$s = '<fieldset class="fieldset">'."\r\n";
-	$s .= '<legend>上传的附件：</legend>'."\r\n";
+	$s .= '<legend>'.form_esc(lang('uploaded_attach')).'：</legend>'."\r\n";
 	$s .= '<ul class="attachlist">'."\r\n";
-	foreach ($filelist as &$attach) {
+	foreach($filelist as $attach) {
 		$s .= '<li aid="'.intval($attach['aid']).'">'."\r\n";
 		$s .= '		<a href="'.form_esc(url("attach-download-$attach[aid]")).'" target="_blank">'."\r\n";
 		$s .= '			<i class="icon filetype '.form_esc($attach['filetype']).'"></i>'."\r\n";

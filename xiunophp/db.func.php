@@ -52,7 +52,7 @@ function db_exec_params($sql, $params = array(), $d = NULL) {
 function db_count($table, $cond = array(), $d = NULL) {
 	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	$r = $d->count($d->tablepre.$table, $cond);
+	$r = $d->count($table, $cond);
 	db_errno_errstr($r, $d);
 	return $r;
 }
@@ -60,7 +60,7 @@ function db_count($table, $cond = array(), $d = NULL) {
 function db_maxid($table, $field, $cond = array(), $d = NULL) {
 	$d = $d ?: ($_SERVER['db'] ?? NULL);
 	if(!$d) return FALSE;
-	$r = $d->maxid($d->tablepre.$table, $field, $cond);
+	$r = $d->maxid($table, $field, $cond);
 	db_errno_errstr($r, $d);
 	return $r;
 }
@@ -111,7 +111,7 @@ function db_upsert($table, $arr, $d = NULL) {
 		$update[] = db_ident($k).'=excluded.'.db_ident($k);
 	}
 	if(!$update) return FALSE;
-	return db_exec_params("INSERT INTO ".db_ident($d->tablepre.$table)." $sqladd ON CONFLICT(`k`) DO UPDATE SET ".implode(',', $update), $params, $d);
+	return db_exec_params("INSERT INTO ".db_ident($d->tablepre.$table)." $sqladd ON CONFLICT(".db_ident('k').") DO UPDATE SET ".implode(',', $update), $params, $d);
 }
 
 function db_update($table, $cond, $update, $d = NULL) {
@@ -134,7 +134,7 @@ function db_delete($table, $cond, $d = NULL) {
 
 function db_truncate($table, $d = NULL) {
 	$d = $d ?: ($_SERVER['db'] ?? NULL);
-	return $d ? $d->truncate($d->tablepre.$table) : FALSE;
+	return $d ? $d->truncate($table) : FALSE;
 }
 
 function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL) {

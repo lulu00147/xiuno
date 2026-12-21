@@ -178,21 +178,23 @@ class db_pdo_sqlite {
 		}
 	}
 	
+	// 表名统一由驱动加前缀，调用方只传逻辑表名（与 find/find_one 一致）
 	public function count($table, $cond = array()) {
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
-		$arr = $this->sql_find_one('SELECT COUNT(*) AS num FROM '.db_ident($table)." $cond", $params);
+		$arr = $this->sql_find_one('SELECT COUNT(*) AS num FROM '.db_ident($this->tablepre.$table)." $cond", $params);
 		return !empty($arr) ? intval($arr['num']) : $arr;
 	}
-	
+
 	public function maxid($table, $field, $cond = array()) {
 		$params = array();
 		$sqladd = db_cond_to_params($cond, $params);
-		$arr = $this->sql_find_one('SELECT MAX('.db_ident($field).') AS maxid FROM '.db_ident($table)." $sqladd", $params);
+		$arr = $this->sql_find_one('SELECT MAX('.db_ident($field).') AS maxid FROM '.db_ident($this->tablepre.$table)." $sqladd", $params);
 		return !empty($arr) ? intval($arr['maxid']) : $arr;
 	}
-	
+
 	public function truncate($table) {
+		$table = $this->tablepre.$table;
 		$r = $this->exec('DELETE FROM '.db_ident($table));
 		if($r !== FALSE && $this->wlink) {
 			try {
