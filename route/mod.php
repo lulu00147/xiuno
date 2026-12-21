@@ -18,7 +18,7 @@ if($action == 'top') {
 		
 		$top = param('top', 0);
 		
-		$tidarr = param('tidarr', array(0));
+		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
 			
@@ -49,7 +49,7 @@ if($action == 'top') {
 		
 		$close = param('close', 0);
 		
-		$tidarr = param('tidarr', array(0));
+		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
 			
@@ -78,7 +78,7 @@ if($action == 'top') {
 		
 	} else {
 		
-		$tidarr = param('tidarr', array(0));
+		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		
 		$threadlist = thread_find_by_tids($tidarr);
@@ -108,7 +108,7 @@ if($action == 'top') {
 		
 	} else {
 		
-		$tidarr = param('tidarr', array(0));
+		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
 			

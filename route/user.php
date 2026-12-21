@@ -199,6 +199,8 @@ if(empty($action)) {
 	$arr = explode("\t", $s);
 	count($arr) != 2 AND message(-1, lang('unauthorized_access'));
 	list($_time, $_useragent) = $arr;
+	$_time = intval($_time);
+	($_time <= 0 || $time - $_time > 86400 || $_time > $time + 300) AND message(-1, lang('unauthorized_access'));
 	!hash_equals((string)$useragent, (string)$_useragent) AND message(-1, lang('authorized_get_failed'));
 	!preg_match('#^https?://#i', $return_url) AND message(-1, lang('unauthorized_access'));
 

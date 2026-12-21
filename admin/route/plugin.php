@@ -113,8 +113,8 @@ function plugin_dependency_arr_to_links($arr) {
 	$s = '';
 	foreach($arr as $dir=>$version) {
 		$name = $plugins[$dir]['name'] ?? $dir;
-		$url = url("plugin-read-$dir");
-		$s .= " <a href=\"$url\">【{$name}】</a> ";
+		$url = form_esc(url("plugin-read-$dir"));
+		$s .= ' <a href="'.$url.'">【'.form_esc($name).'】</a> ';
 	}
 	return $s;
 }
