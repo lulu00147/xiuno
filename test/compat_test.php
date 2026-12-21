@@ -52,6 +52,11 @@ ck('xn_zip_old 降级实现已删除', !is_file($root.'/xiunophp/xn_zip_old.func
 ck('md5.js 死文件已删除', !is_file($root.'/view/js/md5.js'));
 ck('未引用静态资源已删除', !is_file($root.'/view/js/upload.js') && !is_file($root.'/view/js/bootstrap-plugin.js')
 	&& !is_file($root.'/view/js/jquery.qrcode.min.js') && !is_file($root.'/view/img/water-small-xiuno.png'));
+ck('第三方前端库与字体已移除', !is_file($root.'/view/js/jquery.min.js') && !is_file($root.'/view/js/popper.min.js')
+	&& !is_file($root.'/view/js/bootstrap.min.js') && !is_file($root.'/view/js/bootstrap-plugin.min.js')
+	&& !is_file($root.'/view/js/async.min.js') && !is_file($root.'/view/css/bootstrap.min.css')
+	&& !is_file($root.'/view/css/bootstrap2.css') && !is_file($root.'/view/css/bootstrap-bbs.css')
+	&& !is_file($root.'/view/css/bootstrap-bbs.min.css') && !is_dir($root.'/view/font'));
 
 // ---- 残留降支检查（源码级）----
 $encSrc = file_get_contents($root.'/xiunophp/xn_encrypt.func.php');
@@ -128,7 +133,26 @@ ck('表名前缀由驱动统一添加', str_contains(file_get_contents($root.'/x
 $postTpl = file_get_contents($root.'/view/htm/post.htm');
 ck('附件列表标签闭合且进度条变量已声明', !str_contains($postTpl, '<ul class="attachlist"><ul>') && str_contains($postTpl, 'var jprogressbar'));
 $xiunoJs = file_get_contents($root.'/view/js/xiuno.js');
-ck('AJAX 进度回调走 xhr.upload 且无旧实现残留', str_contains($xiunoJs, 'xhr.upload.onprogress') && substr_count($xiunoJs, '$.xpost = function') === 1);
+$uiJs = file_get_contents($root.'/view/js/ui.js');
+ck('AJAX 进度回调走 xhr.upload 且无旧实现残留', str_contains($uiJs, 'xhr.upload.onprogress') && substr_count($uiJs, '$.xpost = function') === 1);
+$viewHeader = file_get_contents($root.'/view/htm/header.inc.htm');
+$viewFooter = file_get_contents($root.'/view/htm/footer.inc.htm');
+$adminHeader = file_get_contents($root.'/admin/view/htm/header.inc.htm');
+$adminFooter = file_get_contents($root.'/admin/view/htm/footer.inc.htm');
+$installHeader = file_get_contents($root.'/install/view/htm/header.inc.htm');
+$installFooter = file_get_contents($root.'/install/view/htm/footer.inc.htm');
+ck('前后台与安装页仅引用自有前端资源',
+	str_contains($viewHeader, 'css/ui.css') && str_contains($viewHeader, 'css/bbs.css')
+	&& str_contains($viewFooter, 'js/ui.js') && str_contains($viewFooter, 'js/xiuno.js')
+	&& str_contains($viewFooter, 'js/form.js') && str_contains($viewFooter, 'js/bbs.js')
+	&& str_contains($adminHeader, 'css/ui.css') && str_contains($adminHeader, 'css/bbs.css')
+	&& str_contains($adminFooter, 'js/ui.js') && str_contains($adminFooter, 'js/xiuno.js')
+	&& str_contains($installHeader, 'css/ui.css') && str_contains($installHeader, 'css/bbs.css')
+	&& str_contains($installFooter, 'js/ui.js') && str_contains($installFooter, 'js/xiuno.js'));
+$allFrontend = $viewHeader.$viewFooter.$adminHeader.$adminFooter.$installHeader.$installFooter.$uiJs.$xiunoJs.$bbsJs;
+ck('前端无第三方库引用与旧浏览器兼容分支',
+	!preg_match('/jquery|popper|bootstrap\.min|bootstrap-plugin|async\.min|font\.css|is_ie|attachEvent|ActiveXObject|Object\.keys\s*=|xn_urlencode/i', $allFrontend));
+ck('eval_script 使用脚本节点执行而非 new Function', str_contains($uiJs, 'script.textContent') && !str_contains($uiJs, 'new Function'));
 $adminThreadList = file_get_contents($root.'/admin/view/htm/thread_list.htm');
 ck('后台批量操作页码独立于搜索页数组', str_contains($adminThreadList, 'op_pages') && str_contains($adminThreadList, 'each_sync(op_pages'));
 $adminThreadRoute = file_get_contents($root.'/admin/route/thread.php');
