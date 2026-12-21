@@ -34,7 +34,7 @@ if($action == 'create') {
 		$header['mobile_title'] = lang('post_create');
 		$header['mobile_link'] = url("thread-$tid");
 
-		include _include(APP_PATH.'view/htm/post.htm');
+		include plugin_include(APP_PATH.'view/htm/post.htm');
 		
 	} else {
 		
@@ -79,7 +79,7 @@ if($action == 'create') {
 		if($return_html) {
 			$filelist = array();
 			ob_start();
-			include _include(APP_PATH.'view/htm/post_list.inc.htm');
+			include plugin_include(APP_PATH.'view/htm/post_list.inc.htm');
 			$s = ob_get_clean();
 						
 			message(0, $s);
@@ -129,7 +129,7 @@ if($action == 'create') {
 		
 		// hook post_update_get_end.php
 		
-		include _include(APP_PATH.'view/htm/post.htm');
+		include plugin_include(APP_PATH.'view/htm/post.htm');
 		
 	} elseif($method == 'POST') {
 		
@@ -151,7 +151,7 @@ if($action == 'create') {
 			
 			if($fid != $newfid) {
 				!forum_access_user($newfid, $gid, 'allowthread') AND message(-1, lang('user_group_insufficient_privilege'));
-				$post['uid'] != $uid AND !forum_access_mod($newfid, $gid, 'allowupdate') AND message(-1, lang('user_group_insufficient_privilege'));
+				!($uid > 0 && $post['uid'] == $uid) AND !forum_access_mod($newfid, $gid, 'allowupdate') AND message(-1, lang('user_group_insufficient_privilege'));
 				$arr['fid'] = $newfid;
 			}
 			if($subject != $thread['subject']) {

@@ -300,9 +300,10 @@ function post_format(&$post) {
 	$thread = thread_read_cache($post['tid']);
 	$fid = $thread['fid'] ?? 0;
 	
-	// 权限判断
-	$post['allowupdate'] = ($uid == $post['uid']) || forum_access_mod($fid, $gid, 'allowupdate');
-	$post['allowdelete'] = ($uid == $post['uid']) || forum_access_mod($fid, $gid, 'allowdelete');
+	// 权限判断：游客（uid=0）不可凭 uid 相等获得作者权限
+	$isowner = $uid > 0 && $uid == $post['uid'];
+	$post['allowupdate'] = $isowner || forum_access_mod($fid, $gid, 'allowupdate');
+	$post['allowdelete'] = $isowner || forum_access_mod($fid, $gid, 'allowdelete');
 	
 	$post['user_url'] = url("user-$post[uid]".($post['uid'] ? '' : "-$post[pid]"));
 	

@@ -30,7 +30,7 @@ if($action == 'base') {
 		
 		// hook admin_setting_base_get_end.php
 		
-		include _include(ADMIN_PATH.'view/htm/setting_base.htm');
+		include plugin_include(ADMIN_PATH.'view/htm/setting_base.htm');
 		
 	} else {
 		
@@ -59,7 +59,7 @@ if($action == 'base') {
 		$replace['pagesize'] = $pagesize;
 		$replace['postlist_pagesize'] = $postlist_pagesize;
 			
-		file_replace_var(APP_PATH.'conf/conf.php', $replace);
+		file_replace_var(APP_PATH.'conf/conf.php', $replace) === FALSE AND message(-1, lang('write_to_file_failed'));
 	
 		// hook admin_setting_base_post_end.php
 		

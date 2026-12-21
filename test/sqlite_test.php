@@ -21,12 +21,7 @@ $conf = array(
 );
 include $root.'/xiunophp/xiunophp.php';
 
-if(!function_exists('message')) {
-	function message($code, $message, $extra = array()) {
-		echo "INSTALL FAIL [$code] $message\n";
-		exit(1);
-	}
-}
+include $root.'/model/misc.func.php';
 include $root.'/install/install.func.php';
 include $root.'/model/user.func.php';
 
@@ -211,6 +206,17 @@ ck('forum_access_check 组权限与版块授权', forum_access_check($f_off, $gr
 	&& forum_access_check($f_on, $grp_allow, 101, 'allowread') === TRUE
 	&& forum_access_check($f_on, $grp_deny, 101, 'allowread') === FALSE
 	&& forum_access_check($f_on, $grp_deny, 1, 'allowread') === TRUE);
+
+include $root.'/model/post.func.php';
+$uid = 0; $gid = 0;
+$guest_post = array('uid'=>0, 'pid'=>1, 'tid'=>$t1, 'create_date'=>$_SERVER['time'], 'files'=>0);
+post_format($guest_post);
+ck('游客不能凭 uid=0 获得作者编辑删除权限', empty($guest_post['allowupdate']) && empty($guest_post['allowdelete']));
+$uid = 1;
+$own_post = $guest_post;
+$own_post['uid'] = 1;
+post_format($own_post);
+ck('登录作者可编辑删除自己的帖子', !empty($own_post['allowupdate']) && !empty($own_post['allowdelete']));
 
 $db->close();
 rmdir_recusive($tmp, 0);

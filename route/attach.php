@@ -99,7 +99,7 @@ if(empty($action) || $action == 'create') {
 		$fid = $thread['fid'];
 		
 		$allowdelete = forum_access_mod($fid, $gid, 'allowdelete');
-		$attach['uid'] != $uid AND !$allowdelete AND message(-1, lang('insufficient_privilege'));
+		!($uid > 0 && $attach['uid'] == $uid) AND !$allowdelete AND message(-1, lang('insufficient_privilege'));
 		
 		$r = attach_delete($aid);
 		$r ===  FALSE AND message(-1, lang('delete_failed'));
