@@ -16,7 +16,8 @@ if($action == 'top') {
 		
 	} else {
 		
-		$top = param('top', 0);
+		$top = intval(param('top', 0));
+		!in_array($top, array(0, 1, 3), TRUE) AND message(-1, lang('unauthorized_access'));
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
@@ -47,7 +48,7 @@ if($action == 'top') {
 		
 	} else {
 		
-		$close = param('close', 0);
+		$close = param('close', 0) ? 1 : 0;
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));

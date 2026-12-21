@@ -69,6 +69,12 @@ function plugin_clear_tmp_dir() {
 	if(is_array($files)) foreach($files as $file) xn_unlink($file);
 }
 
+// 插件目录的类型后缀（形如 _type），无下划线返回空串
+function plugin_dir_suffix($dir) {
+	$pos = strpos((string)$dir, '_');
+	return $pos === FALSE ? '' : substr($dir, $pos);
+}
+
 function plugin_disable($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return FALSE;

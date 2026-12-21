@@ -25,7 +25,7 @@ if($action == 'cache') {
 		$clear_cache = param('clear_cache');
 		
 		$clear_cache AND cache_truncate();
-		$clear_tmp AND rmdir_recusive($conf['tmp_path'], 1);
+		$clear_tmp AND plugin_clear_tmp_dir();
 	
 		// hook admin_other_cache_post_end.php
 		

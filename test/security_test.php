@@ -151,6 +151,7 @@ xn_lock_start('plugin_install');
 plugin_clear_tmp_dir();
 ck('plugin_clear_tmp_dir 清理编译缓存但保留锁', !is_file($tmp.'model_user.func.php') && is_file($tmp.'lock_plugin_install.lock'));
 xn_lock_end('plugin_install');
+ck('plugin_dir_suffix 提取类型后缀', plugin_dir_suffix('foo_bar') === '_bar' && plugin_dir_suffix('foo') === '' && plugin_dir_suffix('a_b_c') === '_b_c');
 
 rmdir_recusive($tmp, 0);
 test_finish();

@@ -21,7 +21,7 @@ function file_replace_var($filepath, $replace = array(), $pretty = FALSE) {
 	}
 	file_backup($filepath);
 	$r = file_put_contents_atomic($filepath, $s);
-	$r != strlen($s) ? file_backup_restore($filepath) : file_backup_unlink($filepath);
+	$r !== strlen($s) ? file_backup_restore($filepath) : file_backup_unlink($filepath);
 	return $r;
 }
 

@@ -134,6 +134,19 @@ ck('后台批量操作页码独立于搜索页数组', str_contains($adminThread
 $adminThreadRoute = file_get_contents($root.'/admin/route/thread.php');
 ck('后台批量操作校验白名单且不销毁当前队列', str_contains($adminThreadRoute, "array('delete', 'close', 'open')")
 	&& !str_contains($adminThreadRoute, 'if($page == 1) $queueid AND queue_destroy'));
+$otherRoute = file_get_contents($root.'/admin/route/other.php');
+ck('后台清临时文件复用插件编译清理', str_contains($otherRoute, 'plugin_clear_tmp_dir();') && !str_contains($otherRoute, 'rmdir_recusive('));
+$modRoute = file_get_contents($root.'/route/mod.php');
+ck('版主置顶/关闭参数白名单归一化', str_contains($modRoute, 'in_array($top, array(0, 1, 3), TRUE)')
+	&& str_contains($modRoute, "param('close', 0) ? 1 : 0"));
+$settingRoute = file_get_contents($root.'/admin/route/setting.php');
+ck('后台设置 runlevel/URL 模式白名单', str_contains($settingRoute, 'in_array($runlevel, array(0, 1, 2, 3, 4, 5), TRUE)')
+	&& str_contains($settingRoute, 'in_array($url_rewrite_on, array(0, 1, 2, 3), TRUE)'));
+$modelInc = file_get_contents($root.'/model.inc.php');
+preg_match('/\\$include_model_files = array\\s*\\((.*?)\\);/s', $modelInc, $mm);
+preg_match_all("/APP_PATH\\.'([^']+)'/", $mm[1] ?? '', $m1);
+preg_match_all("/include plugin_include\\(APP_PATH\\.'([^']+)'\\)/", $modelInc, $m2);
+ck('模型合并清单与静态加载列表一致', !empty($m1[1]) && $m1[1] === $m2[1]);
 $cacheRedis = file_get_contents($root.'/xiunophp/cache_redis.class.php');
 ck('Redis 缓存带过期时间原子写入', str_contains($cacheRedis, 'setex(') && !str_contains($cacheRedis, '->expire('));
 ck('JS 文案字面量安全转义标签', !str_contains(xn_json_encode('</script>&"'), '</script>')

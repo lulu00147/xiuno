@@ -32,11 +32,10 @@ if($action === 'read') {
 	plugin_lock_end();
 	
 	// 卸载同类插件，防止安装类似插件
-	$pos = strpos($dir, '_');
-	if($pos !== FALSE) {
-		$suffix = substr($dir, $pos);
+	$suffix = plugin_dir_suffix($dir);
+	if($suffix !== '') {
 		foreach($plugins as $_dir=>$_plugin) {
-			if($_dir !== $dir && substr($_dir, strpos($_dir, '_')) === $suffix) {
+			if($_dir !== $dir && plugin_dir_suffix($_dir) === $suffix) {
 				plugin_unstall($_dir);
 			}
 		}

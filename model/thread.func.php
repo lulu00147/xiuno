@@ -366,7 +366,8 @@ function thread_format(&$thread) {
 	
 	$thread['top_class'] = $thread['top'] ? 'top_'.$thread['top'] : '';
 
-	$thread['pages'] = ceil($thread['posts'] / ($conf['postlist_pagesize'] ?? 100));
+	// posts 只统计回帖，总楼层需加首帖
+	$thread['pages'] = ceil(($thread['posts'] + 1) / ($conf['postlist_pagesize'] ?? 100));
 		
 	// hook model_thread_format_end.php
 }

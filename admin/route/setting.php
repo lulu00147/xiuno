@@ -36,12 +36,14 @@ if($action == 'base') {
 		
 		$sitebrief = param('sitebrief', '');
 		$sitename = param('sitename', '');
-		$runlevel = param('runlevel', 0);
-		$user_create_on = param('user_create_on', 0);
-		$url_rewrite_on = param('url_rewrite_on', 0);
-		$cdn_on = param('cdn_on', 0);
-		$pagesize = max(1, param('pagesize', 0));
-		$postlist_pagesize = max(1, param('postlist_pagesize', 0));
+		$runlevel = intval(param('runlevel', 0));
+		!in_array($runlevel, array(0, 1, 2, 3, 4, 5), TRUE) AND $runlevel = intval($conf['runlevel']);
+		$user_create_on = param('user_create_on', 0) ? 1 : 0;
+		$url_rewrite_on = intval(param('url_rewrite_on', 0));
+		!in_array($url_rewrite_on, array(0, 1, 2, 3), TRUE) AND $url_rewrite_on = intval($conf['url_rewrite_on'] ?? 0);
+		$cdn_on = param('cdn_on', 0) ? 1 : 0;
+		$pagesize = max(1, intval(param('pagesize', 0)));
+		$postlist_pagesize = max(1, intval(param('postlist_pagesize', 0)));
 		
 		$_lang = param('lang');
 		!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = $conf['lang'];
