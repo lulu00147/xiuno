@@ -2,18 +2,20 @@
 
 // hook model_thread_top_start.php
 
-// 置顶主题
+// 置顶主题：top=0 为取消置顶，需删除 thread_top 记录，避免残留 top=0 的无效行
 function thread_top_change($tid, $top = 0) {
 	// hook model_thread_top_change_start.php
 	$thread = thread__read($tid);
 	if(empty($thread)) return FALSE;
-	if($top != $thread['top']) {
-		thread__update($tid, array('top'=>$top));
-		// hook model_thread_top_change_end.php
-		return db_replace('thread_top', array('fid'=>$thread['fid'], 'tid'=>$thread['tid'], 'top'=>$top));
+	$top = intval($top);
+	if($top == 0) {
+		$r = thread_top_delete($tid);
+	} else {
+		$r = db_replace('thread_top', array('fid'=>$thread['fid'], 'tid'=>$thread['tid'], 'top'=>$top));
 	}
+	if($top != $thread['top']) thread__update($tid, array('top'=>$top));
 	// hook model_thread_top_change_end.php
-	return FALSE;
+	return $r;
 }
 
 function thread_top_delete($tid) {

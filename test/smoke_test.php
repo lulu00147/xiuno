@@ -19,6 +19,11 @@ $route = xn_url_parse('/thread-create-1.htm');
 ck('xn_url_parse', ($route[0] ?? '') === 'thread' && ($route[1] ?? '') === 'create' && ($route[2] ?? '') === '1');
 $route = xn_url_parse('/admin/index.php');
 ck('xn_url_parse 剥离入口脚本后缀', ($route[0] ?? '') === 'index');
+$route = xn_url_parse_path_format('/user/login?a=1&b=2');
+ck('path 格式 URL 路由段不混入查询串', ($route[0] ?? '') === 'user' && ($route[1] ?? '') === 'login' && ($route['a'] ?? '') === '1');
+$errno = 0; $errstr = '';
+db_errno_errstr(FALSE, NULL, 'SELECT 1');
+ck('db_errno_errstr 无驱动时不报错', $errno === -1 && $errstr === 'database unavailable');
 
 $p = array();
 $sql = db_cond_to_params(array('tid'=>array(2, 3)), $p);

@@ -230,7 +230,8 @@ function attach_assoc_post($pid) {
 		!is_dir($path) AND mkdir($path, 0777, TRUE);
 		$destfile = $path.'/'.$filename;
 		$desturl = $url.'/'.$filename;
-		$r = xn_copy($file['path'], $destfile);		if(!$r) {
+		$r = xn_copy($file['path'], $destfile);
+		if(!$r) {
 			xn_log("xn_copy({$file['path']}, $destfile) failed, pid:$pid, tid:$tid", 'php_error');
 			continue;
 		}
@@ -257,13 +258,14 @@ function attach_assoc_post($pid) {
 	}
 	
 	$_SESSION['tmp_files'] = array();
-	$message_fmt_old != $post['message_fmt'] AND post__update($pid, array('message'=>$post['message'], 'message_fmt'=>$post['message_fmt']));
-	
 	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
-	$images = count($imagelist);
-	$files = count($filelist);
-	$post['isfirst'] AND thread__update($tid, array('images'=>$images, 'files'=>$files));
-	post__update($pid, array('images'=>$images, 'files'=>$files));
+	$stat = array('images'=>count($imagelist), 'files'=>count($filelist));
+	$post['isfirst'] AND thread__update($tid, $stat);
+	if($message_fmt_old != $post['message_fmt']) {
+		$stat['message'] = $post['message'];
+		$stat['message_fmt'] = $post['message_fmt'];
+	}
+	post__update($pid, $stat);
 	
 	// hook attach_assoc_post_end.php
 	return TRUE;

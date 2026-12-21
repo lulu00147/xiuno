@@ -201,14 +201,14 @@ function xn_url_parse_path_format($s) {
 	$s = (string)$s;
 	substr($s, 0, 1) === '/' AND $s = substr($s, 1);
 	$arr = explode('/', $s);
-	$get = $arr;
 	$last = array_pop($arr);
+	$get = $arr;
 	if(strpos($last, '?') !== FALSE) {
-		$get = $arr;
-		$arr1 = explode('?', $last, 2);
-		xn_parse_str($arr1[1] ?? '', $arr2);
-		$get[] = $arr1[0];
-		$get = array_merge($get, $arr2);
+		[$last, $query] = explode('?', $last, 2);
+		xn_parse_str($query, $params);
+		$get = array_merge($get, array($last), $params);
+	} else {
+		$get[] = $last;
 	}
 	return $get;
 }

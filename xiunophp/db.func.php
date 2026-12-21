@@ -152,11 +152,10 @@ function db_find_one($table, $cond = array(), $orderby = array(), $col = array()
 // 保存 $db 错误到全局
 function db_errno_errstr($r, $d = NULL, $sql = '') {
 	global $errno, $errstr;
-	if($r === FALSE) {
-		$errno = $d->errno;
-		$errstr = $d->errstr;
-		xn_log('SQL:'.$sql."\r\nerrno: ".$errno.", errstr: ".$errstr, 'db_error');
-	}
+	if($r !== FALSE) return;
+	$errno = $d ? $d->errno : -1;
+	$errstr = $d ? $d->errstr : 'database unavailable';
+	xn_log('SQL:'.$sql."\r\nerrno: ".$errno.", errstr: ".$errstr, 'db_error');
 }
 
 // 标识符转义：字段名/表名仅允许来自代码内部与配置

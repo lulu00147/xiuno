@@ -177,6 +177,18 @@ $t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_dat
 ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
 ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
 
+// thread__find 单次查询返回完整行并按 tid 建键
+$db->sqls = array();
+$found = thread__find(array('fid' => 1), array('tid' => -1), 1, 20);
+ck('thread__find 单次查询且字段完整', count($db->sqls) === 1 && count($found) === 3 && isset($found[$t3]) && $found[$t3]['subject'] === 't3');
+
+// 取消置顶应删除 thread_top 记录，而非残留 top=0 行
+include $root.'/model/thread_top.func.php';
+thread_top_change($t3, 1);
+ck('置顶写入 thread_top', (int)db_count('thread_top', array('tid' => $t3)) === 1 && (int)db_find_one('thread', array('tid' => $t3))['top'] === 1);
+thread_top_change($t3, 0);
+ck('取消置顶清除 thread_top 行', (int)db_count('thread_top', array('tid' => $t3)) === 0 && (int)db_find_one('thread', array('tid' => $t3))['top'] === 0);
+
 $g_static_users = array();
 user_read_cache_multi(array(1, 99999));
 ck('user_read_cache_multi 批量预取并兜底游客', ($g_static_users[1]['uid'] ?? 0) === 1 && ($g_static_users[99999]['uid'] ?? -1) === 0);

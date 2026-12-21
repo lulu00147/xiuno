@@ -34,13 +34,7 @@ function thread__delete($tid) {
 
 function thread__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
 	// hook model_thread__find_start.php
-	
-	$arrlist = db_find('thread', $cond, $orderby, $page, $pagesize, 'tid', array('tid'));
-	if(empty($arrlist)) return array();
-	
-	$tidarr = arrlist_values($arrlist, 'tid');
-	$threadlist = db_find('thread', array('tid'=>$tidarr), $orderby, 1, $pagesize, 'tid');
-	
+	$threadlist = db_find('thread', $cond, $orderby, $page, $pagesize, 'tid');
 	// hook model_thread__find_end.php
 	return $threadlist;
 }
