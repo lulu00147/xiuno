@@ -4,6 +4,11 @@
 
 $action = param(1, 'local');
 
+// 插件状态变更必须走 POST，避免 GET 链接被跨站触发
+if(in_array($action, array('install', 'unstall', 'enable', 'disable'), TRUE) && $method != 'POST') {
+	message(-1, lang('method_error'));
+}
+
 // 初始化插件变量
 plugin_init();
 

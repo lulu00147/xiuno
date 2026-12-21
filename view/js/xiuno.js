@@ -51,7 +51,7 @@ Object.count = function(obj) {
 };
 Object.sum = function(obj) {
 	var sum = 0;
-	$.each(obj, function(k, v) {sum += intval(v)});
+	$.each(obj, function(k, v) {sum += xn.intval(v)});
 	return sum;
 };
 if(typeof console == 'undefined') {
@@ -248,8 +248,7 @@ xn.json_decode = function(s) {
 		// 去掉广告代码。这行代码挺无语的，为了照顾国内很多人浏览器中广告病毒的事实。
 		// s = s.replace(/\}\s*<script[^>]*>[\s\S]*?<\/script>\s*$/ig, '}');
 		if(s.match(/^<!DOCTYPE/i)) return null;
-		var json = $.parseJSON(s);
-		return json;
+		return JSON.parse(s);
 	} catch(e) {
 		//alert('JSON格式错误：' + s);
 		//window.json_error_string = s;	// 记录到全局
@@ -537,7 +536,7 @@ xn.url = function(u, url_rewrite) {
 xn.url_add_arg = function(url, k, v) {
 	var pos = xn.strpos(url, '.htm');
 	if(pos === false) {
-		return xn.strpos(url, '?') === false ? url + "&" + k + "=" + v :  url + "?" + k + "=" + v;
+		return xn.strpos(url, '?') === false ? url + "?" + k + "=" + v : url + "&" + k + "=" + v;
 	} else {
 		return xn.substr(url, 0, pos) + '-' + v + xn.substr(url, pos);
 	}
@@ -1474,16 +1473,14 @@ $.fn.son = $.fn.children;
 	$('input[type="radio"]').checked();		// 返回选中状态的 radio 的值。
 */
 $.fn.checked = function(v) {
-	// 转字符串
-	if(v) v = v instanceof Array ? v.map(function(vv) {return vv+""}) : v + "";
-	var filter = function() {return !(v instanceof Array) ? (this.value == v) : ($.inArray(this.value, v) != -1)};
-	// 设置
-	if(v) {
+	// 设置选中状态（含 0 / 空字符串 / 空数组）
+	if(v !== undefined) {
+		v = v instanceof Array ? v.map(function(vv) {return vv + ""}) : v + "";
+		var filter = function() {return !(v instanceof Array) ? (this.value == v) : ($.inArray(this.value, v) != -1)};
 		this.each(function() {
 			if(xn.strtolower(this.tagName) == 'select') {
 				$(this).find('option').filter(filter).prop('selected', true);
-			} else if(xn.strtolower(this.type) == 'checkbox' || strtolower(this.type) == 'radio') {
-				// console.log(v);
+			} else if(xn.strtolower(this.type) == 'checkbox' || xn.strtolower(this.type) == 'radio') {
 				$(this).filter(filter).prop('checked', true);
 			}
 		});
@@ -1513,7 +1510,7 @@ $.fn.button = function(status) {
 	return this.each(function() {
 		var jthis = $(this);
 		jthis.queue(function (next) {
-			var loading_text = jthis.attr('loading-text') || jthis.data('loading-text');
+			var loading_text = jthis.attr('loading-text') || jthis.attr('data-loading-text');
 			if(status == 'loading') {
 				jthis.prop('disabled', true).addClass('disabled').attr('default-text', jthis.text());
 				jthis.html(loading_text);
@@ -1547,14 +1544,20 @@ $.fn.location = function(href) {
 	});
 };
 
-// 在控件上方提示错误信息，如果为手机版，则调用 toast
+// 在控件上方提示错误信息：有 .invalid-feedback 时写入文本，否则用 tooltip 显示
 $.fn.alert = function(message) {
-	var jthis = $(this);
-	jpthis = jthis.parent('.form-group');
-	jpthis.addClass('has-danger');
-	jthis.addClass('form-control-danger');
-	//if(in_mobile) alert(message);
-	jthis.data('title', message).tooltip('show');
+	return this.each(function() {
+		var jthis = $(this);
+		jthis.closest('.form-group').addClass('has-danger');
+		jthis.addClass('form-control-danger is-invalid');
+		var jfeedback = jthis.siblings('.invalid-feedback');
+		if(jfeedback.length) {
+			jfeedback.text(message);
+		} else {
+			// tooltip 标题优先读取 data-original-title，同时设置 title 兼容首次初始化
+			jthis.attr('data-original-title', message).attr('title', message).tooltip('show');
+		}
+	});
 	return this;
 };
 
@@ -1676,7 +1679,11 @@ $.fn.attr_name_index = function(rowid) {
 $.fn.reset = function() {
 	var jform = $(this);
 	jform.find('input[type="submit"]').button('reset');
-	jform.find('input').tooltip('dispose');
+	jform.find('input,textarea,select').tooltip('dispose');
+	jform.find('.is-invalid').removeClass('is-invalid');
+	jform.find('.has-danger').removeClass('has-danger');
+	jform.find('.form-control-danger').removeClass('form-control-danger');
+	jform.find('.invalid-feedback').text('');
 };
 
 // 用来代替 <base href="../" /> 的功能

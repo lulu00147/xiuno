@@ -90,7 +90,6 @@ return array(
 	'update_password'=>'修改密码',
 	
 	'user_login_successfully'=>'登录成功',
-	'user_send_sucessfully'=>'发送成功',
 	'user_create'=>'用户注册',
 	'user_create_sucessfully'=>'用户注册成功',
 	'user_login'=>'用户登录',
@@ -136,6 +135,9 @@ return array(
 	'password_modify_failed' => '密码修改失败',
 	'password_modify_successfully' => '密码修改成功',
 	'data_is_empty' => '数据为空',
+	'gd_extension_required' => 'GD 扩展未加载',
+	'invalid_image_data' => '图片数据无效',
+	'select_file' => '选择文件',
 	'filesize_too_large' => '文件尺寸太大，不能超过 {maxsize}，当前大小：{size}',
 	'directory_create_failed' => '目录创建失败',
 	'write_to_file_failed' => '写入文件失败',

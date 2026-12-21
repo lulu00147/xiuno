@@ -1,12 +1,6 @@
 <?php
 
 function get_env(&$env, &$write) {
-	$env['os']['name'] = lang('os');
-	$env['os']['must'] = TRUE;
-	$env['os']['current'] = PHP_OS;
-	$env['os']['need'] = lang('unix_like');
-	$env['os']['status'] = 1;
-
 	$env['php_version']['name'] = lang('php_version');
 	$env['php_version']['must'] = TRUE;
 	$env['php_version']['current'] = PHP_VERSION;
@@ -18,6 +12,23 @@ function get_env(&$env, &$write) {
 	$env['pdo_sqlite']['current'] = extension_loaded('pdo_sqlite') ? 'On' : 'Off';
 	$env['pdo_sqlite']['need'] = 'On';
 	$env['pdo_sqlite']['status'] = extension_loaded('pdo_sqlite') ? 1 : 0;
+
+	// 必需函数
+	$functions = array(
+		'glob' => 'function_glob_not_exists',
+		'mb_substr' => 'function_mb_substr_not_exists',
+	);
+	foreach($functions as $fn=>$errkey) {
+		$ok = function_exists($fn);
+		$env[$fn] = array(
+			'name' => $fn.'()',
+			'must' => TRUE,
+			'need' => lang('supported'),
+			'current' => $ok ? lang('supported') : lang('not_supported'),
+			'status' => $ok ? 1 : 0,
+			'tip' => $ok ? '' : lang($errkey),
+		);
+	}
 
 	// 目录可写
 	$writedir = array(

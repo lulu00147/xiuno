@@ -100,7 +100,7 @@
 				<ul class="list-unstyled postlist">
 					<?php include _include(APP_PATH.'view/htm/post_list.inc.htm'); ?>
 					
-					<?php if(!empty($user)) { ?>
+					<?php if(!empty($user) && $allowpost) { ?>
 					<li class="post newpost media">
 						<a href="<?php echo url("user-$user[uid]");?>" class="mr-3" tabindex="-1">
 							<img class="avatar-3" src="<?php echo form_esc($user['avatar_url']);?>">

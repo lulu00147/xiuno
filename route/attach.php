@@ -18,7 +18,7 @@ if(empty($action) || $action == 'create') {
 	
 	// hook attach_create_start.php
 	
-	empty($group['allowattach']) AND $gid != 1 AND message(-1, '您无权上传');
+	empty($group['allowattach']) AND $gid != 1 AND message(-1, lang('user_group_insufficient_privilege'));
 	
 	empty($data) AND message(-1, lang('data_is_empty'));
 	$size = strlen($data);
@@ -74,6 +74,7 @@ if(empty($action) || $action == 'create') {
 } elseif($action == 'delete') {
 	
 	user_login_check();
+	$method != 'POST' AND message(-1, lang('method_error'));
 
 	$aid = param(2);
 	
@@ -106,7 +107,7 @@ if(empty($action) || $action == 'create') {
 	
 	// hook attach_delete_end.php
 	
-	message(0, 'delete_successfully');
+	message(0, lang('delete_successfully'));
 	
 } elseif($action == 'download') {
 	

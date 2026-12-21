@@ -39,7 +39,7 @@
 	var uid = <?php echo intval($uid);?>;
 	var gid = <?php echo intval($gid);?>;
 	var csrf_token = <?php echo xn_json_encode(csrf_token());?>;
-	xn.options.water_image_url = '<?php echo form_esc($conf['logo_water_url']);?>';	// 水印图片 / watermark image
+	xn.options.water_image_url = <?php echo xn_json_encode($conf['logo_water_url']);?>;	// 水印图片 / watermark image
 	</script>
 	<script src="<?php echo form_esc($conf['view_url']);?>js/bbs.js"></script>
 	<!--{hook footer_js_after.htm}-->

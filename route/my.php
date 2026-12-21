@@ -91,16 +91,16 @@ if(empty($action)) {
 		$data === FALSE AND message(-1, lang('data_is_empty'));
 		$size = strlen($data);
 		$size > 40000 AND message(-1, lang('filesize_too_large', array('maxsize'=>'40K', 'size'=>$size)));
-		!extension_loaded('gd') AND message(-1, 'GD extension required');
-		getimagesizefromstring($data) === FALSE AND message(-1, 'Invalid image data');
+		!extension_loaded('gd') AND message(-1, lang('gd_extension_required'));
+		getimagesizefromstring($data) === FALSE AND message(-1, lang('invalid_image_data'));
 		$img = imagecreatefromstring($data);
-		$img === FALSE AND message(-1, 'Invalid image data');
+		$img === FALSE AND message(-1, lang('invalid_image_data'));
 		imagesavealpha($img, TRUE);
 		ob_start();
 		$ok = imagepng($img);
 		$png = ob_get_clean();
 		unset($img);
-		(!$ok || $png === '') AND message(-1, 'Invalid image data');
+		(!$ok || $png === '') AND message(-1, lang('invalid_image_data'));
 		
 		$filename = "$uid.png";
 		$dir = substr(sprintf("%09d", $uid), 0, 3).'/';

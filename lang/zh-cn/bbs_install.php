@@ -18,14 +18,13 @@ return array(
 	'current' => '当前',
 	'check_result' => '检测结果',
 	'passed' => '通过',
-	'not_passed' => '通过',
+	'not_passed' => '未通过',
 	'not_the_best' => '不是最理想的环境',
 	'dir_writable_check' => '目录 / 文件 权限检测',
 	'writable' => '可写',
 	'unwritable' => '不可写',
 	'check_again' => '重新检测',
 	'os' => '操作系统',
-	'unix_like' => '类 UNIX',
 	'php_version' => 'PHP 版本',
 	'pdo_sqlite' => 'PDO SQLite 扩展',
 	
@@ -49,7 +48,6 @@ Xiuno BBS 4.0 采用 MIT 协议发布，您可以自由修改、派生版本、�
 	'install_title' => 'Xiuno BBS 4.0 安装向导',
 	'install_guide' => '安装向导',
 	
-	'function_check' => '函数依赖检查',
 	'supported' => '支持',
 	'not_supported' => '不支持',
 	'function_glob_not_exists' => '后台插件功能依赖该函数，请配置 php.ini，设置 disabled_functions = ; 去除对该函数的限制',

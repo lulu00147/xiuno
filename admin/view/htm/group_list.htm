@@ -22,7 +22,7 @@
 									<th class="text-center"><?php echo lang('edit');?></th>
 									<th class="text-center"><?php echo lang('delete');?></th>
 								</tr>
-							<thead>
+							</thead>
 							<tbody>
 								<?php foreach($grouplist as $_gid=>$_group) { ?>
 								<tr align="center" rowid="<?php echo intval($_gid); ?>">
@@ -78,7 +78,6 @@ jform.on('submit', function(){
 
 // 编辑
 var jarrlist = $('.arrlist');
-var jedit = $('a.row_edit');
 jarrlist.on('click', 'a.row_edit', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');
@@ -87,7 +86,6 @@ jarrlist.on('click', 'a.row_edit', function() {
 });
 
 // 删除
-var jdelete = $('a.row_delete');
 jarrlist.on('click', 'a.row_delete', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');

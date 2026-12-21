@@ -52,11 +52,11 @@ if(empty($action) || $action == 'list') {
 	
 	$cond = array();
 	$cond['fid'] = $fid;
-	$cond['create_date_start'] = strtotime(param('create_date_start'));
+	$cond['create_date_start'] = intval(strtotime((string)param('create_date_start')));
 	$create_date_end = param('create_date_end');
-	$cond['create_date_end'] = $create_date_end ? strtotime($create_date_end) : 0;
+	$cond['create_date_end'] = $create_date_end ? intval(strtotime($create_date_end)) : 0;
 	// 日期控件只提交到天，结束日期按当天 23:59:59 处理
-	if($create_date_end && strpos($create_date_end, ':') === FALSE) {
+	if($cond['create_date_end'] && strpos($create_date_end, ':') === FALSE) {
 		$cond['create_date_end'] += 86399;
 	}
 	$cond['uid'] = $_uid;
@@ -66,7 +66,7 @@ if(empty($action) || $action == 'list') {
 	$cond['page'] = param('page', 1);
 	
 	$page = $cond['page'];
-	$threads = $cond['fid'] ? $forumlist[$fid]['threads'] : $runtime['threads'];
+	$threads = $fid ? ($forumlist[$fid]['threads'] ?? 0) : $runtime['threads'];
 	$totalpage = ceil($threads / $pagesize);
 	
 	// hook admin_thread_scan_start.php

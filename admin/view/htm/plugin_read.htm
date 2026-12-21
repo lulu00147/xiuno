@@ -31,14 +31,14 @@
 					<a role="button" class="btn btn-primary setting" href="<?php echo url("plugin-setting-$dir"); ?>"><?php echo lang('setting'); ?></a>
 					<?php } ?>
 					<?php if(!$plugin['installed']) { ?>
-					<a role="button" class="btn btn-primary install" href="<?php echo url("plugin-install-$dir"); ?>"><?php echo lang('install'); ?></a>
+					<a role="button" class="btn btn-primary install" href="<?php echo url("plugin-install-$dir"); ?>" data-post="1"><?php echo lang('install'); ?></a>
 					<?php } else { ?>
 					<?php if($plugin['enable']) { ?>
-					<a role="button" class="btn btn-secondary disable" href="<?php echo url("plugin-disable-$dir"); ?>"><?php echo lang('disable'); ?></a>
+					<a role="button" class="btn btn-secondary disable" href="<?php echo url("plugin-disable-$dir"); ?>" data-post="1"><?php echo lang('disable'); ?></a>
 					<?php } else { ?>
-					<a role="button" class="btn btn-secondary enable" href="<?php echo url("plugin-enable-$dir"); ?>"><?php echo lang('enable'); ?></a>
+					<a role="button" class="btn btn-secondary enable" href="<?php echo url("plugin-enable-$dir"); ?>" data-post="1"><?php echo lang('enable'); ?></a>
 					<?php } ?>
-					<a role="button" class="btn btn-danger unstall confirm" data-confirm-text="<?php echo form_esc(lang('plugin_unstall_confirm_tips', array('name'=>$plugin['name']))); ?>" href="<?php echo url("plugin-unstall-$dir"); ?>"><?php echo lang('unstall'); ?></a>
+					<a role="button" class="btn btn-danger unstall confirm" data-method="post" data-confirm-text="<?php echo form_esc(lang('plugin_unstall_confirm_tips', array('name'=>$plugin['name']))); ?>" href="<?php echo url("plugin-unstall-$dir"); ?>"><?php echo lang('unstall'); ?></a>
 					<?php } ?>
 				</p>
 			</div>

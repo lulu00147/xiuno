@@ -25,7 +25,6 @@ return array(
 	'unwritable' => 'Unwritable',
 	'check_again' => 'Check Again',
 	'os' => 'OS',
-	'unix_like' => 'UNIX Like',
 	'php_version' => 'PHP Version',
 	'pdo_sqlite' => 'PDO SQLite extension',
 	
@@ -48,7 +47,6 @@ BBS Xiuno 4 using the MIT agreement, you can freely modify, derived version, com
 	'install_guide' => 'Installation Wizard',
 
 	
-	'function_check' => 'Function dependency check',
 	'supported' => 'Supported',
 	'not_supported' => 'Not Supported',
 	'function_glob_not_exists' => 'Plugin install dependent on it, please setting php.ini, set disabled_functions = ; Lifting restrictions on this function',

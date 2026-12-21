@@ -173,7 +173,7 @@ if(empty($action) || $action == 'list') {
 
 } elseif($action == 'delete') {
 
-	if($method != 'POST') message(-1, 'Method Error.');
+	if($method != 'POST') message(-1, lang('method_error'));
 
 	$_uid = param('uid', 0);
 	

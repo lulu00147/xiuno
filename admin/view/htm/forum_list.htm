@@ -20,7 +20,7 @@
 									<th width="100" class="text-center"><?php echo lang('forum_edit');?></th>
 									<th width="100" class="text-center"><?php echo lang('forum_delete');?></th>
 								</tr>
-							<thead>
+							</thead>
 							<tbody>
 								<?php foreach($forumlist as $_fid=>$_forum) { ?>
 								<tr align="center" rowid="<?php echo intval($_fid); ?>">
@@ -88,7 +88,6 @@ jform.on('submit', function(){
 
 // 编辑
 var jarrlist = $('.arrlist');
-var jedit = $('a.row_edit');
 jarrlist.on('click', 'a.row_edit', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');
@@ -97,7 +96,6 @@ jarrlist.on('click', 'a.row_edit', function() {
 });
 
 // 删除
-var jdelete = $('a.row_delete');
 jarrlist.on('click', 'a.row_delete', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');

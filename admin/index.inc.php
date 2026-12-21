@@ -4,21 +4,18 @@
 
 // hook admin_index_menu_after.php
 
-// 只允许管理员登陆后台
-// Only allow administrators to log in the background
+// 只允许管理员访问后台
+// Only allow administrators to access admin panel
 
 // 对于越权访问，可以默认为黑客企图，不用友好提示。
 // For unauthorized access, can default to the hacking attempt, without a friendly reminder.
-if(DEBUG < 3) {
-	// 管理组检查 / check admin group
-	if($gid != 1) {
-		cookie_clear('bbs_sid');
-		http_location(url('../user-login'));
-	}
-	
-	// 管理员令牌检查 / check admin token
-	admin_token_check();
+if($gid != 1) {
+	cookie_clear('bbs_sid');
+	http_location(url('../user-login'));
 }
+
+// 管理员令牌检查 / check admin token
+admin_token_check();
 
 $route = param(0, 'index');
 

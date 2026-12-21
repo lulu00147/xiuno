@@ -63,6 +63,16 @@ function e2e_token(string $html, string $name = 'token'): string {
 	return '';
 }
 
+function e2e_cli(array $phpcmd, array $args): array {
+	$proc = proc_open(array_merge($phpcmd, $args), array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
+	if(!is_resource($proc)) return array(255, '', 'proc_open failed');
+	fclose($pipes[0]);
+	$out = stream_get_contents($pipes[1]); fclose($pipes[1]);
+	$err = stream_get_contents($pipes[2]); fclose($pipes[2]);
+	$code = proc_close($proc);
+	return array($code, (string)$out, (string)$err);
+}
+
 $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_e2e_'.getmypid().DIRECTORY_SEPARATOR;
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 // 复制运行所需目录（不含测试、运行时与本地配置）
@@ -79,17 +89,17 @@ foreach(glob($root.'/conf/*.php') as $f) {
 foreach(array('index.php', 'index.inc.php', 'model.inc.php') as $f) copy($root.'/'.$f, $tmp.$f);
 
 $extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
-$cmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir);
+$phpcmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir);
 foreach(array('pdo_sqlite', 'mbstring', 'gd', 'openssl', 'curl') as $name) {
 	$file = PHP_OS_FAMILY === 'Windows' ? 'php_'.$name.'.dll' : $name.'.so';
-	is_file($extdir.DIRECTORY_SEPARATOR.$file) AND $cmd = array_merge($cmd, array('-d', 'extension='.$file));
+	is_file($extdir.DIRECTORY_SEPARATOR.$file) AND $phpcmd = array_merge($phpcmd, array('-d', 'extension='.$file));
 }
 // 找一个空闲端口
 $probe = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
 $addr = stream_socket_get_name($probe, FALSE);
 fclose($probe);
 $port = (int)substr($addr, strrpos($addr, ':') + 1);
-$cmd = array_merge($cmd, array('-S', '127.0.0.1:'.$port, '-t', $tmp));
+$cmd = array_merge($phpcmd, array('-S', '127.0.0.1:'.$port, '-t', $tmp));
 $log = $tmp.'server.log';
 $proc = proc_open($cmd, array(0=>array('pipe','r'), 1=>array('file',$log,'a'), 2=>array('file',$log,'a')), $pipes);
 $ready = FALSE;
@@ -212,6 +222,20 @@ $closed = (int)$pdo->query('SELECT closed FROM bbs_thread WHERE tid=1')->fetchCo
 $logcount = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=1 AND action='close'")->fetchColumn();
 ck('版主关闭主题生效并记录日志', is_array($j) && ($j['code'] ?? '') === '0' && $closed === 1 && $logcount === 1);
 $pdo = NULL;
+
+// 5c. CLI 工具不受运行级别/会话限制：重置密码与远程图片本地化脚本
+list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/resetpw.php', 'user1', 'ResetPass!2026'));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$hash = (string)$pdo->query("SELECT password FROM bbs_user WHERE username='user1'")->fetchColumn();
+ck('CLI resetpw 在 runlevel=3 下可执行', $rc === 0 && str_contains($out, 'ResetPass!2026') && password_verify('ResetPass!2026', $hash));
+$pdo = NULL;
+list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/save_remote_image.php', '1'));
+ck('CLI save_remote_image 可执行', $rc === 0 && str_contains($out, '已处理 1 篇帖子'));
+
+// 5d. 插件写操作拒绝 GET
+list($code, $body) = e2e_req('GET', $base.'/admin/index.php?plugin-enable-nonexistent.htm', null, TRUE);
+$j = json_decode($body, TRUE);
+ck('后台插件写操作拒绝 GET', is_array($j) && ($j['code'] ?? '') === '-1');
 
 // 6. 后台各列表页可正常渲染（模板变量与转义回归）
 $admin_pages = array(

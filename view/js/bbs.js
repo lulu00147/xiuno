@@ -57,6 +57,19 @@ $('a.confirm').on('click', function() {
 	return false;
 });
 
+// 无确认的 POST 链接 / POST link without confirm
+$('a[data-post]').on('click', function() {
+	var jthis = $(this);
+	$.xpost(jthis.attr('href'), function(code, message) {
+		if(code == 0) {
+			window.location.reload();
+		} else {
+			alert(message);
+		}
+	});
+	return false;
+});
+
 // 选中所有 / check all
 // <input class="checkall" data-target=".tid" />
 $('input.checkall').on('click', function() {

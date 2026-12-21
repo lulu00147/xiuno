@@ -90,7 +90,6 @@ return array(
 	'update_password'=>'Update Password',
 	
 	'user_login_successfully'=>'Login Sucessfully',
-	'user_send_sucessfully'=>'Send Sucessfully',
 	'user_create'=>'Create User',
 	'user_create_sucessfully'=>'Create user sucessfully',
 	'user_login'=>'User Login',
@@ -136,6 +135,9 @@ return array(
 	'password_modify_failed' => 'Password modification failed',
 	'password_modify_successfully' => 'Password modification success',
 	'data_is_empty' => 'Data is empty',
+	'gd_extension_required' => 'GD extension required',
+	'invalid_image_data' => 'Invalid image data',
+	'select_file' => 'Select file',
 	'filesize_too_large' => 'File size is too large, can not be more than {maxsize}, current size：{size}',
 	'directory_create_failed' => 'Create directory  failed',
 	'write_to_file_failed' => 'Write directory  failed',
