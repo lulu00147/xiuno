@@ -86,19 +86,19 @@ function forum_access_find_by_fid($fid) {
 	return $accesslist;
 }
 
+// 单版块权限判定（纯函数，不依赖全局状态）：开启 accesson 时以版块授权表为准，且组级权限不得为禁止
+function forum_access_check($forum, $group, $gid, $access) {
+	if($gid == 1) return TRUE;
+	if(empty($forum['accesson'])) return !empty($group[$access]);
+	return (!isset($group[$access]) || $group[$access]) && !empty($forum['accesslist'][$gid][$access]);
+}
+
 // 普通用户权限判断: allowread, allowthread, allowpost, allowattach, allowdown
 function forum_access_user($fid, $gid, $access) {
 	// hook model_forum_access_user_start.php
 	global $grouplist, $forumlist;
 	if(empty($forumlist[$fid])) return FALSE;
-	if($gid == 1) return TRUE;
-	$group = $grouplist[$gid] ?? array();
-	$forum = $forumlist[$fid];
-	if($forum['accesson']) {
-		$r = (!isset($group[$access]) || $group[$access]) && !empty($forum['accesslist'][$gid][$access]);
-	} else {
-		$r = !empty($group[$access]);
-	}
+	$r = forum_access_check($forumlist[$fid], $grouplist[$gid] ?? array(), $gid, $access);
 	// hook model_forum_access_user_end.php
 	return $r;
 }

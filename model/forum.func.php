@@ -147,12 +147,14 @@ function forum_list_cache_delete() {
 
 // 对 $forumlist 权限过滤，查看权限没有，则隐藏
 function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
+	global $grouplist;
 	if(empty($forumlist)) return array();
 	if($gid == 1) return $forumlist;
+	$group = $grouplist[$gid] ?? array();
 	$forumlist_filter = $forumlist;
 	// hook model_forum_list_access_filter_start.php
 	foreach($forumlist_filter as $fid=>$forum) {
-		if(forum_access_user($fid, $gid, $allow)) {
+		if(forum_access_check($forum, $group, $gid, $allow)) {
 			unset($forumlist_filter[$fid]['accesslist']);
 		} else {
 			unset($forumlist_filter[$fid]);

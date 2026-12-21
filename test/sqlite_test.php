@@ -43,7 +43,9 @@ ck('busy_timeout = 5000', (int)($bt['timeout'] ?? 0) === 5000);
 // 2. SQLite 安装脚本（事务内执行）
 install_sql_file($root.'/install/install_sqlite.sql');
 $r = $db->sql_find_one("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name LIKE 'bbs_%'");
-ck('安装脚本创建 16 张表', (int)($r['n'] ?? 0) === 16);
+ck('安装脚本创建 14 张表', (int)($r['n'] ?? 0) === 14);
+$r = $db->sql_find_one("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='index' AND name = 'bbs_session_last_date'");
+ck('会话过期清理字段有索引', (int)($r['n'] ?? 0) === 1);
 $r = $db->sql_find_one("SELECT COUNT(*) AS n FROM bbs_group");
 ck('用户组初始化 8 条', (int)($r['n'] ?? 0) === 8);
 $u = db_find_one('user', array('uid' => 1));
@@ -182,6 +184,17 @@ ck('user_read_cache_multi 批量预取并兜底游客', ($g_static_users[1]['uid
 ck('thread_can_reply 关闭主题仅版主以上可回复', thread_can_reply(array('closed'=>0), 0) === TRUE
 	&& thread_can_reply(array('closed'=>1), 0) === FALSE && thread_can_reply(array('closed'=>1), 6) === FALSE
 	&& thread_can_reply(array('closed'=>1), 1) === TRUE && thread_can_reply(array('closed'=>1), 5) === TRUE);
+
+include $root.'/model/forum_access.func.php';
+$f_off = array('accesson'=>0);
+$f_on = array('accesson'=>1, 'accesslist'=>array(101=>array('allowread'=>1)));
+$grp_allow = array('allowread'=>1);
+$grp_deny = array('allowread'=>0);
+ck('forum_access_check 组权限与版块授权', forum_access_check($f_off, $grp_allow, 101, 'allowread') === TRUE
+	&& forum_access_check($f_off, $grp_deny, 101, 'allowread') === FALSE
+	&& forum_access_check($f_on, $grp_allow, 101, 'allowread') === TRUE
+	&& forum_access_check($f_on, $grp_deny, 101, 'allowread') === FALSE
+	&& forum_access_check($f_on, $grp_deny, 1, 'allowread') === TRUE);
 
 $db->close();
 rmdir_recusive($tmp, 0);

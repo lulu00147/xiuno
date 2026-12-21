@@ -101,19 +101,25 @@ function attach_delete($aid) {
 	return $r;
 }
 
+// 删除一批附件记录与磁盘文件，返回成功删除条数
+function attach_delete_list($attachlist) {
+	$deleted = 0;
+	foreach($attachlist as $attach) {
+		$path = attach_path($attach['filename']);
+		is_file($path) AND xn_unlink($path);
+		$r = attach__delete($attach['aid']);
+		$r !== FALSE AND $deleted++;
+	}
+	return $deleted;
+}
+
 function attach_delete_by_pid($pid) {
 	$n = 0;
 	// hook model_attach_delete_by_pid_start.php
 	while(TRUE) {
 		list($attachlist) = attach_find_by_pid($pid);
 		if(empty($attachlist)) break;
-		$deleted = 0;
-		foreach($attachlist as $attach) {
-			$path = attach_path($attach['filename']);
-			is_file($path) AND xn_unlink($path);
-			$r = attach__delete($attach['aid']);
-			$r !== FALSE AND $deleted++;
-		}
+		$deleted = attach_delete_list($attachlist);
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
 	}
@@ -127,13 +133,7 @@ function attach_delete_by_uid($uid) {
 	while(TRUE) {
 		$attachlist = attach__find(array('uid'=>$uid), array(), 1, 1000);
 		if(empty($attachlist)) break;
-		$deleted = 0;
-		foreach($attachlist as $attach) {
-			$path = attach_path($attach['filename']);
-			is_file($path) AND xn_unlink($path);
-			$r = attach__delete($attach['aid']);
-			$r !== FALSE AND $deleted++;
-		}
+		$deleted = attach_delete_list($attachlist);
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
 	}

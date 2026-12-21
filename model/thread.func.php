@@ -138,10 +138,6 @@ function thread_update($tid, $arr) {
 	
 	// hook model_thread_update_start.php
 	
-	if(isset($arr['subject']) && $arr['subject'] != $thread['subject']) {
-		$thread['top'] > 0 AND thread_top_cache_delete();
-	}
-	
 	// 更改 fid, 移动主题，相关资源也需要更新
 	if(isset($arr['fid']) && $arr['fid'] != $thread['fid']) {
 		forum__update($arr['fid'], array('threads+'=>1));
@@ -216,7 +212,6 @@ function thread_delete($tid) {
 	
 	// 删除置顶记录
 	thread_top_delete($tid);
-	thread_top_cache_delete();
 	
 	// 清除相关缓存
 	forum_list_cache_delete();

@@ -335,7 +335,6 @@ function user_safe_info($user) {
 	unset($user['password']);
 	unset($user['email']);
 	unset($user['password_sms']);
-	unset($user['idnumber']);
 	unset($user['realname']);
 	unset($user['qq']);
 	unset($user['mobile']);

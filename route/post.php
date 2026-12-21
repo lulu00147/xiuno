@@ -47,8 +47,6 @@ if($action == 'create') {
 		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
 		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
-		$thread['top'] > 0 AND thread_top_cache_delete();
-		
 		$quotepid = param('quotepid', 0);
 		$quotepost = post__read($quotepid);
 		(!$quotepost || $quotepost['tid'] != $tid) AND $quotepid = 0;

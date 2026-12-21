@@ -49,9 +49,10 @@ function url($url, $extra = array()) {
 }
 
 
-// 检测站点的运行级别
+// 检测站点的运行级别（仅面向 Web 访问；命令行工具不受运行级别限制）
 function check_runlevel() {
 	global $conf, $method, $gid;
+	if(IN_CMD) return;
 	
 	$rules = array(
 		'user'=>array('login', 'create', 'logout', 'synlogin')

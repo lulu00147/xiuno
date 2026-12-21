@@ -31,17 +31,6 @@ function sess_read($sid) {
 		sess_new($sid);
 		return '';
 	}
-	if($arr['bigdata'] == 1) {
-		$arr2 = db_find_one('session_data', array('sid'=>$sid));
-		if(empty($arr2)) {
-			// session_data 行缺失，回退为空数据并修复 bigdata 标记
-			$arr['data'] = '';
-			$arr['bigdata'] = 0;
-			db_update('session', array('sid'=>$sid), array('bigdata'=>0));
-		} else {
-			$arr['data'] = $arr2['data'];
-		}
-	}
 	$g_session = $arr;
 	return $arr['data'];
 }
@@ -57,7 +46,6 @@ function sess_new($sid) {
 		'data'=>'',
 		'ip'=>$longip,
 		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
-		'bigdata'=>0,
 		'version'=>0,
 	);
 	$g_session = $arr;
@@ -86,14 +74,12 @@ function sess_regenerate() {
 		'data'=>'',
 		'ip'=>$longip,
 		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
-		'bigdata'=>0,
 		'version'=>0,
 	);
-	db_delete('session_data', array('sid'=>$sid));
 	$exists = db_find_one('session', array('sid'=>$sid));
 	if($exists) {
-		db_update('session', array('sid'=>$sid), $arr);
 		$arr['version'] = intval($exists['version']);
+		db_update('session', array('sid'=>$sid), $arr);
 	} else {
 		db_insert('session', $arr);
 	}
@@ -118,7 +104,6 @@ function sess_write($sid, $data) {
 		'data'=>$data,
 		'ip'=>$longip,
 		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
-		'bigdata'=>0,
 	);
 	
 	// 开启 session 延迟更新，减轻压力，会导致不重要的数据(useragent,url)显示有些延迟，单位为秒。
@@ -144,34 +129,14 @@ function sess_write($sid, $data) {
 		return FALSE;
 	};
 	
-	$len = strlen($data);
-	if($len <= 255) {
-		$update = array_diff_value($arr, $g_session);
-		$update AND $sess_update($update);
-		if($g_session['bigdata'] == 1) {
-			db_delete('session_data', array('sid'=>$sid));
-		}
-	} else {
-		$arr['data'] = '';
-		$arr['bigdata'] = 1;
-		$update = array_diff_value($arr, $g_session);
-		$update AND $sess_update($update);
-		if($g_session['bigdata'] == 0) {
-			db_replace('session_data', array('sid'=>$sid, 'last_date'=>$time, 'data'=>$data));
-		} else {
-			$arr2 = array('data'=>$data, 'last_date'=>$time);
-			if($session_delay_update_on) unset($arr2['last_date']);
-			$update2 = array_diff_value($arr2, $g_session);
-			$update2 AND db_update('session_data', array('sid'=>$sid), $update2);
-		}
-	}
+	$update = array_diff_value($arr, $g_session);
+	$update AND $sess_update($update);
 	$g_session = array_merge($g_session, $arr);
 	return TRUE;
 }
 
 function sess_destroy($sid) {
 	db_delete('session', array('sid'=>$sid));
-	db_delete('session_data', array('sid'=>$sid));
 	return TRUE;
 }
 
@@ -179,8 +144,7 @@ function sess_gc($maxlifetime) {
 	global $time;
 	$expiry = $time - $maxlifetime;
 	$n = db_delete('session', array('last_date'=>array('<'=>$expiry)));
-	$m = db_delete('session_data', array('last_date'=>array('<'=>$expiry)));
-	return ($n === FALSE || $m === FALSE) ? FALSE : $n + $m;
+	return $n === FALSE ? FALSE : $n;
 }
 
 class xn_session_handler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {

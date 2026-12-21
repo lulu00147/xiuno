@@ -110,6 +110,26 @@ $z->addFromString('sub/a.txt', 'ok');
 $z->close();
 ck('xn_unzip 正常解压', xn_unzip($zipfile2, $tmp.'dest2') === TRUE && file_get_contents($tmp.'dest2/sub/a.txt') === 'ok');
 
+// 7b. http_referer 仅允许站内地址
+$_SERVER['HTTP_HOST'] = 'bbs.test';
+$_SERVER['PHP_SELF'] = '/index.php';
+$_SERVER['HTTPS'] = 'off';
+$_REQUEST = array();
+$referer_cases = array(
+	'http://bbs.test/?thread-1.htm' => 'http://bbs.test/?thread-1.htm',
+	'http://bbs.test/index.php?thread-1.htm' => 'http://bbs.test/index.php?thread-1.htm',
+	'http://bbs.test/thread-1.htm?x=1' => 'http://bbs.test/thread-1.htm?x=1',
+	'?thread-1.htm' => '?thread-1.htm',
+	'https://evil.com/x' => './',
+	'//evil.com/x' => './',
+	'javascript:alert(1)' => './',
+	'http://bbs.test/user-login.htm' => './',
+);
+foreach($referer_cases as $in=>$expect) {
+	$_SERVER['HTTP_REFERER'] = $in;
+	ck('http_referer '.$in, http_referer() === $expect);
+}
+
 // 8. 生产代码不再使用 md5 / XXTEA / addslashes
 $bad = array();
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));

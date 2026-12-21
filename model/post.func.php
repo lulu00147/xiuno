@@ -326,13 +326,14 @@ function post_message_fmt(&$arr, $gid) {
 
 	// 超长内容截取
 	$arr['message'] = xn_substr($arr['message'], 0, 2028000);
+	$doctype = intval($arr['doctype'] ?? 0);
 	
 	// 格式转换: 类型，0: html, 1: txt; 2: markdown; 3: ubb
 	$arr['message_fmt'] = htmlspecialchars($arr['message'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	
 	// 入库的时候进行转换，编辑的时候，自行调取 message, 或者 message_fmt
-	$arr['doctype'] == 0 && $arr['message_fmt'] = ($gid == 1 ? $arr['message'] : xn_html_safe($arr['message']));
-	$arr['doctype'] == 1 && $arr['message_fmt'] = xn_txt_to_html($arr['message']);
+	$doctype == 0 && $arr['message_fmt'] = ($gid == 1 ? $arr['message'] : xn_html_safe($arr['message']));
+	$doctype == 1 && $arr['message_fmt'] = xn_txt_to_html($arr['message']);
 	
 	// hook post_message_fmt_end.php
 	

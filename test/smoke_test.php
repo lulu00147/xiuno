@@ -17,6 +17,8 @@ ck('PHP 8.6.1+', version_compare(PHP_VERSION, '8.6.1', '>='));
 
 $route = xn_url_parse('/thread-create-1.htm');
 ck('xn_url_parse', ($route[0] ?? '') === 'thread' && ($route[1] ?? '') === 'create' && ($route[2] ?? '') === '1');
+$route = xn_url_parse('/admin/index.php');
+ck('xn_url_parse 剥离入口脚本后缀', ($route[0] ?? '') === 'index');
 
 $p = array();
 $sql = db_cond_to_params(array('tid'=>array(2, 3)), $p);

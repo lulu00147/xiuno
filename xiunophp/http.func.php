@@ -168,7 +168,7 @@ function xn_url_parse($request_url) {
 		$behind = '';
 	}
 	
-	if(str_ends_with($front, '.htm')) $front = substr($front, 0, -4);
+	if(str_ends_with($front, '.htm') || str_ends_with($front, '.php')) $front = substr($front, 0, -4);
 	$r = $front !== '' ? explode('-', $front) : array();
 	
 	$arr1 = $arr2 = array();

@@ -167,15 +167,6 @@ CREATE TABLE bbs_mythread (
   PRIMARY KEY (uid, tid)
 );
 
-DROP TABLE IF EXISTS bbs_mypost;
-CREATE TABLE bbs_mypost (
-  uid INTEGER NOT NULL DEFAULT 0,
-  tid INTEGER NOT NULL DEFAULT 0,
-  pid INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (uid, pid)
-);
-CREATE INDEX bbs_mypost_tid ON bbs_mypost(tid);
-
 DROP TABLE IF EXISTS bbs_session;
 CREATE TABLE bbs_session (
   sid TEXT NOT NULL PRIMARY KEY,
@@ -185,20 +176,13 @@ CREATE TABLE bbs_session (
   ip INTEGER NOT NULL DEFAULT 0,
   useragent TEXT NOT NULL DEFAULT '',
   data TEXT NOT NULL DEFAULT '',
-  bigdata INTEGER NOT NULL DEFAULT 0,
   last_date INTEGER NOT NULL DEFAULT 0,
   version INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX bbs_session_ip ON bbs_session(ip);
 CREATE INDEX bbs_session_fid ON bbs_session(fid);
 CREATE INDEX bbs_session_uid_last_date ON bbs_session(uid, last_date);
-
-DROP TABLE IF EXISTS bbs_session_data;
-CREATE TABLE bbs_session_data (
-  sid TEXT NOT NULL PRIMARY KEY,
-  last_date INTEGER NOT NULL DEFAULT 0,
-  data TEXT NOT NULL DEFAULT ''
-);
+CREATE INDEX bbs_session_last_date ON bbs_session(last_date);
 
 DROP TABLE IF EXISTS bbs_modlog;
 CREATE TABLE bbs_modlog (

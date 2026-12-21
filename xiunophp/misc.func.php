@@ -439,7 +439,7 @@ function http_location($url) {
 	exit;
 }
 
-// 获取 referer
+// 获取 referer（仅保留站内地址，支持相对路径与本站绝对地址）
 function http_referer() {
 	$len = strlen(http_url_path());
 	$referer = param('referer', '');
@@ -448,16 +448,18 @@ function http_referer() {
 	$referer = str_replace("'", '', (string)$referer); // 单引号会截断模板中的 JS 字符串，导致 XSS
 	// 只有以本站地址开头时才截取，否则按完整地址过滤，防止短地址或外部地址绕过
 	$referer2 = strpos($referer, http_url_path()) === 0 ? substr($referer, $len) : $referer;
-	// 禁止 //host 形式的协议相对地址，浏览器会把它当成外部站点
-	substr($referer2, 0, 2) == '//' AND $referer = './';
-	if(strpos($referer, url('user-login')) !== FALSE || strpos($referer, url('user-logout')) !== FALSE || strpos($referer, url('user-create')) !== FALSE) {
-		$referer = './';
+	// 安全过滤：禁止协议相对地址与外部地址，只允许站内相对路径/本站绝对地址；登录相关页不作为回跳目标
+	$valid = substr($referer2, 0, 2) !== '//'
+		&& preg_match('#^[\w\-/]*(?:\.(?:htm|php))?(?:\?[\w\-=.%\#&/+]*)?$#', $referer2);
+	if($valid) {
+		foreach(array('user-login', 'user-logout', 'user-create') as $r) {
+			if(strpos($referer, url($r)) !== FALSE || strpos($referer, $r.'.htm') !== FALSE) {
+				$valid = FALSE;
+				break;
+			}
+		}
 	}
-	// 安全过滤，只支持站内跳转，不允许跳到外部，否则可能会被 XSS
-	if(!preg_match('#^\\??[\w\-/]+\.htm(?:[?&][\w\-=.%\#&]*)?$#', $referer2) && !preg_match('#^[\w\/]*$#', $referer2)) {
-		$referer = './';
-	}
-	return $referer;
+	return $valid ? $referer : './';
 }
 
 // 无 Notice 方式的获取超级全局变量中的 key

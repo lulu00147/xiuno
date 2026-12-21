@@ -4,13 +4,16 @@
 
 // hook index_inc_start.php
 
-$sid = sess_start();
-
 // 语言 / Language
 $_SERVER['lang'] = $lang = include _include(APP_PATH."lang/$conf[lang]/bbs.php");
 
-// 写请求统一校验 CSRF Token
-csrf_check() OR message(-1, lang('csrf_token_invalid'));
+// CLI 工具共用同一入口引导，但不启动会话、不做 CSRF 校验
+$sid = '';
+if(!IN_CMD) {
+	$sid = sess_start();
+	// 写请求统一校验 CSRF Token
+	csrf_check() OR message(-1, lang('csrf_token_invalid'));
+}
 
 // 用户组 / Group
 $grouplist = group_list_cache();

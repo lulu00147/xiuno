@@ -75,6 +75,9 @@ ck('缓存/kv 共用 db_upsert 且无 db_create 别名', str_contains($dbSrc, 'f
 	&& !str_contains(file_get_contents($root.'/xiunophp/cache_db.class.php'), 'ON CONFLICT') && !str_contains(file_get_contents($root.'/model/kv.func.php'), 'ON CONFLICT'));
 $installSqlite = file_get_contents($root.'/install/install_sqlite.sql');
 ck('SQLite 安装脚本存在且无 MySQL DDL', str_contains($installSqlite, 'CREATE TABLE bbs_thread') && !str_contains($installSqlite, 'ENGINE='));
+ck('安装脚本无 mypost/session_data 死表且会话清理有索引', !str_contains($installSqlite, 'bbs_mypost') && !str_contains($installSqlite, 'bbs_session_data') && str_contains($installSqlite, 'bbs_session_last_date'));
+ck('死置顶缓存逻辑已移除', !str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete')
+	&& !str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete'));
 
 // ---- 代码态 @ 抑制符为 0（token 级，排除注释与字符串）----
 $suppressed = 0;
