@@ -52,7 +52,8 @@ $runtime = runtime_init();
 // 检测站点运行级别 / restricted access
 check_runlevel();
 
-$route = param(0, 'index');
+$route = param_word(0);
+$route === '' AND $route = 'index';
 
 // hook index_inc_route_before.php
 

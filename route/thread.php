@@ -82,7 +82,7 @@ if($action == 'create') {
 	// thread-{tid}-{page}-{keyword}.htm
 	$tid = param(1, 0);
 	$page = max(1, param(2, 1));
-	$keyword = param(3);
+	$keyword = xn_urldecode(param(3));
 	$pagesize = $conf['postlist_pagesize'];
 	
 	// hook thread_info_start.php
@@ -114,7 +114,7 @@ if($action == 'create') {
 	$thread['subject_highlight'] = '';
 	if($keyword) {
 		$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
-		$keywordurl = "-$keyword";
+		$keywordurl = '-'.xn_urlencode($keyword);
 	}
 	$allowpost = forum_access_user($fid, $gid, 'allowpost') ? 1 : 0;
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate') ? 1 : 0;

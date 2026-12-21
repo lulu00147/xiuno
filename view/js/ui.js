@@ -225,7 +225,13 @@ $.fn.prop = function(name, value) {
 $.fn.data = function(key, value) {
 	var name = 'data-' + String(key).replace(/[A-Z]/g, function(m) { return '-' + m.toLowerCase(); });
 	if(arguments.length > 1) {
-		return this.each(function() { this.setAttribute(name, value); });
+		return this.each(function() {
+			if(value === null || value === undefined) {
+				this.removeAttribute(name);
+			} else {
+				this.setAttribute(name, typeof value === 'object' ? JSON.stringify(value) : String(value));
+			}
+		});
 	}
 	var el = this[0];
 	if(!el) return undefined;
@@ -536,13 +542,14 @@ $.fn.off = function(types, selector, handler) {
 	});
 };
 $.fn.trigger = function(type) {
+	var name = String(type).split('.')[0];
 	return this.each(function() {
 		if(!this.dispatchEvent) return;
-		if(type === 'click' && this.click) {
+		if(name === 'click' && this.click) {
 			this.click();
 			return;
 		}
-		this.dispatchEvent(new Event(type, {bubbles: true, cancelable: true}));
+		this.dispatchEvent(new Event(name, {bubbles: true, cancelable: true}));
 	});
 };
 $.fn.focus = function() {

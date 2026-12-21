@@ -17,7 +17,8 @@ if($gid != 1) {
 // 管理员令牌检查 / check admin token
 admin_token_check();
 
-$route = param(0, 'index');
+$route = param_word(0);
+$route === '' AND $route = 'index';
 
 switch ($route) {
 	// hook admin_index_route_case_start.php

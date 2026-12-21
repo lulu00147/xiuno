@@ -30,8 +30,8 @@
 									<td><input type="text" class="form-control" name="name[<?php echo intval($_gid);?>]" value="<?php echo form_esc($_group['name']); ?>" placeholder="<?php echo lang('group_name');?>" /></td>
 									<td><input type="text" class="form-control" name="creditsfrom[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['creditsfrom']); ?>" placeholder="<?php echo lang('group_credits_from');?>"/></td>
 									<td><input type="text" class="form-control" name="creditsto[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['creditsto']); ?>" placeholder="<?php echo lang('group_credits_to');?>"  /></td>
-									<td><a class="btn row_edit" role="btn"><?php echo lang('edit');?></a></td>
-									<td><?php if(!in_array($_gid, $system_group)) { ?><a class="btn row_delete" role="btn"><?php echo lang('delete');?></a><?php } ?></td>
+									<td><a class="btn row_edit" role="button" tabindex="0"><?php echo lang('edit');?></a></td>
+									<td><?php if(!in_array($_gid, $system_group)) { ?><a class="btn row_delete" role="button" tabindex="0"><?php echo lang('delete');?></a><?php } ?></td>
 								</tr>
 								<?php } ?>
 							</tbody>

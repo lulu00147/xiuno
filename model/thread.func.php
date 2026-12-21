@@ -12,8 +12,10 @@ function thread__create($arr) {
 }
 
 function thread__update($tid, $arr) {
+	global $g_thread_cache;
 	// hook model_thread__update_start.php
 	$r = db_update('thread', array('tid'=>$tid), $arr);
+	unset($g_thread_cache[$tid]);
 	// hook model_thread__update_end.php
 	return $r;
 }
@@ -26,8 +28,10 @@ function thread__read($tid) {
 }
 
 function thread__delete($tid) {
+	global $g_thread_cache;
 	// hook model_thread__delete_start.php
 	$r = db_delete('thread', array('tid'=>$tid));
+	unset($g_thread_cache[$tid]);
 	// hook model_thread__delete_end.php
 	return $r;
 }

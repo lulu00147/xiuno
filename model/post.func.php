@@ -20,8 +20,10 @@ function post__create($arr, $gid) {
 }
 
 function post__update($pid, $arr) {
+	global $g_post_cache;
 	// hook model_post__update_start.php
 	$r = db_update('post', array('pid'=>$pid), $arr);
+	unset($g_post_cache[$pid]);
 	// hook model_post__update_end.php
 	return $r;
 }
@@ -34,8 +36,10 @@ function post__read($pid) {
 }
 
 function post__delete($pid) {
+	global $g_post_cache;
 	// hook model_post__delete_start.php
 	$r = db_delete('post', array('pid'=>$pid));
+	unset($g_post_cache[$pid]);
 	// hook model_post__delete_end.php
 	return $r;
 }

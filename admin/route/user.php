@@ -64,6 +64,7 @@ if(empty($action) || $action == 'list') {
 		$username = param('username', '');
 		$password = param('password', '');
 		$_gid = param('_gid', 0);
+		isset($grouplist[$_gid]) OR message('_gid', lang('group_not_exists'));
 		
 		// hook admin_user_create_post_start.php
 		
@@ -128,6 +129,8 @@ if(empty($action) || $action == 'list') {
 		$username = param('username', '');
 		$password = param('password', '');
 		$_gid = param('_gid', 0);
+		isset($grouplist[$_gid]) OR message('_gid', lang('group_not_exists'));
+		($_uid == 1 && $_gid != 1) AND message('_gid', lang('user_admin_cant_be_deleted'));
 		
 		// hook admin_user_update_post_start.php
 		
@@ -137,7 +140,7 @@ if(empty($action) || $action == 'list') {
 		empty($username) AND message('username', lang('please_input_username'));
 		!is_username($username, $err) AND message('username', $err);
 		
-		$email AND !is_email($email, $err) AND message(2, $err);
+		$email AND !is_email($email, $err) AND message('email', $err);
 		if($email AND $old['email'] != $email) {
 			$_user = user_read_by_email($email);
 			$_user AND $_user['uid'] != $_uid AND message('email', lang('email_already_exists'));

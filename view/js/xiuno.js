@@ -19,11 +19,16 @@ xn.htmlspecialchars = function(s) {
 xn.urlencode = function(s) {
 	s = encodeURIComponent(s);
 	return s.replace(/_/g, '%5f').replace(/-/g, '%2d').replace(/\./g, '%2e').replace(/~/g, '%7e')
-		.replace(/!/g, '%21').replace(/\*/g, '%2a').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/%/g, '_');
+		.replace(/!/g, '%21').replace(/\*/g, '%2a').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27').replace(/%/g, '_');
 };
 
 xn.urldecode = function(s) {
-	return decodeURIComponent(String(s).replace(/_/g, '%'));
+	var raw = String(s);
+	try {
+		return decodeURIComponent(raw.replace(/_/g, '%'));
+	} catch(e) {
+		return raw;
+	}
 };
 
 xn.strtolower = function(s) {
@@ -43,7 +48,7 @@ xn.empty = function(s) {
 };
 
 xn.is_number = function(v) {
-	return typeof v === 'number' || /^\d+$/.test(v);
+	return typeof v === 'number' ? isFinite(v) : /^-?\d+$/.test(v);
 };
 
 // 模拟服务端 url() 函数：u 如 'thread-1'，按 url_rewrite_on 生成 0/1/2/3 四种形式

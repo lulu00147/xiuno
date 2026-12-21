@@ -137,11 +137,8 @@ function forum_list_cache() {
 }
 
 function forum_list_cache_delete() {
-	static $deleted = FALSE;
-	if($deleted) return;
 	// hook model_forum_list_cache_delete_start.php
 	cache_delete('forumlist');
-	$deleted = TRUE;
 	// hook model_forum_list_cache_delete_end.php
 }
 

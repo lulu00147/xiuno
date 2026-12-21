@@ -9,7 +9,7 @@
 			<div class="card-header">
 				<ul class="nav nav-tabs card-header-tabs">
 					<li class="nav-item">
-						<a class="nav-link <?php echo $active == 'default' ? 'active' : '';?>" href="./<?php echo url("$route");?>"><?php echo lang('new_thread');?></a>
+						<a class="nav-link <?php echo $active == 'default' ? 'active' : '';?>" href="./<?php echo form_esc(url("$route"));?>"><?php echo lang('new_thread');?></a>
 					</li>
 					<!--{hook index_thread_list_nav_item_after.htm}-->
 				</ul>

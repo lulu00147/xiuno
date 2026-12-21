@@ -27,8 +27,7 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'install');
 	plugin_lock_start();
 	plugin_install($dir);
-	$installfile = plugin_script_path($dir, 'install');
-	$installfile AND include $installfile;
+	plugin_script_run($dir, 'install');
 	plugin_lock_end();
 	
 	// 卸载同类插件，防止安装类似插件
@@ -48,8 +47,7 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'unstall');
 	plugin_lock_start();
 	plugin_unstall($dir);
-	$unstallfile = plugin_script_path($dir, 'unstall');
-	$unstallfile AND include $unstallfile;
+	plugin_script_run($dir, 'unstall');
 	plugin_lock_end();
 	message(0, jump(lang('plugin_unstall_sucessfully', array('name'=>$name, 'dir'=>"plugin/$dir")), http_referer(), 5));
 
@@ -74,9 +72,7 @@ if($action === 'read') {
 } elseif($action === 'setting') {
 
 	$dir = param_word(2);
-	$settingfile = plugin_script_path($dir, 'setting');
-	$settingfile OR message(-1, lang('plugin_not_exists'));
-	include $settingfile;
+	plugin_script_run($dir, 'setting') OR message(-1, lang('plugin_not_exists'));
 
 } else {
 
@@ -124,12 +120,14 @@ function plugin_check_exists($dir) {
 	!isset($plugins[$dir]) AND message(-1, lang('plugin_not_exists'));
 }
 
-// 插件脚本路径统一校验：目录须为已登记插件，脚本名限定白名单
-function plugin_script_path($dir, $script) {
+// 插件脚本执行统一校验：目录须为已登记插件，脚本名限定白名单
+function plugin_script_run($dir, $script) {
 	!in_array($script, array('install', 'unstall', 'setting'), TRUE) AND message(-1, lang('plugin_not_exists'));
 	plugin_check_exists($dir);
 	$file = APP_PATH."plugin/$dir/$script.php";
-	return is_file($file) ? plugin_include($file) : '';
+	if(!is_file($file)) return FALSE;
+	include plugin_include($file);
+	return TRUE;
 }
 
 function plugin_lock_start() {

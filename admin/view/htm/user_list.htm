@@ -12,13 +12,13 @@
 
 <div class="row">
 	<div class="col-md-2 mb-3">
-		<select id="srchtype" value="<?php echo form_esc($srchtype); ?>" class="form-control">
+		<select id="srchtype" class="form-control">
 			<option value=""><?php echo lang('search_type');?></option>
-			<option value="uid"><?php echo lang('uid');?>：</option>
-			<option value="username" selected><?php echo lang('username');?>：</option>
-			<option value="email"><?php echo lang('email');?>：</option>
-			<option value="gid"><?php echo lang('user_group');?>：</option>
-			<option value="create_ip"><?php echo lang('create_ip');?>：</option>
+			<option value="uid"<?php echo $srchtype == 'uid' ? ' selected' : '';?>><?php echo lang('uid');?>：</option>
+			<option value="username"<?php echo $srchtype == 'username' ? ' selected' : '';?>><?php echo lang('username');?>：</option>
+			<option value="email"<?php echo $srchtype == 'email' ? ' selected' : '';?>><?php echo lang('email');?>：</option>
+			<option value="gid"<?php echo $srchtype == 'gid' ? ' selected' : '';?>><?php echo lang('user_group');?>：</option>
+			<option value="create_ip"<?php echo $srchtype == 'create_ip' ? ' selected' : '';?>><?php echo lang('create_ip');?>：</option>
 			<!--{hook admin_user_list_option_create_ip_after.htm}-->
 		</select>
 	</div>
@@ -84,7 +84,6 @@ var jsearch = $("#search");
 var jsrchtype = $("#srchtype");
 var jkeyword = $('#keyword');
 var juserlist = $('#userlist');
-jsrchtype.val(jsrchtype.attr('value'));
 
 jsearch.on('click', function(){
 	var srchtype = jsrchtype.val();

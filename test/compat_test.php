@@ -118,6 +118,31 @@ $bbsJs = file_get_contents($root.'/view/js/bbs.js');
 ck('删除首帖跳转携带版块号', str_contains($threadTpl, 'data-fid="') && str_contains($bbsJs, "jthis.data('fid')"));
 
 $pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
+ck('入口路由参数白名单过滤', str_contains(file_get_contents($root.'/index.inc.php'), 'param_word(0)')
+	&& str_contains(file_get_contents($root.'/admin/index.inc.php'), 'param_word(0)'));
+ck('后台模板输出完整 DOCTYPE', str_contains(file_get_contents($root.'/admin/view/htm/header.inc.htm'), '<!DOCTYPE html>'));
+$threadRoute = file_get_contents($root.'/route/thread.php');
+ck('主题关键词分页链接编解码一致', str_contains($threadRoute, 'xn_urldecode(param(3))') && str_contains($threadRoute, "xn_urlencode(\$keyword)"));
+ck('缓存删除无请求级静态短路', !str_contains(file_get_contents($root.'/model/forum.func.php'), 'static $deleted'));
+ck('后台模板无遗留错误类名/角色', !str_contains(file_get_contents($root.'/admin/view/htm/forum_update.htm'), 'ccustom-checkbox')
+	&& !str_contains(file_get_contents($root.'/admin/view/htm/forum_update.htm'), 'c-checkbox')
+	&& !str_contains(file_get_contents($root.'/admin/view/htm/group_list.htm'), 'role="btn"'));
+ck('前端数字判定接受负错误码', str_contains(file_get_contents($root.'/view/js/xiuno.js'), '/^-?\\d+$/'));
+ck('前端编码单引号与服务端一致', str_contains(file_get_contents($root.'/view/js/xiuno.js'), ".replace(/'/g, '%27')"));
+ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
+ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
+	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")
+	&& !str_contains(file_get_contents($root.'/admin/route/user.php'), "message(2, \$err)"));
+$pluginBlock = file_get_contents($root.'/admin/route/plugin.php');
+ck('插件脚本执行统一校验且无变量 include', str_contains($pluginBlock, 'include plugin_include($file)')
+	&& !str_contains($pluginBlock, 'include $installfile') && !str_contains($pluginBlock, 'include $unstallfile')
+	&& !str_contains($pluginBlock, 'include $settingfile'));
+$threadModel = file_get_contents($root.'/model/thread.func.php');
+$postModel = file_get_contents($root.'/model/post.func.php');
+$userModel = file_get_contents($root.'/model/user.func.php');
+ck('写操作即时失效请求级缓存', substr_count($threadModel, 'unset($g_thread_cache[$tid])') >= 2
+	&& substr_count($postModel, 'unset($g_post_cache[$pid])') >= 2
+	&& substr_count($userModel, 'unset($g_static_users[$uid])') >= 2);
 ck('插件校验先于加锁', strpos($pluginRoute, 'plugin_action_check($dir') < strpos($pluginRoute, 'plugin_lock_start();'));
 
 $langZh = include $root.'/lang/zh-cn/bbs_install.php';
@@ -171,6 +196,7 @@ preg_match('/\\$include_model_files = array\\s*\\((.*?)\\);/s', $modelInc, $mm);
 preg_match_all("/APP_PATH\\.'([^']+)'/", $mm[1] ?? '', $m1);
 preg_match_all("/include plugin_include\\(APP_PATH\\.'([^']+)'\\)/", $modelInc, $m2);
 ck('模型合并清单与静态加载列表一致', !empty($m1[1]) && $m1[1] === $m2[1]);
+ck('模型合并产物走常量 include', str_contains($modelInc, 'include MODEL_MIN_FILE;') && !str_contains($modelInc, 'include $model_min_file'));
 $cacheRedis = file_get_contents($root.'/xiunophp/cache_redis.class.php');
 ck('Redis 缓存带过期时间原子写入', str_contains($cacheRedis, 'setex(') && !str_contains($cacheRedis, '->expire('));
 ck('JS 文案字面量安全转义标签', !str_contains(xn_json_encode('</script>&"'), '</script>')
@@ -192,6 +218,7 @@ foreach(token_get_all($allSrc) as $tok) {
 ck('无 eval 与正则 e 修饰符', !preg_match('/\beval\s*\(|preg_replace\s*\([^;]*[\x27"][^\x27"]*\/e[\x27"]/', $codeOnly));
 ck('无 autoload 与 $$var 多重变量', !preg_match('/autoload|\$\$/', $codeOnly));
 ck('无 __call/__set/__get 等魔术方法', !preg_match('/function\s+__(callStatic|call|set|get|isset|unset|toString|invoke|sleep|wakeup|serialize|unserialize|set_state)\s*\(/i', $codeOnly));
+ck('生产代码无变量 include', !preg_match('/(?<![a-zA-Z0-9_])(?:include|require)(?:_once)?\s+\$/', $codeOnly));
 ck('编译包含函数统一 plugin_include 前缀', !preg_match('/(?<![a-zA-Z0-9_])_include\(/', $allSrc) && substr_count($allSrc, 'plugin_include(') >= 80);
 ck('入口配置/语言加载无变量拼接', !str_contains($allSrc, 'include $conffile')
 	&& !str_contains($allSrc, 'lang/$conf[lang]') && !str_contains($allSrc, 'lang/$_lang')

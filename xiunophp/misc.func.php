@@ -21,9 +21,13 @@ function error_handle($errno, $errstr, $errfile, $errline) {
 		$message[] = "File: $v[file], Line: $v[line], $v[function]($args) ";
 	}
 	$txt = $subject."\r\n".implode("\r\n", $message);
-	$html = $s = "<fieldset class=\"fieldset small notice\">
-			<b>$subject</b>
-			<div>".implode("<br>\r\n", $message)."</div>
+	$msg_html = '';
+	foreach($message as $v) {
+		$msg_html .= htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."<br>\r\n";
+	}
+	$html = "<fieldset class=\"fieldset small notice\">
+			<b>".htmlspecialchars($subject, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</b>
+			<div>".$msg_html."</div>
 		</fieldset>";
 	echo ($ajax || IN_CMD) ? $txt : $html;
 	DEBUG == 2 AND xn_log($txt, 'debug_error');
@@ -120,7 +124,8 @@ function csrf_check(): bool {
 	$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 	if($method === 'GET' || $method === 'HEAD' || $method === 'OPTIONS') return TRUE;
 	$expected = (string)($_SESSION['csrf_token'] ?? '');
-	$token = (string)($_POST['_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+	$token = (string)($_POST['_token'] ?? '');
+	if($token === '') $token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 	return $expected !== '' && $token !== '' && hash_equals($expected, $token);
 }
 
@@ -401,20 +406,20 @@ function xn_is_writable($file) {
 }
 
 function xn_debug_info() {
-	$db = $_SERVER['db'];
-	$starttime = $_SERVER['starttime'];
+	$db = $_SERVER['db'] ?? NULL;
+	$starttime = (float)($_SERVER['starttime'] ?? microtime(1));
 	$s = '';
 	if(DEBUG > 1) {
 		$s .= '<fieldset class="fieldset small debug break-all">';
 		$s .= '<p>Processed Time:'.(microtime(1) - $starttime).'</p>';
 		if(IN_CMD) {
-			foreach($db->sqls as $sql) {
+			if($db) foreach($db->sqls as $sql) {
 				$s .= "$sql\r\n";
 			}
 		} else {
 			$s .= "\r\n<ul>\r\n";
-			foreach($db->sqls as $sql) {
-				$s .= "<li>$sql</li>\r\n";
+			if($db) foreach($db->sqls as $sql) {
+				$s .= '<li>'.htmlspecialchars($sql, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</li>\r\n";
 			}
 			$s .= "</ul>\r\n";
 			$s .= '_REQUEST:<br>';

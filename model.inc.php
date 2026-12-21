@@ -34,11 +34,11 @@ $include_model_files = array (
 
 $model_load_files = TRUE;
 if(!DEBUG) {
-	$model_min_file = $conf['tmp_path'].'model.min.php';
-	$rebuild = !is_file($model_min_file);
+	define('MODEL_MIN_FILE', $conf['tmp_path'].'model.min.php');
+	$rebuild = !is_file(MODEL_MIN_FILE);
 	if(!$rebuild) {
-		clearstatcache(TRUE, $model_min_file);
-		$mtime = filemtime($model_min_file);
+		clearstatcache(TRUE, MODEL_MIN_FILE);
+		$mtime = filemtime(MODEL_MIN_FILE);
 		foreach($include_model_files as $model_file) {
 			clearstatcache(TRUE, $model_file);
 			if(filemtime($model_file) > $mtime) {
@@ -57,7 +57,7 @@ if(!DEBUG) {
 			$s .= "<?php\r\n".$t."\r\n?>\r\n"; // 每段独立闭合，避免文件内联的闭合标签破坏拼接
 		}
 		unset($t);
-		$model_load_files = file_put_contents_atomic($model_min_file, $s) === FALSE;
+		$model_load_files = file_put_contents_atomic(MODEL_MIN_FILE, $s) === FALSE;
 	} else {
 		$model_load_files = FALSE;
 	}
@@ -82,7 +82,7 @@ if($model_load_files) {
 	include plugin_include(APP_PATH.'model/misc.func.php');
 	include plugin_include(APP_PATH.'model/session.func.php');
 } else {
-	include $model_min_file;
+	include MODEL_MIN_FILE;
 }
 
 // hook model_inc_end.php

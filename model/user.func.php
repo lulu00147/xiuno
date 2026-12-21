@@ -32,8 +32,10 @@ function user__create($arr) {
 }
 
 function user__update($uid, $update) {
+	global $g_static_users;
 	// hook model_user__update_start.php
 	$r = db_update('user', array('uid'=>$uid), $update);
+	unset($g_static_users[$uid]);
 	// hook model_user__update_end.php
 	return $r;
 }
@@ -46,8 +48,10 @@ function user__read($uid) {
 }
 
 function user__delete($uid) {
+	global $g_static_users;
 	// hook model_user__delete_start.php
 	$r = db_delete('user', array('uid'=>$uid));
+	unset($g_static_users[$uid]);
 	// hook model_user__delete_end.php
 	return $r;
 }

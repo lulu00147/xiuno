@@ -28,11 +28,6 @@ $('ul.nav > li').on('click', function(e) {
 		return false;
 	}
 });
-// 点击响应整行：，但是不响应 checkbox 的点击  / check response line, without checkbox
-$('.thread input[type="checkbox"]').parents('td').on('click', function(e) {
-	e.stopPropagation();
-})
-
 // 确定框 / confirm / GET / POST
 // <a href="1.php" data-confirm-text="确定删除？" class="confirm">删除</a>
 // <a href="1.php" data-method="post" data-confirm-text="确定删除？" class="confirm">删除</a>
