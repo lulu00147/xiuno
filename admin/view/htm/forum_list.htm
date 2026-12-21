@@ -101,7 +101,7 @@ jarrlist.on('click', 'a.row_delete', function() {
 	var jtr = jthis.parents('tr');
 	var rowid = jtr.attr('rowid');
 	if(rowid == 1) {
-		$.alert('<?php echo lang('forum_cant_delete_system_reserved');?>');
+		$.alert(<?php echo xn_json_encode(lang('forum_cant_delete_system_reserved'));?>);
 		return;
 	}
 	jtr.remove();

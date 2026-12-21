@@ -149,7 +149,7 @@ jsubmit.on('click', function() {
 					jsubmit.button('reset');
 					jopsubmit.button('reset');
 					joperation.show();
-					$.alert('<?php echo lang('search_complete');?>');
+					$.alert(<?php echo xn_json_encode(lang('search_complete'));?>);
 				}
 			} else {
 				$.alert(message);
@@ -167,28 +167,23 @@ jopsubmit.on('click', function() {
 	var jthis = $(this);
 	var op = jthis.attr('id');
 	var url = xn.url('thread-operation-'+op);
-	var totalpage = Math.max(1, Math.ceil(threads / pagesize));
-	var jsubmit = jthis;
-	jsubmit.button('loading');
+	var op_totalpage = Math.max(1, Math.ceil(threads / pagesize));
+	var op_pages = [];
+	for(var i = 1; i <= op_totalpage; i++) op_pages.push(i);
+	jthis.button('loading');
 	var postdata = {};
 	jop_progress.width('0%');
 	var operation_threads = 0;
-	$.each_sync(pagearr, function(i, callback) {
-		postdata.page = pagearr[i];
+	$.each_sync(op_pages, function(i, callback) {
+		postdata.page = op_pages[i];
 		$.xpost(url, postdata, function(code, message) {
-			if(code == 1) {
-				alert(message);
-			}
 			if(code == 0) {
-				var tids = message;
-				operation_threads += tids.length;
+				operation_threads += message.length;
 				jop_threads.html(operation_threads);
-				
-				var percent = (postdata.page / totalpage) * 100;
-				jop_progress.width( percent + '%');
-				
-				if(postdata.page == totalpage) {
-					jsubmit.button('<?php echo lang('operator_complete');?>');
+				var percent = (postdata.page / op_totalpage) * 100;
+				jop_progress.width(percent + '%');
+				if(postdata.page == op_totalpage) {
+					jthis.button(<?php echo xn_json_encode(lang('operator_complete'));?>);
 					jopsubmit.button('disabled');
 					joperation.show();
 				}
@@ -200,7 +195,6 @@ jopsubmit.on('click', function() {
 	});
 	jsearch_result.show();
 	return false;
-	
 });
 
 </script>

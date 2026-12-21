@@ -34,7 +34,7 @@ javatar_upload.on('change', function(e) {
 		function(code, message) {
 			if(code == 0) {
 				jimg.attr('src', message.url+'?'+Math.random());
-				$.alert('<?php echo lang('update_successfully');?>');
+				$.alert(<?php echo xn_json_encode(lang('update_successfully'));?>);
 				jprogress.delay(1000).hide();
 			} else {
 				$.alert(message);

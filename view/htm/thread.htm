@@ -9,7 +9,7 @@
 		<ol class="breadcrumb d-none d-md-flex">
 			<li class="breadcrumb-item"><a href="./" aria-label="<?php echo lang('index_page');?>"><i class="icon-home"></i></a></li>
 			<li class="breadcrumb-item"><a href="<?php echo url("forum-$fid");?>"><?php echo form_esc($forum['name']);?></a></li>
-			<li class="breadcrumb-item active"><a href="<?php echo url("thread-$tid");?>" title="<?php echo lang('index_page');?>返回主题第一页"><?php echo $thread['subject_highlight'] !== '' ? $thread['subject_highlight'] : form_esc($thread['subject']);?></a></li>
+			<li class="breadcrumb-item active"><a href="<?php echo url("thread-$tid");?>" title="<?php echo form_esc($thread['subject']);?>"><?php echo $thread['subject_highlight'] !== '' ? $thread['subject_highlight'] : form_esc($thread['subject']);?></a></li>
 			<!--{hook thread_breadcrumb.htm}-->
 		</ol>
 		<?php } ?>
@@ -248,15 +248,14 @@ function resize_image() {
 	var first_width = jmessagelist.width(); // 815 : 746; //  734 746
 	jmessagelist.each(function() {
 		var jdiv = $(this);
-		var maxwidth = jdiv.attr('isfirst') ? first_width : jdiv.width(); //  734 746
-		var jmessage_width = Math.min(jdiv.width(), maxwidth);
+		var jmessage_width = jdiv.attr('isfirst') ? first_width : jdiv.width();
 		jdiv.find('img, embed, iframe, video').each(function() {
 			var jimg = $(this);
 			var img_width = this.org_width;
 			var img_height = this.org_height;
 			if(!img_width) {
-				var img_width = jimg.attr('width');
-				var img_height = jimg.attr('height');
+				img_width = jimg.attr('width');
+				img_height = jimg.attr('height');
 				this.org_width = img_width;
 				this.org_height = img_height;
 			}
@@ -265,8 +264,6 @@ function resize_image() {
 					jimg.width(jmessage_width);
 					jimg.css('height', 'auto');
 					jimg.css('cursor', 'pointer');
-					jimg.on('click', function() {
-					});
 				} else {
 					jimg.width(jmessage_width);
 					var height = (img_height / img_width) * jimg.width();
@@ -303,7 +300,7 @@ $('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 
 <?php if(!thread_can_reply($thread, $gid)) { ?>
 <script>
-jmessage.val('<?php echo lang('thread_has_already_closed');?>').attr('readonly', 'readonly');
+jmessage.val(<?php echo xn_json_encode(lang('thread_has_already_closed'));?>).attr('readonly', 'readonly');
 </script>
 <?php } ?>
 <!--{hook thread_js.htm}-->
