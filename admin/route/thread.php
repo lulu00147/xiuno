@@ -18,7 +18,7 @@ if(empty($action) || $action == 'list') {
 	// ajax 扫描全表
 	$threads = $runtime['threads'];
 	$page = 1; // 从第一页开始
-	$totalpage = ceil($threads / $pagesize);
+	$totalpage = max(1, ceil($threads / $pagesize));
 	
 	$queueid = _SESSION('thread_find_queueid');
 	$queueid AND queue_destroy($queueid);
@@ -48,7 +48,7 @@ if(empty($action) || $action == 'list') {
 		$_user = user_read_by_username($_uid);
 		$_uid = $_user ?  $_user['uid'] : -1;
 	}
-	$fid = param('fid', 0);
+	$fid = intval(param('fid', 0));
 	
 	$cond = array();
 	$cond['fid'] = $fid;
@@ -67,12 +67,10 @@ if(empty($action) || $action == 'list') {
 	
 	$page = $cond['page'];
 	$threads = $fid ? ($forumlist[$fid]['threads'] ?? 0) : $runtime['threads'];
-	$totalpage = ceil($threads / $pagesize);
+	$totalpage = max(1, ceil($threads / $pagesize));
 	
 	// hook admin_thread_scan_start.php
 	$threadlist = thread_find_by_fid($fid, $page, $pagesize);
-	
-	if($page == 1) $queueid AND queue_destroy($queueid);
 	
 	$tids = array();
 	// 查找到的数据存到 cache，并且返回
@@ -101,6 +99,7 @@ if(empty($action) || $action == 'list') {
 	empty($queueid) AND message(-1, lang('thread_queue_not_exists'));
 	
 	$op = param(2);
+	!in_array($op, array('delete', 'close', 'open'), TRUE) AND message(-1, lang('unauthorized_access'));
 	$tids = array();
 	// hook admin_thread_operation_start.php
 	for($i = 0; $i < $pagesize; $i++) {

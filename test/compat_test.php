@@ -16,11 +16,19 @@ is_dir($tmp.'src/sub') || mkdir($tmp.'src/sub', 0777, TRUE);
 is_dir($tmp.'dest') || mkdir($tmp.'dest', 0777, TRUE);
 file_put_contents($tmp.'src/a.txt', 'hello');
 file_put_contents($tmp.'src/sub/b.txt', 'world');
-xn_zip($tmp.'out.zip', $tmp.'src');
-ck('xn_zip 生成压缩包', is_file($tmp.'out.zip'));
+ck('xn_zip 返回成功标记', xn_zip($tmp.'out.zip', $tmp.'src') === TRUE && is_file($tmp.'out.zip'));
 xn_unzip($tmp.'out.zip', $tmp.'dest');
 ck('xn_unzip 还原文件', is_file($tmp.'dest/src/a.txt') && file_get_contents($tmp.'dest/src/a.txt') === 'hello');
 ck('xn_unzip 还原子目录', is_file($tmp.'dest/src/sub/b.txt') && file_get_contents($tmp.'dest/src/sub/b.txt') === 'world');
+
+// 解压目标不带尾斜杠时，同样应去掉多余的单层包裹
+is_dir($tmp.'flat') || mkdir($tmp.'flat', 0777, TRUE);
+$z = new ZipArchive();
+$z->open($tmp.'wrap.zip', ZipArchive::CREATE);
+$z->addFromString('flat/a.txt', 'wrapped');
+$z->close();
+ck('xn_unzip 无尾斜杠仍去单层包裹', xn_unzip($tmp.'wrap.zip', $tmp.'flat') === TRUE
+	&& is_file($tmp.'flat/a.txt') && file_get_contents($tmp.'flat/a.txt') === 'wrapped');
 
 // ---- AES-256-GCM 加解密往返 ----
 include $root.'/xiunophp/xn_encrypt.func.php';
@@ -115,5 +123,20 @@ foreach(array('choose_language', 'next_step', 'loading') as $key) {
 ck('附件列表标题走语言键', str_contains(file_get_contents($root.'/model/post.func.php'), "lang('uploaded_attach')"));
 ck('表名前缀由驱动统一添加', str_contains(file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php'), 'db_ident($this->tablepre.$table)')
 	&& !str_contains(file_get_contents($root.'/xiunophp/db.func.php'), '$d->count($d->tablepre'));
+
+// ---- 前端与后台收敛回归 ----
+$postTpl = file_get_contents($root.'/view/htm/post.htm');
+ck('附件列表标签闭合且进度条变量已声明', !str_contains($postTpl, '<ul class="attachlist"><ul>') && str_contains($postTpl, 'var jprogressbar'));
+$xiunoJs = file_get_contents($root.'/view/js/xiuno.js');
+ck('AJAX 进度回调走 xhr.upload 且无旧实现残留', str_contains($xiunoJs, 'xhr.upload.onprogress') && substr_count($xiunoJs, '$.xpost = function') === 1);
+$adminThreadList = file_get_contents($root.'/admin/view/htm/thread_list.htm');
+ck('后台批量操作页码独立于搜索页数组', str_contains($adminThreadList, 'op_pages') && str_contains($adminThreadList, 'each_sync(op_pages'));
+$adminThreadRoute = file_get_contents($root.'/admin/route/thread.php');
+ck('后台批量操作校验白名单且不销毁当前队列', str_contains($adminThreadRoute, "array('delete', 'close', 'open')")
+	&& !str_contains($adminThreadRoute, 'if($page == 1) $queueid AND queue_destroy'));
+$cacheRedis = file_get_contents($root.'/xiunophp/cache_redis.class.php');
+ck('Redis 缓存带过期时间原子写入', str_contains($cacheRedis, 'setex(') && !str_contains($cacheRedis, '->expire('));
+ck('JS 文案字面量安全转义标签', !str_contains(xn_json_encode('</script>&"'), '</script>')
+	&& json_decode(xn_json_encode("a'b</script>"), TRUE) === "a'b</script>");
 
 test_finish();

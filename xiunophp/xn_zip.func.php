@@ -2,7 +2,8 @@
 
 // 依赖 PHP 官方 zip 扩展
 function xn_zip($zipfile, $extdir) {
-	$pathinfo = pathinfo($extdir);
+	$extdir = rtrim($extdir, '/\\').'/';
+	$pathinfo = pathinfo(substr($extdir, 0, -1));
 	$parentpath = $pathinfo['dirname'];
 	$dirname = $pathinfo['basename'];
 
@@ -11,7 +12,7 @@ function xn_zip($zipfile, $extdir) {
 	if($z->open($zipfile, ZipArchive::CREATE) !== TRUE) return FALSE;
 	$z->addEmptyDir($dirname);
 	xn_dir_to_zip($z, $extdir, strlen("$parentpath/"));
-	$z->close();
+	return $z->close();
 }
 
 function xn_unzip($zipfile, $extdir) {
@@ -25,17 +26,19 @@ function xn_unzip($zipfile, $extdir) {
 			return FALSE;
 		}
 	}
+	$extdir = rtrim($extdir, '/\\').'/';
 	$ok = $z->extractTo($extdir);
 	$z->close();
 	if(!$ok) return FALSE;
 
-	// 如果解压出来多了一层，则去掉一层。
+	// 如果解压出来多了一层，则去掉一层，与调用方是否带末尾斜杠无关。
 	// /path/dir1/dir1/a/b   ->   /path/dir1/a/b
-	$extdirlast = substr(strrchr(substr($extdir, 0, -1), '/'), 1); // /path/dir1/ -> /dir1 -> dir1
-	if(is_dir($extdir.$extdirlast)) { // /path/dir1/dir1
-		$extdirtmp = substr($extdir, 0, -1).'__xn__tmp__dir__/'; // path/dir1__xn__tmp__dir__/
-		rename(substr($extdir, 0, -1), substr($extdirtmp, 0, -1)); // rename('/path/dir1', '/path/dir1__xn__tmp__dir__');
-		rename($extdirtmp.$extdirlast, substr($extdir, 0, -1)); // rename('/path/dir1__xn__tmp__dir__/dir1', '/path/dir1');
+	$extdirparent = substr($extdir, 0, -1);
+	$extdirlast = basename($extdirparent);
+	if(is_dir($extdir.$extdirlast)) {
+		$extdirtmp = $extdirparent.'__xn__tmp__dir__';
+		rename($extdirparent, $extdirtmp);
+		rename($extdirtmp.'/'.$extdirlast, $extdirparent);
 	}
 	return TRUE;
 }

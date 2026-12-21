@@ -29,9 +29,8 @@ class cache_redis {
 	
 	public function set($k, $v, $life = 0) {
 		if(!$this->link && !$this->connect()) return FALSE;
-		$r = $this->link->set($k, xn_json_encode($v));
-		$life AND $r AND $this->link->expire($k, $life);
-		return $r;
+		$s = xn_json_encode($v);
+		return $life ? $this->link->setex($k, $life, $s) : $this->link->set($k, $s);
 	}
 	
 	public function get($k) {
