@@ -53,6 +53,10 @@ Xiuno BBS 4.0 采用 MIT 协议发布，您可以自由修改、派生版本、�
 	'function_glob_not_exists' => '后台插件功能依赖该函数，请配置 php.ini，设置 disabled_functions = ; 去除对该函数的限制',
 	'function_mb_substr_not_exists' => '系统依赖该函数，Linux 主机请添加编译参数 --with-mbstring，Windows 主机请配置 php.ini 注释掉 extension=php_mbstring.dll',
 	
+	'choose_language' => '选择语言',
+	'next_step' => '下一步',
+	'loading' => '处理中...',
+
 	// hook lang_zh_cn_bbs_install.php
 
 	'install_failed' => '写入初始化数据失败',

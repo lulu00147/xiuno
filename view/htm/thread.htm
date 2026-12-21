@@ -46,7 +46,7 @@
 								<?php } ?>
 								
 								<?php if($allowdelete || $first['allowdelete']) { ?>
-								<a data-href="<?php echo url("post-delete-$thread[firstpid]");?>" href="javascript:void(0);" class="text-grey post_delete" isfirst="1"><i class="icon-remove"></i> <?php echo lang('delete');?></a>
+								<a data-href="<?php echo url("post-delete-$thread[firstpid]");?>" data-fid="<?php echo intval($fid);?>" href="javascript:void(0);" class="text-grey post_delete" isfirst="1"><i class="icon-remove"></i> <?php echo lang('delete');?></a>
 								<?php } ?>
 								<!--{hook thread_delete_after.htm}-->
 							</div>

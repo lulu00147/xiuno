@@ -99,4 +99,21 @@ ck('humandate 秒级', str_contains(humandate($_SERVER['time'] - 5), '秒前'));
 ck('humannumber 万', humannumber(200000) === '20万');
 ck('humansize K', humansize(2048) === '2.00K');
 
+// ---- 本轮收敛回归 ----
+$threadTpl = file_get_contents($root.'/view/htm/thread.htm');
+$bbsJs = file_get_contents($root.'/view/js/bbs.js');
+ck('删除首帖跳转携带版块号', str_contains($threadTpl, 'data-fid="') && str_contains($bbsJs, "jthis.data('fid')"));
+
+$pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
+ck('插件校验先于加锁', strpos($pluginRoute, 'plugin_action_check($dir') < strpos($pluginRoute, 'plugin_lock_start();'));
+
+$langZh = include $root.'/lang/zh-cn/bbs_install.php';
+$langEn = include $root.'/lang/en-us/bbs_install.php';
+foreach(array('choose_language', 'next_step', 'loading') as $key) {
+	ck("安装语言键 $key 中英一致", isset($langZh[$key], $langEn[$key]));
+}
+ck('附件列表标题走语言键', str_contains(file_get_contents($root.'/model/post.func.php'), "lang('uploaded_attach')"));
+ck('表名前缀由驱动统一添加', str_contains(file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php'), 'db_ident($this->tablepre.$table)')
+	&& !str_contains(file_get_contents($root.'/xiunophp/db.func.php'), '$d->count($d->tablepre'));
+
 test_finish();

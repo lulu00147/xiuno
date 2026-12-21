@@ -88,7 +88,7 @@ $('body').on('click', '.post_delete', function() {
 			var isfirst = jthis.attr('isfirst');
 			if(code == 0) {
 				if(isfirst == '1') {
-					window.location = xn.url('forum-' + fid);
+					window.location = xn.url('forum-' + jthis.data('fid'));
 				} else {
 					// 删掉楼层
 					jthis.parents('.post').remove();
