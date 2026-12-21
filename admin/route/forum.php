@@ -24,7 +24,7 @@ if(empty($action) || $action == 'list') {
 		
 		// hook admin_forum_list_get_end.php
 		
-		include _include(ADMIN_PATH."view/htm/forum_list.htm");
+		include plugin_include(ADMIN_PATH."view/htm/forum_list.htm");
 	
 	} elseif($method == 'POST') {
 		
@@ -122,7 +122,7 @@ if(empty($action) || $action == 'list') {
 		// hook admin_forum_update_get_end.php
 		
 		
-		include _include(ADMIN_PATH."view/htm/forum_update.htm");
+		include plugin_include(ADMIN_PATH."view/htm/forum_update.htm");
 	
 	} elseif($method == 'POST') {	
 		
@@ -200,29 +200,6 @@ if(empty($action) || $action == 'list') {
 	
 	message(0, lang('forum_delete_successfully'));
 	
-}
-
-function user_names_to_ids($names, $sep = ',') {
-	$namearr = explode($sep, $names);
-	$r = array();
-	foreach($namearr as $name) {
-		$name = trim($name);
-		$user = user_read_by_username($name);
-		if(empty($user)) continue;
-		$r[] = $user['uid'];
-	}
-	return implode($sep, $r);
-}
-
-function user_ids_to_names($ids, $sep = ',') {
-	$idarr = explode($sep, $ids);
-	$r = array();
-	foreach($idarr as $id) {
-		$user = user_read($id);
-		if(empty($user)) continue;
-		$r[] = $user['username'];
-	}
-	return implode($sep, $r);
 }
 
 // hook admin_forum_end.php

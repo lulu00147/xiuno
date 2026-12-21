@@ -4,7 +4,9 @@
 function file_replace_var($filepath, $replace = array(), $pretty = FALSE) {
 	$ext = file_ext($filepath);
 	if($ext === 'php') {
-		$arr = include $filepath;
+		// 仅允许改写站点配置：避免 include 任意变量路径
+		if($filepath !== APP_PATH.'conf/conf.php') return FALSE;
+		$arr = include APP_PATH.'conf/conf.php';
 		if(!is_array($arr)) $arr = array();
 		$arr = array_merge($arr, $replace);
 		$s = "<?php\r\nreturn ".var_export($arr, TRUE).";\r\n?>";
@@ -80,14 +82,6 @@ function file_put_contents_atomic($file, $s) {
 	}
 	clearstatcache(TRUE, $file);
 	return $n;
-}
-
-// 判断以逗号分隔的字符串中是否包含某个值
-function in_string($s, $str) {
-	if(!$s || !$str) return FALSE;
-	$s = ",$s,";
-	$str = ",$str,";
-	return strpos($str, $s) !== FALSE;
 }
 
 // 文件后缀名，不包含 .

@@ -44,6 +44,6 @@ $_SESSION['fid'] = 0;
 
 // hook index_end.php
 
-include _include(APP_PATH.'view/htm/index.htm');
+include plugin_include(APP_PATH.'view/htm/index.htm');
 
 ?>

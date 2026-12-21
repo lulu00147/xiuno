@@ -32,7 +32,7 @@ if($action == 'create') {
 		
 		// hook thread_create_get_end.php
 		
-		include _include(APP_PATH.'view/htm/post.htm');
+		include plugin_include(APP_PATH.'view/htm/post.htm');
 		
 	} else {
 		
@@ -133,7 +133,7 @@ if($action == 'create') {
 	
 	// hook thread_info_end.php
 	
-	include _include(APP_PATH.'view/htm/thread.htm');
+	include plugin_include(APP_PATH.'view/htm/thread.htm');
 }
 
 // hook thread_end.php

@@ -13,14 +13,16 @@ $_lang = isset($_COOKIE['lang']) ? $_COOKIE['lang'] : $conf['lang'];
 !in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = $conf['lang'];
 $conf['lang'] = $_lang;
 
-$lang = include APP_PATH."lang/$_lang/bbs.php";
-$lang += include APP_PATH."lang/$_lang/bbs_install.php";
 $conf['log_path'] = APP_PATH.$conf['log_path'];
 $conf['tmp_path'] = APP_PATH.$conf['tmp_path'];
 
 include APP_PATH.'xiunophp/xiunophp.php';
 include APP_PATH.'model/misc.func.php';
 include APP_PATH.'model/plugin.func.php';
+
+$lang = lang_load('bbs', $_lang);
+$lang += lang_load('install', $_lang);
+$_SERVER['lang'] = $lang;
 include APP_PATH.'model/user.func.php';
 include APP_PATH.'model/group.func.php';
 include APP_PATH.'model/form.func.php';
@@ -62,7 +64,7 @@ if(empty($action)) {
 	if($method == 'GET') {
 		$succeed = 1;
 		$env = $write = array();
-		get_env($env, $write);
+		install_get_env($env, $write);
 		include INSTALL_PATH."view/htm/env.htm";
 	}
 

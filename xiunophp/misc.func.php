@@ -124,6 +124,12 @@ function csrf_check(): bool {
 	return $expected !== '' && $token !== '' && hash_equals($expected, $token);
 }
 
+// 判断以逗号分隔的字符串中是否包含某个值
+function xn_in_list($s, $str) {
+	if(!$s || !$str) return FALSE;
+	return strpos(','.$str.',', ','.$s.',') !== FALSE;
+}
+
 // 安全过滤字符串，仅仅保留 [a-zA-Z0-9_]
 function xn_safe_word($s, $len) {
 	$s = preg_replace('#\W+#', '', $s);

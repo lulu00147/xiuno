@@ -115,7 +115,7 @@ function forum_access_mod($fid, $gid, $access) {
 	} elseif($gid == 3 || $gid == 4 || $gid == 5) {
 		$group = $grouplist[$gid] ?? array();
 		$forum = $forumlist[$fid] ?? array();
-		$r = !empty($group[$access]) && in_string($uid, $forum['moduids'] ?? '');
+		$r = !empty($group[$access]) && xn_in_list($uid, $forum['moduids'] ?? '');
 	} else {
 		$r = FALSE;
 	}

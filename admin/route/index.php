@@ -16,7 +16,7 @@ if($action == 'login') {
 		
 		$header['title'] = lang('admin_login');
 		
-		include _include(ADMIN_PATH."view/htm/index_login.htm");
+		include plugin_include(ADMIN_PATH."view/htm/index_login.htm");
 
 	} else if($method == 'POST') {
 
@@ -80,7 +80,7 @@ if($action == 'login') {
 	
 	// hook admin_index_empty_end.php
 	
-	include _include(ADMIN_PATH.'view/htm/index.htm');
+	include plugin_include(ADMIN_PATH.'view/htm/index.htm');
 
 }
 

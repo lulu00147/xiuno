@@ -1,6 +1,6 @@
 <?php
 
-function get_env(&$env, &$write) {
+function install_get_env(&$env, &$write) {
 	$env['php_version']['name'] = lang('php_version');
 	$env['php_version']['must'] = TRUE;
 	$env['php_version']['current'] = PHP_VERSION;

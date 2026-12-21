@@ -25,18 +25,15 @@ $include_model_files = array (
 	APP_PATH.'model/form.func.php',
 	APP_PATH.'model/misc.func.php',
 	APP_PATH.'model/session.func.php',
-	
+
 	// hook model_inc_file.php
-	
+
 );
 
 // hook model_inc_include_before.php
 
-if(DEBUG) {
-	foreach($include_model_files as $model_file) {
-		include _include($model_file);
-	}
-} else {
+$model_load_files = TRUE;
+if(!DEBUG) {
 	$model_min_file = $conf['tmp_path'].'model.min.php';
 	$rebuild = !is_file($model_min_file);
 	if(!$rebuild) {
@@ -53,18 +50,38 @@ if(DEBUG) {
 	if($rebuild) {
 		$s = '';
 		foreach($include_model_files as $model_file) {
-			$t = file_get_contents(_include($model_file));
+			$t = file_get_contents(plugin_include($model_file));
 			$t = trim($t);
 			$t = preg_replace('/^<\?php/', '', $t, 1);
 			$t = preg_replace('/\?>$/', '', $t, 1);
 			$s .= "<?php\r\n".$t."\r\n?>\r\n"; // 每段独立闭合，避免文件内联的闭合标签破坏拼接
 		}
 		unset($t);
-		if(file_put_contents_atomic($model_min_file, $s) === FALSE) {
-			foreach($include_model_files as $model_file) include _include($model_file);
-			return;
-		}
+		$model_load_files = file_put_contents_atomic($model_min_file, $s) === FALSE;
+	} else {
+		$model_load_files = FALSE;
 	}
+}
+
+if($model_load_files) {
+	include plugin_include(APP_PATH.'model/kv.func.php');
+	include plugin_include(APP_PATH.'model/queue.func.php');
+	include plugin_include(APP_PATH.'model/group.func.php');
+	include plugin_include(APP_PATH.'model/user.func.php');
+	include plugin_include(APP_PATH.'model/forum.func.php');
+	include plugin_include(APP_PATH.'model/forum_access.func.php');
+	include plugin_include(APP_PATH.'model/thread.func.php');
+	include plugin_include(APP_PATH.'model/thread_top.func.php');
+	include plugin_include(APP_PATH.'model/post.func.php');
+	include plugin_include(APP_PATH.'model/attach.func.php');
+	include plugin_include(APP_PATH.'model/check.func.php');
+	include plugin_include(APP_PATH.'model/mythread.func.php');
+	include plugin_include(APP_PATH.'model/runtime.func.php');
+	include plugin_include(APP_PATH.'model/cron.func.php');
+	include plugin_include(APP_PATH.'model/form.func.php');
+	include plugin_include(APP_PATH.'model/misc.func.php');
+	include plugin_include(APP_PATH.'model/session.func.php');
+} else {
 	include $model_min_file;
 }
 

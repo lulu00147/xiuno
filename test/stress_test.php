@@ -399,7 +399,7 @@ include APP_PATH.'xiunophp/xiunophp.php';
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 include APP_PATH.'model/plugin.func.php';
-include _include(APP_PATH.'model.inc.php');
+include plugin_include(APP_PATH.'model.inc.php');
 
 $grouplist = group_list_cache();
 $forumlist = forum_list_cache();

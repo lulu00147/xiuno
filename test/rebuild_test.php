@@ -17,7 +17,7 @@ $tmp = sys_get_temp_dir().'/xiuno_rb_'.getmypid().'/';
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 $conf = array('db'=>array(), 'cache'=>array('enable'=>false), 'tmp_path'=>$tmp, 'log_path'=>$tmp, 'timezone'=>'Asia/Shanghai');
 include $root.'/xiunophp/xiunophp.php';
-include $root.'/model/plugin.func.php'; // 与 index.php 一致，先定义 _include()
+include $root.'/model/plugin.func.php'; // 与 index.php 一致，先定义 plugin_include()
 
 $min = $tmp.'model.min.php';
 

@@ -23,7 +23,7 @@ if(empty($action)) {
 
         // hook user_index_end.php
 
-	include _include(APP_PATH.'view/htm/user.htm');
+	include plugin_include(APP_PATH.'view/htm/user.htm');
 
 } elseif($action == 'thread') {
 
@@ -46,7 +46,7 @@ if(empty($action)) {
 
         // hook user_thread_end.php
 
-	include _include(APP_PATH.'view/htm/user_thread.htm');
+	include plugin_include(APP_PATH.'view/htm/user_thread.htm');
 
 } elseif($action == 'login') {
 
@@ -61,7 +61,7 @@ if(empty($action)) {
 
 		// hook user_login_get_end.php
 
-		include _include(APP_PATH.'view/htm/user_login.htm');
+		include plugin_include(APP_PATH.'view/htm/user_login.htm');
 
 	} else if($method == 'POST') {
 
@@ -118,7 +118,7 @@ if(empty($action)) {
 
 		// hook user_create_get_end.php
 
-		include _include(APP_PATH.'view/htm/user_create.htm');
+		include plugin_include(APP_PATH.'view/htm/user_create.htm');
 
 	} else if($method == 'POST') {
 

@@ -2,6 +2,19 @@
 
 // hook model_misc_start.php
 
+// 加载内置语言包：包名与语言均走静态分支，避免拼接路径动态包含
+function lang_load($pack, $lang = '') {
+	global $conf;
+	$lang === '' AND $lang = $conf['lang'] ?? 'zh-cn';
+	if($lang === 'en-us') {
+		if($pack === 'admin') return include plugin_include(APP_PATH.'lang/en-us/bbs_admin.php');
+		if($pack === 'install') return include plugin_include(APP_PATH.'lang/en-us/bbs_install.php');
+		return include plugin_include(APP_PATH.'lang/en-us/bbs.php');
+	}
+	if($pack === 'admin') return include plugin_include(APP_PATH.'lang/zh-cn/bbs_admin.php');
+	if($pack === 'install') return include plugin_include(APP_PATH.'lang/zh-cn/bbs_install.php');
+	return include plugin_include(APP_PATH.'lang/zh-cn/bbs.php');
+}
 
 /*
 	url("thread-create-1.htm");
@@ -101,7 +114,8 @@ function message($code, $message, $extra = array()) {
 	
 	// 防止 message 本身出现错误死循环
 	static $called = FALSE;
-	$called ? exit(xn_json_encode($arr)) : $called = TRUE;
+	if($called) exit(xn_json_encode($arr));
+	$called = TRUE;
 	if($ajax) {
 		echo xn_json_encode($arr);
 	} else {
@@ -114,9 +128,9 @@ function message($code, $message, $extra = array()) {
 			exit;
 		} else {
 			if(defined('MESSAGE_HTM_PATH')) {
-				include _include(MESSAGE_HTM_PATH);
+				include plugin_include(MESSAGE_HTM_PATH);
 			} else {
-				include _include(APP_PATH."view/htm/message.htm");
+				include plugin_include(APP_PATH."view/htm/message.htm");
 			}
 		}
 	}

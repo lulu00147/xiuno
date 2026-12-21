@@ -24,7 +24,7 @@ if(empty($action)) {
 	
 	
 	
-	include _include(APP_PATH.'view/htm/my.htm');
+	include plugin_include(APP_PATH.'view/htm/my.htm');
 	
 } elseif($action == 'password') {
 	
@@ -32,7 +32,7 @@ if(empty($action)) {
 		
 		// hook my_password_get_start.php
 		
-		include _include(APP_PATH.'view/htm/my_password.htm');
+		include plugin_include(APP_PATH.'view/htm/my_password.htm');
 		
 	} elseif($method == 'POST') {
 		
@@ -69,7 +69,7 @@ if(empty($action)) {
 	
 	// hook my_thread_end.php
 	
-	include _include(APP_PATH.'view/htm/my_thread.htm');
+	include plugin_include(APP_PATH.'view/htm/my_thread.htm');
 
 	
 } elseif($action == 'avatar') {
@@ -78,7 +78,7 @@ if(empty($action)) {
 		
 		// hook my_avatar_get_start.php
 		
-		include _include(APP_PATH.'view/htm/my_avatar.htm');
+		include plugin_include(APP_PATH.'view/htm/my_avatar.htm');
 	
 	} else {
 		

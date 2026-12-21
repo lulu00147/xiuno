@@ -431,6 +431,25 @@ function user_login_check() {
 
 
 
+// 逗号分隔的用户名与 UID 互转（版块版主名单等）
+function user_names_to_ids($names, $sep = ',') {
+	$r = array();
+	foreach(explode($sep, (string)$names) as $name) {
+		$user = user_read_by_username(trim($name));
+		$user AND $r[] = $user['uid'];
+	}
+	return implode($sep, $r);
+}
+
+function user_ids_to_names($ids, $sep = ',') {
+	$r = array();
+	foreach(explode($sep, (string)$ids) as $id) {
+		$user = user_read($id);
+		$user AND $r[] = $user['username'];
+	}
+	return implode($sep, $r);
+}
+
 // hook model_user_end.php
 
 ?>

@@ -2,7 +2,7 @@
 
 !defined('DEBUG') AND exit('Access Denied.');
 
-include _include(APP_PATH.'model/modlog.func.php');
+include plugin_include(APP_PATH.'model/modlog.func.php');
 
 $action = param(1);
 
@@ -12,7 +12,7 @@ if($action == 'top') {
 	
 	if($method == 'GET') {
 		
-		include _include(APP_PATH.'view/htm/mod_top.htm');
+		include plugin_include(APP_PATH.'view/htm/mod_top.htm');
 		
 	} else {
 		
@@ -43,7 +43,7 @@ if($action == 'top') {
 		
 	if($method == 'GET') {
 		
-		include _include(APP_PATH.'view/htm/mod_close.htm');
+		include plugin_include(APP_PATH.'view/htm/mod_close.htm');
 		
 	} else {
 		
@@ -74,7 +74,7 @@ if($action == 'top') {
 	
 	if($method == 'GET') {
 		
-		include _include(APP_PATH.'view/htm/mod_delete.htm');
+		include plugin_include(APP_PATH.'view/htm/mod_delete.htm');
 		
 	} else {
 		
@@ -104,7 +104,7 @@ if($action == 'top') {
 
 	if($method == 'GET') {
 		
-		include _include(APP_PATH.'view/htm/mod_move.htm');
+		include plugin_include(APP_PATH.'view/htm/mod_move.htm');
 		
 	} else {
 		

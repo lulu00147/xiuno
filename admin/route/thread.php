@@ -36,7 +36,7 @@ if(empty($action) || $action == 'list') {
 	
 	// hook admin_thread_list_end.php
 	
-	include _include(ADMIN_PATH."view/htm/thread_list.htm");
+	include plugin_include(ADMIN_PATH."view/htm/thread_list.htm");
 	
 } elseif($action == 'scan') {
 	
@@ -132,7 +132,7 @@ if(empty($action) || $action == 'list') {
 	$threadlist = thread_find_by_tids($tids);
 	
 	// hook admin_thread_found_end.php
-	include _include(ADMIN_PATH."view/htm/thread_found.htm");
+	include plugin_include(ADMIN_PATH."view/htm/thread_found.htm");
 }
 
 // hook admin_thread_end.php

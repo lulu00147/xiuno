@@ -5,7 +5,7 @@
 // hook index_inc_start.php
 
 // 语言 / Language
-$_SERVER['lang'] = $lang = include _include(APP_PATH."lang/$conf[lang]/bbs.php");
+$_SERVER['lang'] = $lang = lang_load('bbs');
 
 // CLI 工具共用同一入口引导，但不启动会话、不做 CSRF 校验
 $sid = '';
@@ -62,18 +62,18 @@ if(!defined('SKIP_ROUTE')) {
 	// According to the frequency of the use of sorting, increase the hit rate, improve efficiency
 	switch ($route) {
 		// hook index_route_case_start.php
-		case 'index': 	include _include(APP_PATH.'route/index.php'); 	break;
-		case 'thread':	include _include(APP_PATH.'route/thread.php'); 	break;
-		case 'forum': 	include _include(APP_PATH.'route/forum.php'); 	break;
-		case 'user': 	include _include(APP_PATH.'route/user.php'); 	break;
-		case 'my': 	include _include(APP_PATH.'route/my.php'); 	break;
-		case 'attach': 	include _include(APP_PATH.'route/attach.php'); 	break;
-		case 'post': 	include _include(APP_PATH.'route/post.php'); 	break;
-		case 'mod': 	include _include(APP_PATH.'route/mod.php'); 	break;
+		case 'index': 	include plugin_include(APP_PATH.'route/index.php'); 	break;
+		case 'thread':	include plugin_include(APP_PATH.'route/thread.php'); 	break;
+		case 'forum': 	include plugin_include(APP_PATH.'route/forum.php'); 	break;
+		case 'user': 	include plugin_include(APP_PATH.'route/user.php'); 	break;
+		case 'my': 	include plugin_include(APP_PATH.'route/my.php'); 	break;
+		case 'attach': 	include plugin_include(APP_PATH.'route/attach.php'); 	break;
+		case 'post': 	include plugin_include(APP_PATH.'route/post.php'); 	break;
+		case 'mod': 	include plugin_include(APP_PATH.'route/mod.php'); 	break;
 		// hook index_route_case_end.php
 		default: 
 			// hook index_route_case_default.php
-			include _include(APP_PATH.'route/index.php'); 	break;
+			include plugin_include(APP_PATH.'route/index.php'); 	break;
 	}
 }
 

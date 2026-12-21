@@ -4,7 +4,7 @@
 
 $g_include_slot_kv = array();
 
-function _include($srcfile) {
+function plugin_include($srcfile) {
 	global $conf, $g_include_slot_kv;
 	$len = strlen(APP_PATH);
 	$tmpfile = $conf['tmp_path'].substr(str_replace(array('/', '\\'), '_', $srcfile), $len);
@@ -15,7 +15,7 @@ function _include($srcfile) {
 		$s = plugin_compile_srcfile($srcfile);
 		$g_include_slot_kv = array();
 		for($i = 0; $i < 10; $i++) {
-			$s = preg_replace_callback('#<template\sinclude="(.*?)">(.*?)</template>#is', '_include_callback_1', $s);
+			$s = preg_replace_callback('#<template\sinclude="(.*?)">(.*?)</template>#is', 'plugin_include_slot', $s);
 			if(!str_contains($s, '<template')) break;
 		}
 		$s = plugin_compile_content($s);
@@ -24,7 +24,7 @@ function _include($srcfile) {
 	return $tmpfile;
 }
 
-function _include_callback_1($m) {
+function plugin_include_slot($m) {
 	global $g_include_slot_kv;
 	$r = file_get_contents($m[1]);
 	preg_match_all('#<slot\sname="(.*?)">(.*?)</slot>#is', $m[2], $m2);

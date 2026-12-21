@@ -17,7 +17,7 @@ if($action == 'cache') {
 		$input = array();
 		$input['clear_tmp'] = form_checkbox('clear_tmp', 1);
 		$input['clear_cache'] = form_checkbox('clear_cache', 1);
-		include _include(ADMIN_PATH.'view/htm/other_cache.htm');
+		include plugin_include(ADMIN_PATH.'view/htm/other_cache.htm');
 		
 	} else {
 		

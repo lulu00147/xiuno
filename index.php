@@ -12,9 +12,8 @@ define('APP_PATH', dirname(__FILE__).'/'); // __DIR__
 
 version_compare(PHP_VERSION, '8.6.1', '<') AND exit('Xiuno BBS requires PHP 8.6.1 or later.');
 
-$conffile = APP_PATH.'conf/conf.php';
-is_file($conffile) OR exit('<script>window.location="install/"</script>');
-$conf = include $conffile;
+is_file(APP_PATH.'conf/conf.php') OR exit('<script>window.location="install/"</script>');
+$conf = include APP_PATH.'conf/conf.php';
 
 // 转换为绝对路径，防止被包含时出错。
 substr($conf['log_path'], 0, 2) == './' AND $conf['log_path'] = APP_PATH.$conf['log_path']; 
@@ -27,8 +26,8 @@ $_SERVER['conf'] = $conf;
 include XIUNOPHP_PATH.'xiunophp.php';
 
 include APP_PATH.'model/plugin.func.php';
-include _include(APP_PATH.'model.inc.php');
-include _include(APP_PATH.'index.inc.php');
+include plugin_include(APP_PATH.'model.inc.php');
+include plugin_include(APP_PATH.'index.inc.php');
 
 
 ?>

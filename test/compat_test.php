@@ -139,4 +139,34 @@ ck('Redis 缓存带过期时间原子写入', str_contains($cacheRedis, 'setex('
 ck('JS 文案字面量安全转义标签', !str_contains(xn_json_encode('</script>&"'), '</script>')
 	&& json_decode(xn_json_encode("a'b</script>"), TRUE) === "a'b</script>");
 
+// ---- 静态风格六条规范回归 ----
+$allSrc = '';
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+foreach($it as $f) {
+	$p = str_replace('\\', '/', $f->getPathname());
+	if(!str_ends_with($p, '.php') || str_contains($p, '/_php861/') || str_contains($p, '/test/') || str_contains($p, '/.git/')) continue;
+	$allSrc .= file_get_contents($p)."\n";
+}
+$codeOnly = '';
+foreach(token_get_all($allSrc) as $tok) {
+	if(is_array($tok) && in_array($tok[0], array(T_COMMENT, T_DOC_COMMENT), TRUE)) continue;
+	$codeOnly .= is_array($tok) ? $tok[1] : $tok;
+}
+ck('无 eval 与正则 e 修饰符', !preg_match('/\beval\s*\(|preg_replace\s*\([^;]*[\x27"][^\x27"]*\/e[\x27"]/', $codeOnly));
+ck('无 autoload 与 $$var 多重变量', !preg_match('/autoload|\$\$/', $codeOnly));
+ck('无 __call/__set/__get 等魔术方法', !preg_match('/function\s+__(callStatic|call|set|get|isset|unset|toString|invoke|sleep|wakeup|serialize|unserialize|set_state)\s*\(/i', $codeOnly));
+ck('编译包含函数统一 plugin_include 前缀', !preg_match('/(?<![a-zA-Z0-9_])_include\(/', $allSrc) && substr_count($allSrc, 'plugin_include(') >= 80);
+ck('入口配置/语言加载无变量拼接', !str_contains($allSrc, 'include $conffile')
+	&& !str_contains($allSrc, 'lang/$conf[lang]') && !str_contains($allSrc, 'lang/$_lang')
+	&& !preg_match('/foreach\s*\(\s*\$include_model_files[^)]*\)\s*include/', file_get_contents($root.'/model.inc.php')));
+
+!defined('DEBUG') AND define('DEBUG', 0);
+$conf = array('tmp_path' => $tmp.'/', 'disabled_plugin' => TRUE);
+include $root.'/model/plugin_compile.func.php';
+include $root.'/model/misc.func.php';
+ck('lang_load 中英文包均可用', count(lang_load('bbs', 'zh-cn')) > 200 && count(lang_load('admin', 'en-us')) > 100);
+ck('lang_load 非法语言回退中文', lang_load('bbs', '../evil')['group_0'] === '游客组');
+ck('xn_in_list 逗号分隔精确匹配', xn_in_list(1, '1,11,2') && !xn_in_list(1, '11,21') && !xn_in_list(0, '1,2'));
+ck('file_replace_var 拒绝非站点配置 PHP', file_replace_var($tmp.'evil.php', array('x' => 1)) === FALSE && !is_file($tmp.'evil.php'));
+
 test_finish();

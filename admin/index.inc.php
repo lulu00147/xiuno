@@ -21,18 +21,18 @@ $route = param(0, 'index');
 
 switch ($route) {
 	// hook admin_index_route_case_start.php
-	case 'index':		include _include(ADMIN_PATH.'route/index.php'); 	break;
-	case 'setting': 	include _include(ADMIN_PATH.'route/setting.php'); 	break;
-	case 'forum': 		include _include(ADMIN_PATH.'route/forum.php'); 	break;
-	case 'group': 		include _include(ADMIN_PATH.'route/group.php'); 	break;
-	case 'other':		include _include(ADMIN_PATH.'route/other.php'); 	break;
-	case 'user':		include _include(ADMIN_PATH.'route/user.php'); 		break;
-	case 'thread':		include _include(ADMIN_PATH.'route/thread.php'); 		break;
-	case 'plugin':		include _include(ADMIN_PATH.'route/plugin.php'); 	break;
+	case 'index':		include plugin_include(ADMIN_PATH.'route/index.php'); 	break;
+	case 'setting': 	include plugin_include(ADMIN_PATH.'route/setting.php'); 	break;
+	case 'forum': 		include plugin_include(ADMIN_PATH.'route/forum.php'); 	break;
+	case 'group': 		include plugin_include(ADMIN_PATH.'route/group.php'); 	break;
+	case 'other':		include plugin_include(ADMIN_PATH.'route/other.php'); 	break;
+	case 'user':		include plugin_include(ADMIN_PATH.'route/user.php'); 		break;
+	case 'thread':		include plugin_include(ADMIN_PATH.'route/thread.php'); 		break;
+	case 'plugin':		include plugin_include(ADMIN_PATH.'route/plugin.php'); 	break;
 	// hook admin_index_route_case_end.php
 	default: 
 		// hook admin_index_route_case_default.php
-		include _include(ADMIN_PATH.'route/index.php'); 	break;
+		include plugin_include(ADMIN_PATH.'route/index.php'); 	break;
 }
 
 ?>

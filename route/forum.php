@@ -40,6 +40,6 @@ $_SESSION['fid'] = $fid;
 
 // hook forum_end.php
 
-include _include(APP_PATH.'view/htm/forum.htm');
+include plugin_include(APP_PATH.'view/htm/forum.htm');
 
 ?>
