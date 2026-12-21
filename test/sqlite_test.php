@@ -158,6 +158,10 @@ kv_set('kv_ok', array('a'=>1), 60);
 ck('kv_set/get 往返', kv_get('kv_ok') === array('a'=>1));
 kv_delete('kv_ok');
 ck('kv_delete 后为 NULL', kv_get('kv_ok') === NULL);
+$longkey = str_repeat('k', 40);
+kv_set($longkey, array('long'=>1));
+ck('kv 长键归一后读写一致', kv_get($longkey) === array('long'=>1) && db_find_one('kv', array('k'=>hash('sha256', $longkey))) !== NULL);
+kv_delete($longkey);
 
 $GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'));
 db_truncate('thread');
