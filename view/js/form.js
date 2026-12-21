@@ -1,6 +1,6 @@
 
 xn.form_radio = function(name, arr, checked) {
-	var checked = checked || 0;
+	checked = checked || 0;
 	if(xn.empty(arr)) arr = [lang.no, lang.yes];
 	var s = '';
 	$.each(arr, function(k, v) {
@@ -11,7 +11,7 @@ xn.form_radio = function(name, arr, checked) {
 }
 
 xn.form_options = function(arr, checked) {
-	var checked = checked || 0;
+	checked = checked || 0;
 	var s = '';
 	$.each(arr, function(k, v) {
 		var add = k == checked ? ' selected="selected"' : '';
@@ -22,7 +22,7 @@ xn.form_options = function(arr, checked) {
 
 
 xn.form_select = function(name, arr, checked, id) {
-	var checked = checked || 0;
+	checked = checked || 0;
 	var id = id || true;
 	if(xn.empty(arr)) return '';
 	var idadd = id === true ? "id=\""+name+"\"" : (id ? "id=\""+id+"\"" : '');

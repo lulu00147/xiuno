@@ -17,17 +17,19 @@ if($action == 'create') {
 		
 		// hook thread_create_get_start.php
 		
-		$fid = param(2, 0);
-		$forum = $fid ? forum_read($fid) : array();
-		
 		$forumlist_allowthread = forum_list_access_filter($forumlist, $gid, 'allowthread');
-		$forumarr = xn_json_encode(arrlist_key_values($forumlist_allowthread, 'fid', 'name'));
 		if(empty($forumlist_allowthread)) {
 			message(-1, lang('user_group_insufficient_privilege'));
 		}
+		$fid = intval(param(2, 0));
+		if(!isset($forumlist_allowthread[$fid])) {
+			$fid = intval(key($forumlist_allowthread));
+		}
+		$forum = $forumlist_allowthread[$fid];
+		$forumarr = xn_json_encode(arrlist_key_values($forumlist_allowthread, 'fid', 'name'));
 		
 		$header['title'] = lang('create_thread');
-		$header['mobile_title'] = $fid ? $forum['name'] : '';
+		$header['mobile_title'] = $forum['name'];
 		$header['mobile_link'] = url("forum-$fid");
 		
 		// hook thread_create_get_end.php
@@ -92,10 +94,10 @@ if($action == 'create') {
 	
 	$fid = $thread['fid'];
 	$forum = forum_read($fid);
-	empty($forum) AND message(3, lang('forum_not_exists'));
+	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
 	$postlist = post_find_by_tid($tid, $page, $pagesize);
-	empty($postlist) AND message(4, lang('post_not_exists'));
+	empty($postlist) AND message(-1, lang('post_not_exists'));
 	
 	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	

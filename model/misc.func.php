@@ -94,7 +94,7 @@ function check_runlevel() {
 
 /*
 	message(0, '登录成功');
-	message(1, '密码错误');
+	message('password', '密码错误');
 	message(-1, '数据库连接失败');
 	
 	code:

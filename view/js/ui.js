@@ -549,7 +549,11 @@ $.fn.trigger = function(type) {
 			this.click();
 			return;
 		}
-		this.dispatchEvent(new Event(name, {bubbles: true, cancelable: true}));
+		var ev = new Event(name, {bubbles: true, cancelable: true});
+		this.dispatchEvent(ev);
+		if(name === 'submit' && this.tagName === 'FORM' && !ev.defaultPrevented) {
+			HTMLFormElement.prototype.submit.call(this);
+		}
 	});
 };
 $.fn.focus = function() {
@@ -676,19 +680,21 @@ $.fn.serializeObject = function() {
  */
 $.fn.checked = function(v) {
 	if(v !== undefined) {
-		var values = Array.isArray(v) ? v.map(function(vv) { return vv + ''; }) : v + '';
-		var match = function() {
-			return Array.isArray(values) ? values.indexOf(this.value) !== -1 : this.value == values;
-		};
-		this.each(function() {
+		var values = Array.isArray(v) ? v.map(function(vv) { return vv + ''; }) : [v + ''];
+		return this.each(function() {
 			var tag = this.tagName.toLowerCase();
 			if(tag === 'select') {
-				$(this).find('option').filter(match).prop('selected', true);
+				var found = false;
+				$(this).find('option').each(function() {
+					var on = values.indexOf(this.value) !== -1;
+					this.selected = on;
+					if(on) found = true;
+				});
+				if(!found && !this.multiple && this.options.length) this.options[0].selected = true;
 			} else if(tag === 'input' && (this.type === 'checkbox' || this.type === 'radio')) {
-				$(this).filter(match).prop('checked', true);
+				this.checked = values.indexOf(this.value) !== -1;
 			}
 		});
-		return this;
 	}
 	if(this.length === 0) return [];
 	var first = this[0];
@@ -697,8 +703,13 @@ $.fn.checked = function(v) {
 	for(var i = 0; i < this.length; i++) {
 		var tag = this[i];
 		if(tagtype === 'select') {
-			var joption = $(tag).find('option').filter(function() { return this.selected === true; });
-			if(joption.length > 0) return joption.attr('value');
+			if(tag.multiple) {
+				for(var j = 0; j < tag.options.length; j++) {
+					if(tag.options[j].selected) r.push(tag.options[j].value);
+				}
+				return r;
+			}
+			return tag.value;
 		} else if(tagtype === 'checkbox') {
 			if(tag.checked) r.push(tag.value);
 		} else if(tagtype === 'radio') {
@@ -1055,17 +1066,17 @@ function showModal(el) {
 	if(!el._uiModalBound) {
 		el._uiModalBound = true;
 		el.addEventListener('click', function(e) {
-			if(e.target === el) { hideModal(el); return; }
+			if(e.target === el) { disposeModal(el); return; }
 			var dismiss = e.target.closest ? e.target.closest('[data-dismiss="modal"]') : null;
 			if(dismiss) {
 				e.preventDefault();
-				hideModal(el);
+				disposeModal(el);
 			}
 		});
 	}
 	if(!el._uiKeyHandler) {
 		el._uiKeyHandler = function(e) {
-			if(e.key === 'Escape' || e.keyCode === 27) hideModal(el);
+			if(e.key === 'Escape' || e.keyCode === 27) disposeModal(el);
 		};
 		document.addEventListener('keydown', el._uiKeyHandler);
 	}
@@ -1132,18 +1143,12 @@ function buildModalHtml(size, footerHtml) {
 	s += '</div></div></div>';
 	return s;
 }
-function bindModalDispose(jmodal) {
-	jmodal.on('click', '[data-dismiss="modal"]', function() { jmodal.modal('dispose'); });
-	jmodal.on('click', function(e) { if(e.target === this) jmodal.modal('dispose'); });
-}
-
 $.alert = function(subject, timeout, options) {
 	options = options || {};
 	var footer = '<button type="button" class="btn btn-secondary" data-dismiss="modal">' + lang_text('close', 'Close') + '</button>';
 	var jmodal = $(buildModalHtml(options.size, footer)).appendTo(document.body);
 	jmodal.find('.modal-title').text(lang_text('tips_title', ''));
 	jmodal.find('.modal-body').text(subject === null || subject === undefined ? '' : subject);
-	bindModalDispose(jmodal);
 	jmodal.modal('show');
 	if(timeout !== undefined && timeout >= 0) {
 		window.setTimeout(function() { jmodal.modal('dispose'); }, timeout * 1000);
@@ -1164,7 +1169,6 @@ $.confirm = function(subject, ok_callback, options) {
 	} else {
 		jbody.append($('<p></p>').text(subject === null || subject === undefined ? '' : subject));
 	}
-	bindModalDispose(jmodal);
 	jmodal.find('.modal-footer .btn-primary').on('click', function() {
 		jmodal.modal('dispose');
 		if(ok_callback) ok_callback();

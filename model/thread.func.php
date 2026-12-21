@@ -229,7 +229,7 @@ function thread_delete($tid) {
 		}
 	}
 	forum__update($fid, $update);
-	user__update($uid, array('threads-'=>1));
+	$uid AND user__update($uid, array('threads-'=>1));
 	
 	// 全站统计
 	runtime_set('threads-', 1);

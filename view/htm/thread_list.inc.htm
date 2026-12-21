@@ -7,10 +7,11 @@
 							$_thread['allowtop'] = forum_access_mod($_thread['fid'], $gid, 'allowtop');
 							if($_thread['allowtop']) $have_allowtop = 1;
 						}
+						unset($_thread);
 					}
 					?>
 
-					<?php if($threadlist) { foreach($threadlist as &$_thread) { ?>
+					<?php if($threadlist) { foreach($threadlist as $_thread) { ?>
 					<?php if(!isset($_thread['top_class']) || !isset($_thread['tid'])){ continue; }?>
 					<li class="media thread tap <?php echo form_esc($_thread['top_class']);?> " data-href="<?php echo url("thread-$_thread[tid]");?>" data-tid="<?php echo form_esc($_thread['tid']);?>">
 						<?php if($have_allowtop) { ?>

@@ -64,7 +64,7 @@
 										</tr>
 									</thead>
 									<tbody>
-										<?php foreach ($accesslist as &$access) { ?>
+										<?php foreach ($accesslist as $access) { ?>
 										<tr align="center">								
 											<td><label class="custom-input"><input type="checkbox" name="checkall" /></label></td>
 											<td align="left"><?php echo form_esc($access['name']); ?></td>

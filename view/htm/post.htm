@@ -146,17 +146,23 @@ $('#addattach').on('change', function(e) {
 		jprogress = $('<div class="progress"><div class="progress-bar" role="progressbar" style="width: 25%;" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100">25%</div></div>').appendTo(jattachparent);
 	}
 	var jprogressbar = jprogress.find('.progress-bar');
+	var jinput = e.target;
 
 	$.each_sync(files, function(i, callback) {
 		var file = files[i];
 		xn.upload_file(file, xn.url('attach-create'), {is_image: 0}, function(code, message) {
-			if (code != 0) return $.alert(message);
+			if (code != 0) {
+				$.alert(message);
+				jprogress.hide();
+				callback();
+				return;
+			}
 			// 把文件 append 到附件列表
 			var filetype = message.filetype;
 			var aid = message.aid;
 			$('.attachlist').append('<li aid="' + xn.htmlspecialchars(aid) + '"><a href="' + xn.htmlspecialchars(message.url) + '" target="_blank"><i class="icon filetype ' + xn.htmlspecialchars(filetype) + '"></i> ' + xn.htmlspecialchars(message.orgfilename) + '</a> <a href="javascript:void(0);" class="delete ml-2"><i class="icon-remove"></i> '+<?php echo xn_json_encode(lang('delete'));?>+'</a></li>');
-			callback();
 			jprogress.hide();
+			callback();
 		}, function(percent) {
 			percent = xn.intval(percent);
 			jprogressbar.css('width', percent+'%');
@@ -164,6 +170,8 @@ $('#addattach').on('change', function(e) {
 			jprogress.show();
 			console.log('progress:'+ percent); 
 		});
+	}, function() {
+		if(jinput && jinput.files) jinput.value = '';
 	});
 });
 

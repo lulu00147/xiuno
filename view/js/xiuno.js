@@ -233,7 +233,10 @@ xn.upload_file = function(file, upload_url, postdata, complete_callback, progres
 		};
 		if(is_image) {
 			xn.image_resize(base64_data, function(code, message) {
-				if(code != 0) return $.alert(message);
+				if(code != 0) {
+					if(complete_callback) complete_callback(code, message);
+					return;
+				}
 				send(message.data, message.width, message.height);
 			}, postdata);
 		} else {
