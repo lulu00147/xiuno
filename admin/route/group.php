@@ -153,6 +153,6 @@ if(empty($action) || $action == 'list') {
 	
 }
 
-// hook admin_group_start.php
+// hook admin_group_end.php
 
 ?>

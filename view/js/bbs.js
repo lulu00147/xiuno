@@ -75,7 +75,7 @@ $('a[data-post]').on('click', function() {
 $('input.checkall').on('click', function() {
 	var jthis = $(this);
 	var target = jthis.data('target');
-	jtarget = $(target);
+	var jtarget = $(target);
 	jtarget.prop('checked', this.checked);
 });
 

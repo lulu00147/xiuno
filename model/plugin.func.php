@@ -62,10 +62,11 @@ function plugin_enable($dir) {
 	return TRUE;
 }
 
-// 清空插件的临时目录
+// 清空插件编译缓存；仅删除 tmp 下的 .php 编译产物，保留 lock_*.lock 等运行期文件
 function plugin_clear_tmp_dir() {
 	global $conf;
-	rmdir_recusive($conf['tmp_path'], TRUE);
+	$files = glob($conf['tmp_path'].'*.php');
+	if(is_array($files)) foreach($files as $file) xn_unlink($file);
 }
 
 function plugin_disable($dir) {

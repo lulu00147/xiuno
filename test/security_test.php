@@ -144,5 +144,13 @@ foreach($it as $file) {
 ck('生产代码无 md5/XXTEA/addslashes', empty($bad));
 if($bad) echo '  '.implode(', ', $bad)."\n";
 
+// 9. 插件清缓存不影响运行期锁文件
+include $root.'/model/plugin.func.php';
+file_put_contents($tmp.'model_user.func.php', '<?php // compiled');
+xn_lock_start('plugin_install');
+plugin_clear_tmp_dir();
+ck('plugin_clear_tmp_dir 清理编译缓存但保留锁', !is_file($tmp.'model_user.func.php') && is_file($tmp.'lock_plugin_install.lock'));
+xn_lock_end('plugin_install');
+
 rmdir_recusive($tmp, 0);
 test_finish();
