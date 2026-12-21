@@ -66,6 +66,19 @@ $mid = count($db->stmts);
 $b = $db->sql_find_one('SELECT * FROM bbs_thread WHERE tid=?', array(2));
 ck('预处理语句缓存复用', !empty($a) && $mid === $before + 1 && count($db->stmts) === $mid && $b === NULL);
 
+// 预处理语句缓存在 DDL 后失效（DROP/ALTER 关键字识别）
+$db->exec('CREATE TABLE bbs_tmp_ddl (id INTEGER)');
+$db->sql_find_one('SELECT * FROM bbs_tmp_ddl WHERE id=?', array(1));
+$cached = isset($db->stmts['SELECT * FROM bbs_tmp_ddl WHERE id=?']);
+$db->exec('DROP TABLE bbs_tmp_ddl');
+ck('DROP TABLE 清空预处理缓存', $cached && $db->stmts === array());
+$db->exec('CREATE TABLE bbs_tmp_ddl (id INTEGER)');
+$db->sql_find_one('SELECT id FROM bbs_tmp_ddl WHERE id=?', array(1));
+$cached = isset($db->stmts['SELECT id FROM bbs_tmp_ddl WHERE id=?']);
+$db->exec('ALTER TABLE bbs_tmp_ddl ADD COLUMN name TEXT');
+ck('ALTER TABLE 清空预处理缓存', $cached && $db->stmts === array());
+$db->exec('DROP TABLE bbs_tmp_ddl');
+
 // 4. COUNT / MAXID / DELETE / TRUNCATE 重置自增
 ck('db_count', db_count('thread') === 1);
 ck('db_maxid', db_maxid('thread', 'tid') === 1);
@@ -206,6 +219,9 @@ ck('forum_access_check 组权限与版块授权', forum_access_check($f_off, $gr
 	&& forum_access_check($f_on, $grp_allow, 101, 'allowread') === TRUE
 	&& forum_access_check($f_on, $grp_deny, 101, 'allowread') === FALSE
 	&& forum_access_check($f_on, $grp_deny, 1, 'allowread') === TRUE);
+db_insert('forum_access', array('fid'=>1, 'gid'=>101, 'allowread'=>1));
+db_insert('forum_access', array('fid'=>1, 'gid'=>102, 'allowread'=>1));
+ck('forum_access_delete_by_fid 按版块批量删除', forum_access_delete_by_fid(1) === 2 && db_count('forum_access', array('fid'=>1)) === 0);
 
 include $root.'/model/post.func.php';
 $uid = 0; $gid = 0;

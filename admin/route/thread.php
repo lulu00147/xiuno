@@ -22,7 +22,7 @@ if(empty($action) || $action == 'list') {
 	
 	$queueid = _SESSION('thread_find_queueid');
 	$queueid AND queue_destroy($queueid);
-	$queueid = $time;
+	$queueid = $time * 1000 + random_int(0, 999); // 避免同一秒内多个管理员队列冲突
 	$_SESSION['thread_find_queueid'] = $queueid;
 
 	$forumlist_simple = array();
@@ -39,6 +39,8 @@ if(empty($action) || $action == 'list') {
 	include plugin_include(ADMIN_PATH."view/htm/thread_list.htm");
 	
 } elseif($action == 'scan') {
+	
+	$method != 'POST' AND message(-1, lang('method_error'));
 	
 	$queueid = _SESSION('thread_find_queueid');
 	empty($queueid) AND message(-1, lang('thread_queue_not_exists'));
@@ -63,7 +65,7 @@ if(empty($action) || $action == 'list') {
 	$userip = param('userip');
 	$cond['userip'] = $userip ? sprintf('%u', ip2long($userip)) : 0;
 	$cond['keyword'] = param('keyword');
-	$cond['page'] = param('page', 1);
+	$cond['page'] = max(1, param('page', 1));
 	
 	$page = $cond['page'];
 	$threads = $fid ? ($forumlist[$fid]['threads'] ?? 0) : $runtime['threads'];
@@ -95,6 +97,8 @@ if(empty($action) || $action == 'list') {
 // 操作
 } elseif($action == 'operation') {
 		
+	$method != 'POST' AND message(-1, lang('method_error'));
+	
 	$queueid = _SESSION('thread_find_queueid');
 	empty($queueid) AND message(-1, lang('thread_queue_not_exists'));
 	
@@ -124,7 +128,7 @@ if(empty($action) || $action == 'list') {
 	$queueid = _SESSION('thread_find_queueid');
 	empty($queueid) AND message(-1, lang('thread_queue_not_exists'));
 	
-	$page = param(2, 1);
+	$page = max(1, param(2, 1));
 	$total = queue_count($queueid);
 	$pagination = pagination(url('thread-found-{page}'), $total, $page, $pagesize);
 	// hook admin_thread_found_start.php

@@ -10,41 +10,41 @@ is_numeric($action) AND $action = '';
 
 if(empty($action)) {
 
-        // hook user_index_start.php
+	// hook user_index_start.php
 
-        $_uid = param(1, 0);
-        empty($_uid) AND $_uid = $uid;
-        $_user = user_read($_uid);
+	$_uid = param(1, 0);
+	empty($_uid) AND $_uid = $uid;
+	$_user = user_read($_uid);
 
 	empty($_user) AND message(-1, lang('user_not_exists'));
 
-        $header['title'] = $_user['username'];
-        $header['mobile_title'] = $_user['username'];
+	$header['title'] = $_user['username'];
+	$header['mobile_title'] = $_user['username'];
 
-        // hook user_index_end.php
+	// hook user_index_end.php
 
 	include plugin_include(APP_PATH.'view/htm/user.htm');
 
 } elseif($action == 'thread') {
 
-        // hook user_thread_start.php
+	// hook user_thread_start.php
 
-        $_uid = param(2, 0);
-        empty($_uid) AND $_uid = $uid;
-        $_user = user_read($_uid);
+	$_uid = param(2, 0);
+	empty($_uid) AND $_uid = $uid;
+	$_user = user_read($_uid);
 
-        empty($_user) AND message(-1, lang('user_not_exists'));
-        $header['title'] = $_user['username'];
-        $header['mobile_title'] = $_user['username'];
+	empty($_user) AND message(-1, lang('user_not_exists'));
+	$header['title'] = $_user['username'];
+	$header['mobile_title'] = $_user['username'];
 
-        $page = param(3, 1);
-        $pagesize = 20;
-        $totalnum = $_user['threads'];
-        $pagination = pagination(url("user-thread-$_uid-{page}"), $totalnum, $page, $pagesize);
-        $threadlist = mythread_find_by_uid($_uid, $page, $pagesize);
-        thread_list_access_filter($threadlist, $gid);
+	$page = max(1, param(3, 1));
+	$pagesize = 20;
+	$totalnum = $_user['threads'];
+	$pagination = pagination(url("user-thread-$_uid-{page}"), $totalnum, $page, $pagesize);
+	$threadlist = mythread_find_by_uid($_uid, $page, $pagesize);
+	thread_list_access_filter($threadlist, $gid);
 
-        // hook user_thread_end.php
+	// hook user_thread_end.php
 
 	include plugin_include(APP_PATH.'view/htm/user_thread.htm');
 
@@ -161,9 +161,9 @@ if(empty($action)) {
 		// 更新 session
 		sess_regenerate();
 		$_SESSION['uid'] = $uid;
-		user_token_set($uid);
+		$token = user_token_set($uid);
 
-		$extra = array('token'=>user_token_gen($uid));
+		$extra = array('token'=>$token);
 
 		// hook user_create_post_end.php
 

@@ -35,8 +35,15 @@ if(empty($action) || $action == 'list') {
 		
 		// hook admin_forum_list_post_start.php
 		
-		foreach(array_keys($fidarr) as $k) {
-			if(!is_int($k) || $k <= 0) continue;
+		// 仅接受正整数版块 ID，避免缺失或畸形提交被当作全量删除
+		$validfids = array();
+		foreach($fidarr as $k=>$v) {
+			if(is_int($k) && $k > 0) $validfids[$k] = $v;
+		}
+		empty($validfids) AND message(-1, lang('data_malformation'));
+		$fidarr = $validfids;
+		
+		foreach($fidarr as $k=>$v) {
 			$arr = array(
 				'fid'=>$k,
 				'name'=>array_value($namearr, $k),
@@ -180,6 +187,8 @@ if(empty($action) || $action == 'list') {
 
 
 } elseif($action == 'delete') {
+	
+	$method != 'POST' AND message(-1, lang('method_error'));
 	
 	$_fid = param(2, 0);
 	$_forum = forum_read($_fid);

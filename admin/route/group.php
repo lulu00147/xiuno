@@ -34,8 +34,15 @@ if(empty($action) || $action == 'list') {
 		
 		// hook admin_group_list_post_start.php
 		
+		// 仅接受非负整数用户组 ID，避免缺失或畸形提交被当作全量删除
+		$validgids = array();
+		foreach($gidarr as $k=>$v) {
+			if(is_int($k) && $k >= 0) $validgids[$k] = $v;
+		}
+		empty($validgids) AND message(-1, lang('data_malformation'));
+		$gidarr = $validgids;
+		
 		foreach ($gidarr as $k=>$v) {
-			if(!is_int($k) || $k < 0) continue;
 			$arr = array(
 				'gid'=>$k,
 				'name'=>array_value($namearr, $k),
@@ -111,6 +118,9 @@ if(empty($action) || $action == 'list') {
 		$allowpost = param('allowpost', 0);
 		$allowattach = param('allowattach', 0);
 		$allowdown = param('allowdown', 0);
+		if($_gid == 0) {
+			$allowthread = $allowpost = $allowattach = 0;
+		}
 		
 		// hook admin_group_update_post_start.php
 		

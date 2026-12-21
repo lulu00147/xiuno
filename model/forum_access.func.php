@@ -72,11 +72,9 @@ function forum_access_delete($fid, $gid) {
 
 function forum_access_delete_by_fid($fid) {
 	// hook model_forum_access_delete_by_fid_start.php
-	$accesslist = forum_access_find_by_fid($fid);
-	foreach($accesslist as $access) {
-		forum_access_delete($access['fid'], $access['gid']);
-	}
+	$r = db_delete('forum_access', array('fid'=>$fid));
 	// hook model_forum_access_delete_by_fid_end.php
+	return $r;
 }
 
 function forum_access_find_by_fid($fid) {

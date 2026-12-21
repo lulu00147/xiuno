@@ -72,10 +72,9 @@ function user_create($arr) {
 
 function user_update($uid, $arr) {
 	// hook model_user_update_start.php
-	global $conf, $g_static_users;
+	global $conf;
 	$r = user__update($uid, $arr);
 	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
-	unset($g_static_users[$uid]);
 	
 	// hook model_user_update_end.php
 	return $r;
@@ -158,7 +157,7 @@ function user_read_cache_multi($uids) {
 }
 
 function user_delete($uid) {
-	global $conf, $g_static_users;
+	global $conf;
 	// hook model_user_delete_start.php
 	
 	$user = user_read($uid);
@@ -187,7 +186,6 @@ function user_delete($uid) {
 	$r = user__delete($uid);
 	
 	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
-	if(isset($g_static_users[$uid])) unset($g_static_users[$uid]);
 	
 	// 全站统计
 	runtime_set('users-', 1);
@@ -371,12 +369,12 @@ function user_token_get_do() {
 	
 	// hook model_user_token_get_do_start.php
 	
-	if(empty($token)) return FALSE;
+	if(empty($token)) return 0;
 	$s = xn_decrypt($token);
-	if($s === '') return FALSE;
+	if($s === '') return 0;
 	$arr = explode("\t", $s);
-	if(count($arr) != 4) return FALSE;
-	list($_ip, $_time, $_uid, $_pwd) = $arr;
+	if(count($arr) != 4) return 0;
+	list(, $_time, $_uid, $_pwd) = $arr;
 	$_uid = intval($_uid);
 	$_time = intval($_time);
 	if($_uid <= 0 || $time - $_time > 8640000) return 0;
@@ -393,11 +391,13 @@ function user_token_get_do() {
 // 设置 token，防止 sid 过期后被删除
 function user_token_set($uid) {
 	global $time;
-	if(empty($uid)) return;
+	if(empty($uid)) return '';
 	$token = user_token_gen($uid);
 	cookie_set('bbs_token', $token, $time + 8640000);
 	
 	// hook model_user_token_set_end.php
+	
+	return $token;
 }
 
 function user_token_clear() {

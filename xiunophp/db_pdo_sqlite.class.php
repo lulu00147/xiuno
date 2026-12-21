@@ -166,12 +166,12 @@ class db_pdo_sqlite {
 			$this->errno = 0;
 			$this->errstr = '';
 			if(count($this->sqls) < 1000) $this->sqls[] = $sql;
-			$head = strtoupper(substr(ltrim($sql), 0, 7));
-			$ddl = substr($head, 0, 6);
-			if($ddl === 'CREATE' || $ddl === 'DROP' || $ddl === 'ALTER') {
+			preg_match('/^\s*([a-zA-Z]+)/', $sql, $m);
+			$keyword = strtoupper($m[1] ?? '');
+			if($keyword === 'CREATE' || $keyword === 'DROP' || $keyword === 'ALTER') {
 				$this->stmts = array(); // 表结构变更后旧语句缓存失效
 			}
-			if($head === 'INSERT ' || $head === 'REPLACE') {
+			if($keyword === 'INSERT' || $keyword === 'REPLACE') {
 				return $this->last_insert_id();
 			}
 			return $n;

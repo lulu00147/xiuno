@@ -58,7 +58,7 @@ if(empty($action)) {
 
 	// hook my_thread_start.php
 	
-	$page = param(2, 1);
+	$page = max(1, param(2, 1));
 	$pagesize = 20;
 	$totalnum = $user['threads'];
 	
@@ -106,7 +106,7 @@ if(empty($action)) {
 		$dir = substr(sprintf("%09d", $uid), 0, 3).'/';
 		$path = $conf['upload_path'].'avatar/'.$dir;
 		$url = $conf['upload_url'].'avatar/'.$dir.$filename;
-		!is_dir($path) AND (mkdir($path, 0777, TRUE) OR message(-2, lang('directory_create_failed')));
+		!is_dir($path) AND (xn_mkdir($path, 0777, TRUE) OR message(-1, lang('directory_create_failed')));
 		
 		// hook my_avatar_post_save_before.php
 		file_put_contents_atomic($path.$filename, $png) === FALSE AND message(-1, lang('write_to_file_failed'));

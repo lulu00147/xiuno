@@ -28,9 +28,9 @@ if(empty($action) || $action == 'create') {
 	$filetypes = include APP_PATH.'conf/attach.conf.php';
 	!in_array($ext, $filetypes['all']) AND $ext = '_'.$ext;
 	
-	$tmpanme = $uid.'_'.xn_rand(15).'.'.$ext;
-	$tmpfile = $conf['upload_path'].'tmp/'.$tmpanme;
-	$tmpurl = $conf['upload_url'].'tmp/'.$tmpanme;
+	$tmpname = $uid.'_'.xn_rand(15).'.'.$ext;
+	$tmpfile = $conf['upload_path'].'tmp/'.$tmpname;
+	$tmpurl = $conf['upload_url'].'tmp/'.$tmpname;
 	
 	$filetype = attach_type($name, $filetypes);
 	
@@ -82,6 +82,7 @@ if(empty($action) || $action == 'create') {
 	
 	// 临时的文件 id / temp attach id : _0 _1 _2 _3 ...
 	if(substr($aid, 0, 1) == '_') {
+		!preg_match('/^_\d+$/', $aid) AND message(-1, lang('item_not_exists', array('item'=>$aid)));
 		$key = intval(substr($aid, 1));
 		$tmp_files = _SESSION('tmp_files');
 		!isset($tmp_files[$key]) AND message(-1, lang('item_not_exists', array('item'=>$key)));

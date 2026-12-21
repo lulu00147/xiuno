@@ -6,6 +6,8 @@ include plugin_include(APP_PATH.'model/modlog.func.php');
 
 $action = param(1);
 
+user_login_check();
+
 // hook mod_start.php
 
 if($action == 'top') {
@@ -114,7 +116,7 @@ if($action == 'top') {
 		$threadlist = thread_find_by_tids($tidarr);
 			
 		$newfid = param('newfid', 0);
-		!forum_read($newfid) AND message(1, lang('forum_not_exists'));
+		!forum_read($newfid) AND message(-1, lang('forum_not_exists'));
 		
 		// hook mod_move_start.php
 		

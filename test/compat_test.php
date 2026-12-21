@@ -202,6 +202,33 @@ ck('Redis 缓存带过期时间原子写入', str_contains($cacheRedis, 'setex('
 ck('JS 文案字面量安全转义标签', !str_contains(xn_json_encode('</script>&"'), '</script>')
 	&& json_decode(xn_json_encode("a'b</script>"), TRUE) === "a'b</script>");
 
+// ---- 健壮性与边界回归 ----
+$adminForumRoute = file_get_contents($root.'/admin/route/forum.php');
+$adminGroupRoute = file_get_contents($root.'/admin/route/group.php');
+ck('后台版块/用户组空提交不触发全量删除',
+	str_contains($adminForumRoute, "empty(\$validfids) AND message(-1, lang('data_malformation'))")
+	&& str_contains($adminGroupRoute, "empty(\$validgids) AND message(-1, lang('data_malformation'))"));
+$forumDelPos = strpos($adminForumRoute, "\$action == 'delete'");
+ck('后台版块删除强制 POST', $forumDelPos !== FALSE
+	&& strpos($adminForumRoute, "\$method != 'POST' AND message(-1, lang('method_error'))", $forumDelPos) !== FALSE);
+ck('游客组更新强制关闭发帖/附件权限', str_contains($adminGroupRoute, '$_gid == 0') && str_contains($adminGroupRoute, '$allowthread = $allowpost = $allowattach = 0;'));
+ck('后台主题扫描/操作强制 POST 且分页归一',
+	substr_count($adminThreadRoute, "\$method != 'POST' AND message(-1, lang('method_error'))") === 2
+	&& str_contains($adminThreadRoute, "\$cond['page'] = max(1, param('page', 1))")
+	&& str_contains($adminThreadRoute, '$page = max(1, param(2, 1))')
+	&& str_contains($adminThreadRoute, 'random_int(0, 999)'));
+$attachRoute = file_get_contents($root.'/route/attach.php');
+ck('附件临时 ID 校验且临时文件名拼写正确',
+	str_contains($attachRoute, "preg_match('/^_\\d+$/', \$aid)")
+	&& str_contains($attachRoute, '$tmpname') && !str_contains($attachRoute, '$tmpanme'));
+ck('版主路由需登录且版块不存在走全局错误码',
+	str_contains($modRoute, "user_login_check();") && !str_contains($modRoute, "message(1, lang('forum_not_exists'))"));
+ck('用户令牌单次生成并返回', !str_contains(file_get_contents($root.'/route/user.php'), 'user_token_gen(')
+	&& str_contains($userModel, "if(empty(\$uid)) return '';") && str_contains($userModel, 'return $token;'));
+ck('头像目录创建复用 xn_mkdir', str_contains(file_get_contents($root.'/route/my.php'), 'xn_mkdir($path, 0777, TRUE)'));
+ck('后台标签页输出转义', str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['url'])")
+	&& str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['text'])"));
+
 // ---- 静态风格六条规范回归 ----
 $allSrc = '';
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
