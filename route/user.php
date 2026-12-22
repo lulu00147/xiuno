@@ -17,6 +17,7 @@ if(empty($action)) {
 	$_user = user_read($_uid);
 
 	empty($_user) AND message(-1, lang('user_not_exists'));
+	$_uid = intval($_user['uid']);
 
 	$header['title'] = $_user['username'];
 	$header['mobile_title'] = $_user['username'];
@@ -34,10 +35,11 @@ if(empty($action)) {
 	$_user = user_read($_uid);
 
 	empty($_user) AND message(-1, lang('user_not_exists'));
+	$_uid = intval($_user['uid']);
 	$header['title'] = $_user['username'];
 	$header['mobile_title'] = $_user['username'];
 
-	$page = max(1, param(3, 1));
+	$page = max(1, intval(param(3, 1)));
 	$pagesize = 20;
 	$totalnum = $_user['threads'];
 	$pagination = pagination(url("user-thread-$_uid-{page}"), $totalnum, $page, $pagesize);

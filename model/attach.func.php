@@ -220,7 +220,7 @@ function attach_assoc_post($pid) {
 	$tid = $post['tid'];
 	$message_fmt_old = $post['message_fmt'];
 	is_array($tmp_files) OR $tmp_files = array();
-	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ym');
+	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ymd');
 	$day = date($attach_dir_save_rule, $time);
 	$path = $conf['upload_path'].'attach/'.$day;
 	$url = $conf['upload_url'].'attach/'.$day;

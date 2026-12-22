@@ -66,6 +66,8 @@ function plugin_compile_srcfile($srcfile) {
 
 // 对已读入的源码执行钩子合并，最多支持 10 层
 function plugin_compile_content($s) {
+	global $conf;
+	if(!empty($conf['disabled_plugin'])) return $s;
 	for($i = 0; $i < 10; $i++) {
 		if(!str_contains($s, '<!--{hook') && !str_contains($s, '// hook')) break;
 		$s = preg_replace('#<!--{hook\s+(.*?)}-->#', '// hook \\1', $s);

@@ -39,7 +39,7 @@ if($action == 'create') {
 		
 		// hook thread_create_thread_start.php
 		
-		$fid = param('fid', 0);
+		$fid = intval(param('fid', 0));
 		$forum = forum_read($fid);
 		empty($forum) AND message('fid', lang('forum_not_exists'));
 		
@@ -52,7 +52,7 @@ if($action == 'create') {
 		
 		$message = param('message', '');
 		empty($message) AND message('message', lang('please_input_message'));
-		$doctype = param('doctype', 0);
+		$doctype = intval(param('doctype', 0));
 		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
 		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
@@ -81,8 +81,8 @@ if($action == 'create') {
 } else {
 	
 	// thread-{tid}-{page}-{keyword}.htm
-	$tid = param(1, 0);
-	$page = max(1, param(2, 1));
+	$tid = intval(param(1, 0));
+	$page = max(1, intval(param(2, 1)));
 	$keyword = xn_urldecode(param(3));
 	$pagesize = $conf['postlist_pagesize'];
 	

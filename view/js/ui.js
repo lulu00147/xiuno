@@ -100,7 +100,6 @@ $.fn.eq = function(i) {
 	var el = this.get(i);
 	return new Collection(el === undefined ? [] : [el]);
 };
-$.fn.first = function() { return this.eq(0); };
 $.fn.last = function() { return this.eq(this.length - 1); };
 $.fn.find = function(selector) {
 	var r = [];
@@ -130,16 +129,6 @@ $.fn.not = function(fn) {
 		if(!ok) r.push(el);
 	}
 	return new Collection(r);
-};
-$.fn.is = function(selector) {
-	for(var i = 0; i < this.length; i++) {
-		var el = this[i];
-		if(selector === ':hidden') { if(isHidden(el)) return true; continue; }
-		if(selector === ':visible') { if(!isHidden(el)) return true; continue; }
-		if(typeof selector === 'function') { if(selector.call(el, i, el)) return true; continue; }
-		if(isElement(el) && matches(el, selector)) return true;
-	}
-	return false;
 };
 $.fn.closest = function(selector) {
 	var r = [];
@@ -196,16 +185,6 @@ $.fn.siblings = function(selector) {
 	});
 	return new Collection(r);
 };
-$.fn.offsetParent = function() {
-	var el = this[0];
-	var op = el && (el.offsetParent || document.body);
-	return new Collection(op ? [op] : []);
-};
-$.fn.position = function() {
-	var el = this[0];
-	return el ? {left: el.offsetLeft || 0, top: el.offsetTop || 0} : {left: 0, top: 0};
-};
-
 /* ---------------- 属性、样式、表单值 ---------------- */
 
 $.fn.attr = function(name, value) {
@@ -282,12 +261,12 @@ $.fn.css = function(prop, value) {
 		this.style[camel] = v === null || v === undefined ? '' : v;
 	});
 };
-function sizeGetter(el, dimension, outer) {
+function sizeGetter(el, dimension) {
 	if(el === window) return dimension === 'width' ? window.innerWidth : window.innerHeight;
 	if(el === document) return dimension === 'width' ? document.documentElement.clientWidth : document.documentElement.clientHeight;
 	var rect = el && el.getBoundingClientRect ? el.getBoundingClientRect() : {width: 0, height: 0};
 	var val = dimension === 'width' ? rect.width : rect.height;
-	if(!outer && el && window.getComputedStyle) {
+	if(el && window.getComputedStyle) {
 		var st = window.getComputedStyle(el);
 		val -= parseFloat(st.paddingLeft || 0) + parseFloat(st.paddingRight || 0);
 		if(dimension === 'width') val -= parseFloat(st.borderLeftWidth || 0) + parseFloat(st.borderRightWidth || 0);
@@ -302,15 +281,13 @@ function sizeSetter(collection, dimension, value) {
 	});
 }
 $.fn.width = function(value) {
-	if(arguments.length === 0) return sizeGetter(this[0], 'width', false);
+	if(arguments.length === 0) return sizeGetter(this[0], 'width');
 	return sizeSetter(this, 'width', value);
 };
 $.fn.height = function(value) {
-	if(arguments.length === 0) return sizeGetter(this[0], 'height', false);
+	if(arguments.length === 0) return sizeGetter(this[0], 'height');
 	return sizeSetter(this, 'height', value);
 };
-$.fn.outerWidth = function() { return sizeGetter(this[0], 'width', true); };
-$.fn.outerHeight = function() { return sizeGetter(this[0], 'height', true); };
 
 $.fn.addClass = function(names) {
 	var list = String(names || '').split(/\s+/).filter(Boolean);
@@ -329,18 +306,6 @@ $.fn.removeClass = function(names) {
 $.fn.hasClass = function(name) {
 	return !!(this[0] && this[0].classList && this[0].classList.contains(name));
 };
-$.fn.toggleClass = function(name, state) {
-	var cls = String(name || '').split(/\s+/).filter(Boolean);
-	return this.each(function() {
-		if(!this.classList) return;
-		for(var i = 0; i < cls.length; i++) {
-			if(state === undefined) this.classList.toggle(cls[i]);
-			else if(state) this.classList.add(cls[i]);
-			else this.classList.remove(cls[i]);
-		}
-	});
-};
-
 /* ---------------- 显示与隐藏 ---------------- */
 
 function showEl(el) {
@@ -371,9 +336,6 @@ function hideEl(el) {
 $.fn.show = function() { return this.each(function() { showEl(this); }); };
 $.fn.hide = function() { return this.each(function() { hideEl(this); }); };
 $.fn.toggle = function() { return this.each(function() { if(isHidden(this)) showEl(this); else hideEl(this); }); };
-$.fn.slideToggle = function() { return this.toggle(); };
-$.fn.slideDown = function() { return this.show(); };
-$.fn.slideUp = function() { return this.hide(); };
 
 /* ---------------- DOM 操作 ---------------- */
 
@@ -518,29 +480,6 @@ $.fn.on = function(types, selector, handler) {
 		}
 	});
 };
-$.fn.off = function(types, selector, handler) {
-	if(typeof selector === 'function') {
-		handler = selector;
-		selector = null;
-	}
-	var list = types ? String(types).split(/\s+/).filter(Boolean) : null;
-	return this.each(function() {
-		if(!this._uiEvents) return;
-		var remain = [];
-		for(var i = 0; i < this._uiEvents.length; i++) {
-			var ev = this._uiEvents[i];
-			var typeOk = !list || list.some(function(t) { return t === ev.type || t.indexOf(ev.type + '.') === 0; });
-			var selectorOk = selector === null || selector === undefined || selector === ev.selector;
-			var handlerOk = !handler || handler === ev.handler;
-			if(typeOk && selectorOk && handlerOk) {
-				this.removeEventListener(ev.type, ev.wrapper, false);
-			} else {
-				remain.push(ev);
-			}
-		}
-		this._uiEvents = remain;
-	});
-};
 $.fn.trigger = function(type) {
 	var name = String(type).split('.')[0];
 	return this.each(function() {
@@ -566,12 +505,7 @@ $.fn.click = function(handler) {
 	if(typeof handler === 'function') return this.on('click', handler);
 	return this.trigger('click');
 };
-$.fn.submit = function(handler) {
-	if(typeof handler === 'function') return this.on('submit', handler);
-	return this.trigger('submit');
-};
 $.fn.keyup = function(handler) { return this.on('keyup', handler); };
-$.fn.change = function(handler) { return this.on('change', handler); };
 
 /* ---------------- 队列 ---------------- */
 
@@ -862,13 +796,9 @@ $.each = function(obj, fn) {
 	}
 	return obj;
 };
-$.inArray = function(value, array) {
-	return array && array.indexOf ? array.indexOf(value) : -1;
-};
 $.trim = function(s) {
 	return s === null || s === undefined ? '' : String(s).trim();
 };
-$.isFunction = function(v) { return typeof v === 'function'; };
 $.isPlainObject = function(v) {
 	if(!v || typeof v !== 'object') return false;
 	var proto = Object.getPrototypeOf(v);
@@ -1252,10 +1182,7 @@ xn.get_title_body_script_css = function(s) {
 	if(t.length === 0) t = jtmp.find('#body');
 	if(t.length > 0) body = t.html();
 	if(!body) body = s;
-	if(body.indexOf('<meta ') !== -1) {
-		console.log('加载的数据有问题：body: %s: ', body);
-		body = '';
-	}
+	if(body.indexOf('<meta ') !== -1) body = '';
 	jtmp.remove();
 	return {title: title, body: body, script_sections: script_sections, script_srcs: script_srcs, stylesheet_links: stylesheet_links};
 };

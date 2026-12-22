@@ -4,7 +4,7 @@ define('ADMIN_PATH', dirname(__FILE__).'/'); // __DIR__
 define('MESSAGE_HTM_PATH', ADMIN_PATH.'view/htm/message.htm');
 
 define('SKIP_ROUTE', TRUE);
-include '../index.php';
+include __DIR__.'/../index.php';
 
 $lang += lang_load('admin');
 $_SERVER['lang'] = $lang;

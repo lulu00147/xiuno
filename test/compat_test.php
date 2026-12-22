@@ -129,6 +129,17 @@ ck('后台模板无遗留错误类名/角色', !str_contains(file_get_contents($
 	&& !str_contains(file_get_contents($root.'/admin/view/htm/group_list.htm'), 'role="btn"'));
 ck('前端数字判定接受负错误码', str_contains(file_get_contents($root.'/view/js/xiuno.js'), '/^-?\\d+$/'));
 ck('前端编码单引号与服务端一致', str_contains(file_get_contents($root.'/view/js/xiuno.js'), ".replace(/'/g, '%27')"));
+ck('版主操作栏覆盖实习版主及以上分组', str_contains(file_get_contents($root.'/view/htm/thread_list_mod.inc.htm'), '$gid <= 5'));
+$adminForumRoute = file_get_contents($root.'/admin/route/forum.php');
+ck('版块权限表缺省行补齐权限字段', str_contains($adminForumRoute, "'allowread'=>0") && str_contains($adminForumRoute, "\$accesslist[\$gid]['name']"));
+ck('分页参数统一整数化', str_contains(file_get_contents($root.'/route/index.php'), 'intval(param(1, 1))')
+	&& str_contains(file_get_contents($root.'/route/forum.php'), 'intval(param(2, 1))')
+	&& str_contains(file_get_contents($root.'/route/thread.php'), 'intval(param(2, 1))')
+	&& str_contains(file_get_contents($root.'/route/user.php'), 'intval(param(3, 1))')
+	&& str_contains(file_get_contents($root.'/route/my.php'), 'intval(param(2, 1))'));
+ck('后台用户编辑字段错误不重复弹窗', !str_contains(file_get_contents($root.'/admin/view/htm/user_update.htm'), "alert(message);\n\t\t\tjform.find"));
+ck('模型列表查询失败降级为空数组', str_contains(file_get_contents($root.'/model/thread.func.php'), '!is_array($threadlist) AND $threadlist = array();'));
+ck('附件目录规则缺省值与配置一致', str_contains(file_get_contents($root.'/model/attach.func.php'), "'attach_dir_save_rule', 'Ymd'"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")
@@ -169,8 +180,8 @@ $installFooter = file_get_contents($root.'/install/view/htm/footer.inc.htm');
 ck('前后台与安装页仅引用自有前端资源',
 	str_contains($viewHeader, 'css/ui.css') && str_contains($viewHeader, 'css/bbs.css')
 	&& str_contains($viewFooter, 'js/ui.js') && str_contains($viewFooter, 'js/xiuno.js')
-	&& str_contains($viewFooter, 'js/form.js') && str_contains($viewFooter, 'js/bbs.js')
-	&& str_contains($adminHeader, 'css/ui.css') && str_contains($adminHeader, 'css/bbs.css')
+	&& str_contains($viewFooter, 'js/bbs.js') && !str_contains($viewFooter, 'js/form.js')
+	&& str_contains($adminHeader, 'css/ui.css') && str_contains($adminHeader, 'css/bbs.css') && !str_contains($adminHeader, 'admin.css')
 	&& str_contains($adminFooter, 'js/ui.js') && str_contains($adminFooter, 'js/xiuno.js')
 	&& str_contains($installHeader, 'css/ui.css') && str_contains($installHeader, 'css/bbs.css')
 	&& str_contains($installFooter, 'js/ui.js') && str_contains($installFooter, 'js/xiuno.js'));
@@ -214,8 +225,8 @@ ck('后台版块删除强制 POST', $forumDelPos !== FALSE
 ck('游客组更新强制关闭发帖/附件权限', str_contains($adminGroupRoute, '$_gid == 0') && str_contains($adminGroupRoute, '$allowthread = $allowpost = $allowattach = 0;'));
 ck('后台主题扫描/操作强制 POST 且分页归一',
 	substr_count($adminThreadRoute, "\$method != 'POST' AND message(-1, lang('method_error'))") === 2
-	&& str_contains($adminThreadRoute, "\$cond['page'] = max(1, param('page', 1))")
-	&& str_contains($adminThreadRoute, '$page = max(1, param(2, 1))')
+	&& str_contains($adminThreadRoute, "\$cond['page'] = max(1, intval(param('page', 1)))")
+	&& str_contains($adminThreadRoute, '$page = max(1, intval(param(2, 1)))')
 	&& str_contains($adminThreadRoute, 'random_int(0, 999)'));
 $attachRoute = file_get_contents($root.'/route/attach.php');
 ck('附件临时 ID 校验且临时文件名拼写正确',
@@ -247,6 +258,8 @@ ck('无 autoload 与 $$var 多重变量', !preg_match('/autoload|\$\$/', $codeOn
 ck('无 __call/__set/__get 等魔术方法', !preg_match('/function\s+__(callStatic|call|set|get|isset|unset|toString|invoke|sleep|wakeup|serialize|unserialize|set_state)\s*\(/i', $codeOnly));
 ck('生产代码无变量 include', !preg_match('/(?<![a-zA-Z0-9_])(?:include|require)(?:_once)?\s+\$/', $codeOnly));
 ck('编译包含函数统一 plugin_include 前缀', !preg_match('/(?<![a-zA-Z0-9_])_include\(/', $allSrc) && substr_count($allSrc, 'plugin_include(') >= 80);
+ck('删除的静态资源不再被模板引用', !is_file($root.'/view/js/form.js') && !is_file($root.'/admin/view/css/admin.css')
+	&& !str_contains(file_get_contents($root.'/admin/view/htm/header.inc.htm'), 'admin.css'));
 ck('入口配置/语言加载无变量拼接', !str_contains($allSrc, 'include $conffile')
 	&& !str_contains($allSrc, 'lang/$conf[lang]') && !str_contains($allSrc, 'lang/$_lang')
 	&& !preg_match('/foreach\s*\(\s*\$include_model_files[^)]*\)\s*include/', file_get_contents($root.'/model.inc.php')));
@@ -257,6 +270,7 @@ include $root.'/model/plugin_compile.func.php';
 include $root.'/model/misc.func.php';
 ck('lang_load 中英文包均可用', count(lang_load('bbs', 'zh-cn')) > 200 && count(lang_load('admin', 'en-us')) > 100);
 ck('lang_load 非法语言回退中文', lang_load('bbs', '../evil')['group_0'] === '游客组');
+ck('disabled_plugin 同时禁用钩子合并', plugin_compile_content("// hook foo\n") === "// hook foo\n");
 ck('xn_in_list 逗号分隔精确匹配', xn_in_list(1, '1,11,2') && !xn_in_list(1, '11,21') && !xn_in_list(0, '1,2'));
 ck('file_replace_var 拒绝非站点配置 PHP', file_replace_var($tmp.'evil.php', array('x' => 1)) === FALSE && !is_file($tmp.'evil.php'));
 

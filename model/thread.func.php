@@ -242,6 +242,7 @@ function thread_delete($tid) {
 function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
 	// hook model_thread_find_start.php
 	$threadlist = thread__find($cond, $orderby, $page, $pagesize);
+	!is_array($threadlist) AND $threadlist = array();
 	thread_format_list($threadlist);
 	// hook model_thread_find_end.php
 	return $threadlist;

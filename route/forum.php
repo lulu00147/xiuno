@@ -3,8 +3,8 @@
 !defined('DEBUG') AND exit('Access Denied.');
 
 // hook forum_start.php
-$fid = param(1, 0);
-$page = max(1, param(2, 1));
+$fid = intval(param(1, 0));
+$page = max(1, intval(param(2, 1)));
 $orderby = param('orderby');
 $extra = array(); // 给插件预留
 

@@ -14,7 +14,7 @@ if(empty($action) || $action == 'list') {
 	$pagesize = 20;
 	$srchtype = param(2);
 	$keyword  = trim(xn_urldecode(param(3)));
-	$page     = max(1, param(4, 1));
+	$page     = max(1, intval(param(4, 1)));
 
 	// hook admin_user_list_start.php
 	
@@ -99,7 +99,7 @@ if(empty($action) || $action == 'list') {
 
 } elseif($action == 'update') {
 
-	$_uid = param(2, 0);
+	$_uid = intval(param(2, 0));
 	
 	// hook admin_user_update_get_post.php
 	
@@ -178,7 +178,7 @@ if(empty($action) || $action == 'list') {
 
 	if($method != 'POST') message(-1, lang('method_error'));
 
-	$_uid = param('uid', 0);
+	$_uid = intval(param('uid', 0));
 	
 	// hook admin_user_delete_start.php
 	

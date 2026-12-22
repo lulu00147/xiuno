@@ -58,7 +58,7 @@ if(empty($action)) {
 
 	// hook my_thread_start.php
 	
-	$page = max(1, param(2, 1));
+	$page = max(1, intval(param(2, 1)));
 	$pagesize = 20;
 	$totalnum = $user['threads'];
 	

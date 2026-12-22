@@ -82,7 +82,7 @@ if(empty($action) || $action == 'create') {
 	
 	// 临时的文件 id / temp attach id : _0 _1 _2 _3 ...
 	if(substr($aid, 0, 1) == '_') {
-		!preg_match('/^_\d+$/', $aid) AND message(-1, lang('item_not_exists', array('item'=>$aid)));
+		!preg_match('/^_\d+$/', $aid) AND message(-1, lang('item_not_exists', array('item'=>form_esc($aid))));
 		$key = intval(substr($aid, 1));
 		$tmp_files = _SESSION('tmp_files');
 		!isset($tmp_files[$key]) AND message(-1, lang('item_not_exists', array('item'=>$key)));
