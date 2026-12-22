@@ -11,7 +11,7 @@ $('form').keyup(function(e) {
 $('.tap').on('click', function(e) {
 	var href = $(this).attr('href') || $(this).data('href');
 	if(e.target.nodeName == 'INPUT') return true;
-	if($(window).width() > 992) return;
+	if(!href || $(window).width() > 992) return;
 	if(e.ctrlKey) {
 		window.open(href);
 		return false;
@@ -24,7 +24,7 @@ $('ul.nav > li').on('click', function(e) {
 	var jthis = $(this);
 	var href = jthis.children('a').attr('href');
 	if(e.ctrlKey) {
-		window.open(href);
+		if(href) window.open(href);
 		return false;
 	}
 });
@@ -37,6 +37,7 @@ $('a.confirm').on('click', function() {
 	$.confirm(text, function() {
 		var method = xn.strtolower(jthis.data('method'));
 		var href = jthis.data('href') || jthis.attr('href');
+		if(!href) return;
 		if(method == 'post') {
 			$.xpost(href, function(code, message) {
 				if(code == 0) {

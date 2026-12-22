@@ -174,6 +174,9 @@ ck('编辑首帖保留当前版块选项', str_contains($postRoute, "\$forumlist
 	&& str_contains($postRoute, "\$newfid OR \$newfid = \$fid;"));
 ck('doctype 参数整数化并限制范围', str_contains($postRoute, "(\$doctype < 0 || \$doctype > 10)")
 	&& str_contains(file_get_contents($root.'/route/thread.php'), "(\$doctype < 0 || \$doctype > 10)"));
+ck('表格响应式包裹幂等', str_contains(file_get_contents($root.'/view/htm/thread.htm'), "jtable.parent().hasClass('table-responsive')"));
+ck('点击代理忽略空链接', str_contains(file_get_contents($root.'/view/js/bbs.js'), "if(!href || $(window).width() > 992) return;")
+	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), 'if(href) window.open(href);'));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")
