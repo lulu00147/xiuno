@@ -271,7 +271,7 @@ function post_file_list_html($filelist, $include_delete = FALSE) {
 	foreach($filelist as $attach) {
 		$aid = (string)($attach['aid'] ?? '');
 		$href = str_starts_with($aid, '_') ? (string)($attach['url'] ?? '') : url("attach-download-$aid");
-		$s .= '<li aid="'.form_esc($aid).'">'."\r\n";
+		$s .= '<li data-aid="'.form_esc($aid).'">'."\r\n";
 		$s .= '		<a href="'.form_esc($href).'" target="_blank">'."\r\n";
 		$s .= '			<i class="icon filetype '.form_esc($attach['filetype']).'"></i>'."\r\n";
 		$s .= '			'.form_esc($attach['orgfilename'])."\r\n";

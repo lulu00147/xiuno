@@ -51,7 +51,7 @@
 							<div class="d-flex justify-content-between small mt-1">
 								<div>
 									<!--{hook thread_list_inc_username_before.htm}-->
-									<span class="username text-grey mr-1 <?php if($_thread['lastuid']) { ?> hidden-sm<?php } ?>" uid="<?php echo form_esc($_thread['uid']);?>"><?php echo form_esc($_thread['username']);?></span>
+									<span class="username text-grey mr-1 <?php if($_thread['lastuid']) { ?> hidden-sm<?php } ?>" data-uid="<?php echo form_esc($_thread['uid']);?>"><?php echo form_esc($_thread['username']);?></span>
 									<span class="date text-grey<?php if($_thread['lastuid']) { ?> hidden-sm<?php } ?>"><?php echo form_esc($_thread['create_date_fmt']);?></span>
 									<!--{hook thread_list_inc_username_after.htm}-->
 
@@ -59,7 +59,7 @@
 									<?php if($_thread['lastuid']) { ?>
 									<span>
 										<span class="text-grey mx-2">←</span>
-										<span class="username text-grey mr-1" uid="<?php echo form_esc($_thread['lastuid']);?>"><?php echo form_esc($_thread['lastusername']);?></span>
+										<span class="username text-grey mr-1" data-uid="<?php echo form_esc($_thread['lastuid']);?>"><?php echo form_esc($_thread['lastusername']);?></span>
 										<span class="text-grey"><?php echo form_esc($_thread['last_date_fmt']);?></span>
 									</span>
 									<?php } ?>

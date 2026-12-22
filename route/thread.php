@@ -70,7 +70,6 @@ if($action == 'create') {
 		// hook thread_create_thread_before.php
 		
 		$tid = thread_create($thread, $pid);
-		$pid === FALSE AND message(-1, lang('create_post_failed'));
 		$tid === FALSE AND message(-1, lang('create_thread_failed'));
 		
 		// hook thread_create_thread_end.php

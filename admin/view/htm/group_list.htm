@@ -25,7 +25,7 @@
 							</thead>
 							<tbody>
 								<?php foreach($grouplist as $_gid=>$_group) { ?>
-								<tr align="center" rowid="<?php echo intval($_gid); ?>">
+								<tr align="center" data-rowid="<?php echo intval($_gid); ?>">
 									<td><input type="text" class="form-control" name="_gid[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['gid']); ?>"  placeholder="<?php echo lang('group_id');?>" /></td>
 									<td><input type="text" class="form-control" name="name[<?php echo intval($_gid);?>]" value="<?php echo form_esc($_group['name']); ?>" placeholder="<?php echo lang('group_name');?>" /></td>
 									<td><input type="text" class="form-control" name="creditsfrom[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['creditsfrom']); ?>" placeholder="<?php echo lang('group_credits_from');?>"/></td>
@@ -81,7 +81,7 @@ var jarrlist = $('.arrlist');
 jarrlist.on('click', 'a.row_edit', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');
-	var rowid = jtr.attr('rowid');
+	var rowid = jtr.data('rowid');
 	window.location = xn.url('group-update-'+rowid);
 });
 
@@ -89,7 +89,7 @@ jarrlist.on('click', 'a.row_edit', function() {
 jarrlist.on('click', 'a.row_delete', function() {
 	var jthis = $(this);
 	var jtr = jthis.parents('tr');
-	var rowid = jtr.attr('rowid');
+	var rowid = jtr.data('rowid');
 	jtr.remove();
 	return false;
 });
@@ -101,7 +101,7 @@ jadd.on('click', function() {
 	var jgid = jclone.find('input[name^="_gid"]');
 	var rowid = ++maxgid;
 	jgid.val(rowid);
-	jclone.attr('rowid', rowid);
+	jclone.attr('data-rowid', rowid);
 	
 	// 清空值
 	jclone.find('input').not('[name^="_gid"]').val('');

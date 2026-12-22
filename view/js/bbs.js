@@ -80,9 +80,9 @@ $('body').on('click', '.post_delete', function() {
 	var href = jthis.data('href');
 	if(window.confirm(lang.confirm_delete)) {
 		$.xpost(href, function(code, message) {
-			var isfirst = jthis.attr('isfirst');
+			var isfirst = jthis.data('isfirst');
 			if(code == 0) {
-				if(isfirst == '1') {
+				if(isfirst == 1) {
 					window.location = xn.url('forum-' + jthis.data('fid'));
 				} else {
 					// 删掉楼层

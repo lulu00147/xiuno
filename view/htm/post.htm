@@ -161,7 +161,7 @@ $('#addattach').on('change', function(e) {
 			// 把文件 append 到附件列表
 			var filetype = message.filetype;
 			var aid = message.aid;
-			$('.attachlist').append('<li aid="' + xn.htmlspecialchars(aid) + '"><a href="' + xn.htmlspecialchars(message.url) + '" target="_blank"><i class="icon filetype ' + xn.htmlspecialchars(filetype) + '"></i> ' + xn.htmlspecialchars(message.orgfilename) + '</a> <a href="javascript:void(0);" class="delete ml-2"><i class="icon-remove"></i> '+<?php echo xn_json_encode(lang('delete'));?>+'</a></li>');
+			$('.attachlist').append('<li data-aid="' + xn.htmlspecialchars(aid) + '"><a href="' + xn.htmlspecialchars(message.url) + '" target="_blank"><i class="icon filetype ' + xn.htmlspecialchars(filetype) + '"></i> ' + xn.htmlspecialchars(message.orgfilename) + '</a> <a href="javascript:void(0);" class="delete ml-2"><i class="icon-remove"></i> '+<?php echo xn_json_encode(lang('delete'));?>+'</a></li>');
 			jprogress.hide();
 			callback();
 		}, function(percent) {
@@ -179,7 +179,7 @@ $('#addattach').on('change', function(e) {
 jattachparent.on('click', 'a.delete', function() {
 	var jlink = $(this);
 	var jli = jlink.parents('li');
-	var aid = jli.attr('aid');
+	var aid = jli.data('aid');
 	if(!window.confirm(lang.confirm_delete)) return false;
 	$.xpost(xn.url('attach-delete-'+aid), function(code, message) {
 		if(code != 0) return $.alert(message);

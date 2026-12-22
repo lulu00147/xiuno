@@ -152,6 +152,13 @@ ck('临时附件列表保留字符串 aid 与临时地址', str_contains($postMo
 	&& str_contains($postModel, "form_esc(\$aid).'\">'") && !str_contains($postModel, "'<li aid=\"'.intval(\$attach['aid'])"));
 ck('发帖页附件列表追加临时文件不覆盖已有键', str_contains(file_get_contents($root.'/view/htm/post.htm'), "foreach((array)_SESSION('tmp_files') as \$_tmpfile) \$filelist[] = \$_tmpfile;")
 	&& !str_contains(file_get_contents($root.'/view/htm/post.htm'), "\$filelist += (array)_SESSION('tmp_files')"));
+ck('模板自定义属性统一为 data-*', str_contains(file_get_contents($root.'/view/htm/thread.htm'), 'data-isfirst="1"')
+	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), "jthis.data('isfirst')")
+	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'data-rowid="')
+	&& str_contains(file_get_contents($root.'/admin/view/htm/user_list.htm'), 'data-uid="')
+	&& !str_contains(file_get_contents($root.'/view/htm/thread.htm'), ' isfirst="1"'));
+ck('安装页头部不再使用旧 Bootstrap 折叠类', !str_contains(file_get_contents($root.'/install/view/htm/header.inc.htm'), 'navbar-toggleable-md')
+	&& !str_contains(file_get_contents($root.'/view/css/ui.css'), '.navbar-toggleable-md'));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

@@ -46,7 +46,7 @@
 								<?php } ?>
 								
 								<?php if($allowdelete || $first['allowdelete']) { ?>
-								<a data-href="<?php echo url("post-delete-$thread[firstpid]");?>" data-fid="<?php echo intval($fid);?>" href="javascript:void(0);" class="text-grey post_delete" isfirst="1"><i class="icon-remove"></i> <?php echo lang('delete');?></a>
+								<a data-href="<?php echo url("post-delete-$thread[firstpid]");?>" data-fid="<?php echo intval($fid);?>" href="javascript:void(0);" class="text-grey post_delete" data-isfirst="1"><i class="icon-remove"></i> <?php echo lang('delete');?></a>
 								<?php } ?>
 								<!--{hook thread_delete_after.htm}-->
 							</div>
@@ -54,7 +54,7 @@
 					</div>
 				</div>
 				<hr />
-				<div class="message break-all" isfirst="1">
+				<div class="message break-all" data-isfirst="1">
 				<?php if($page == 1) { ?>
 				
 					<!--{hook thread_message_before.htm}-->
@@ -250,7 +250,7 @@ function resize_image() {
 	var first_width = jmessagelist.width(); // 815 : 746; //  734 746
 	jmessagelist.each(function() {
 		var jdiv = $(this);
-		var jmessage_width = jdiv.attr('isfirst') ? first_width : jdiv.width();
+		var jmessage_width = jdiv.data('isfirst') ? first_width : jdiv.width();
 		jdiv.find('img, embed, iframe, video').each(function() {
 			var jimg = $(this);
 			var img_width = this.org_width;
