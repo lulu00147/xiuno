@@ -167,6 +167,13 @@ ck('版块图标地址携带版本参数', str_contains(file_get_contents($root.
 ck('后台权限开关值归一为 0/1', str_contains(file_get_contents($root.'/admin/route/forum.php'), "\$accesson = param('accesson', 0) ? 1 : 0;")
 	&& str_contains(file_get_contents($root.'/admin/route/group.php'), "\$allowread = param('allowread', 0) ? 1 : 0;"));
 ck('失效会话用户降级为游客', str_contains(file_get_contents($root.'/index.inc.php'), "unset(\$_SESSION['uid'])"));
+$adminUserRoute = file_get_contents($root.'/admin/route/user.php');
+ck('后台编辑用户邮箱必填', str_contains($adminUserRoute, "empty(\$email) AND message('email', lang('please_input_email'));"));
+$postRoute = file_get_contents($root.'/route/post.php');
+ck('编辑首帖保留当前版块选项', str_contains($postRoute, "\$forumlist_allowthread = array(\$fid => \$forum) + \$forumlist_allowthread;")
+	&& str_contains($postRoute, "\$newfid OR \$newfid = \$fid;"));
+ck('doctype 参数整数化并限制范围', str_contains($postRoute, "(\$doctype < 0 || \$doctype > 10)")
+	&& str_contains(file_get_contents($root.'/route/thread.php'), "(\$doctype < 0 || \$doctype > 10)"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

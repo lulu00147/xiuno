@@ -139,8 +139,8 @@ if(empty($action) || $action == 'list') {
 		
 		empty($username) AND message('username', lang('please_input_username'));
 		!is_username($username, $err) AND message('username', $err);
-		
-		$email AND !is_email($email, $err) AND message('email', $err);
+		empty($email) AND message('email', lang('please_input_email'));
+		!is_email($email, $err) AND message('email', $err);
 		if($email AND $old['email'] != $email) {
 			$_user = user_read_by_email($email);
 			$_user AND $_user['uid'] != $_uid AND message('email', lang('email_already_exists'));

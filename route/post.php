@@ -43,8 +43,8 @@ if($action == 'create') {
 		$message = param('message', '');
 		empty($message) AND message('message', lang('please_input_message'));
 		
-		$doctype = param('doctype', 0);
-		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
+		$doctype = intval(param('doctype', 0));
+		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
 		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
 		$quotepid = param('quotepid', 0);
@@ -118,6 +118,10 @@ if($action == 'create') {
 		$header['title'] = lang('post_update');
 		$header['mobile_title'] = lang('post_update');
 		$forumlist_allowthread = forum_list_access_filter($forumlist, $gid, 'allowthread');
+		// 编辑首帖时保留当前版块选项，避免版块不可发新主题时被误移动到其它版块
+		if($isfirst && !isset($forumlist_allowthread[$fid])) {
+			$forumlist_allowthread = array($fid => $forum) + $forumlist_allowthread;
+		}
 		
 		// 如果为数据库减肥，则 message 可能会被设置为空。
 		// if lost weight for the database, set the message field empty.
@@ -136,8 +140,8 @@ if($action == 'create') {
 		
 		$subject = param('subject', '');
 		$message = param('message', '');
-		$doctype = param('doctype', 0);
-		$doctype > 10 AND message(-1, lang('doc_type_not_supported'));
+		$doctype = intval(param('doctype', 0));
+		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
 		
 		// hook post_update_post_start.php
 		
@@ -147,6 +151,7 @@ if($action == 'create') {
 		$arr = array();
 		if($isfirst) {
 			$newfid = intval(param('fid', 0));
+			$newfid OR $newfid = $fid;
 			$forum = forum_read($newfid);
 			empty($forum) AND message('fid', lang('forum_not_exists'));
 			
