@@ -174,6 +174,7 @@ if(empty($action)) {
 
 	// hook user_logout_start.php
 
+	$method != 'POST' AND message(-1, lang('method_error'));
 	$uid = 0;
 	$_SESSION['uid'] = 0;
 	sess_regenerate();

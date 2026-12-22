@@ -55,7 +55,9 @@ function sess_new($sid) {
 // 重新启动 session，抛弃内存中的 _SESSION 数据并从数据库重新加载
 function sess_restart() {
 	global $sid;
-	session_decode(sess_read($sid));
+	$_SESSION = array();
+	$data = sess_read($sid);
+	$data === '' OR session_decode($data);
 }
 
 // 登录/退出后重建会话 ID，防止会话固定；同时为新 SID 建立数据行（自定义 handler 不会自动复制）
@@ -130,7 +132,7 @@ function sess_write($sid, $data) {
 	};
 	
 	$update = array_diff_value($arr, $g_session);
-	$update AND $sess_update($update);
+	if($update && !$sess_update($update)) return FALSE;
 	$g_session = array_merge($g_session, $arr);
 	return TRUE;
 }

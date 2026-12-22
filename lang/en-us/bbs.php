@@ -93,6 +93,7 @@ return array(
 	'user_create'=>'Create User',
 	'user_create_sucessfully'=>'Create user sucessfully',
 	'user_login'=>'User Login',
+	'please_login'=>'Please login first',
 	'password_new'=>'New Password',
 	'password_new_repeat'=>'Repeat New Password',
 	'email_is_empty' => 'Email is empty',

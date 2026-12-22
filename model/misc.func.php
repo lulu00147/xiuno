@@ -100,7 +100,7 @@ function check_runlevel() {
 	code:
 		< 0 全局错误，比如：系统错误：数据库丢失连接/文件不可读写
 		= 0 正确
-		> 0 一般业务逻辑错误，可以定位到具体控件，比如：用户名为空/密码为空
+		字符串 一般业务逻辑错误，标识具体字段，比如：'password' 表示密码字段错误
 */
 function message($code, $message, $extra = array()) {
 	global $ajax, $header, $conf;

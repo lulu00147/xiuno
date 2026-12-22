@@ -103,7 +103,7 @@ if(empty($action)) {
 		);
 
 		$_SERVER['db'] = $db = db_new($conf['db']);
-		db_connect($db) === FALSE AND message(-1, "$errstr (errno: $errno)");
+		db_connect($db) === FALSE AND message(-1, form_esc("$errstr (errno: $errno)"));
 
 		// 连接成功以后，开始建表并导入初始数据
 		install_sql_file(INSTALL_PATH.'install_sqlite.sql');

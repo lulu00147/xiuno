@@ -43,6 +43,7 @@ if($action == 'login') {
 
 	// hook admin_index_logout_start.php
 	
+	$method != 'POST' AND message(-1, lang('method_error'));
 	admin_token_clean();
 	
 	message(0, jump(lang('logout_successfully'), './'));

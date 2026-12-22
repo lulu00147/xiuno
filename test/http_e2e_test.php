@@ -121,7 +121,12 @@ $base = 'http://127.0.0.1:'.$port;
 $cookie_file = $tmp.'cookies.txt';
 $dbfile = $tmp.'db/xiuno.sqlite';
 
-// 1. 安装（安装入口不走前台 CSRF）
+// 1. 安装（安装入口不走前台 CSRF）；先验证失败路径错误信息已转义
+list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(
+	'path' => './no<x>/xiuno.sqlite', 'adminemail' => 'admin@example.com',
+	'adminuser' => 'admin', 'adminpass' => 'Passw0rd!2026',
+));
+ck('安装失败错误信息已转义', $code === 200 && str_contains($body, '&lt;x&gt;') && !str_contains($body, '<x>'));
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(
 	'path' => './db/xiuno.sqlite', 'adminemail' => 'admin@example.com',
 	'adminuser' => 'admin', 'adminpass' => 'Passw0rd!2026',
@@ -180,9 +185,15 @@ $pdo = NULL;
 list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 ck('主题页输出转义不出现原始标签', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;') && !str_contains($body, '<b>XSS?</b>'));
 ck('主题页不执行脚本标签', !str_contains($body, '<script>alert(1)</script>'));
+ck('主题页 footer forumarr 仍为对象', str_contains($body, 'var forumarr = {"1"'));
 
 // 5. 后台：退出后以管理员登录，二次密码登录 + 版块编辑原始入库/输出转义无二次转义
-list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm');
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm', null, TRUE);
+$j = json_decode($body, TRUE);
+ck('GET 退出被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-logout.htm', array('_token' => $token2), TRUE);
+$j = json_decode($body, TRUE);
+ck('POST 退出成功', is_array($j) && ($j['code'] ?? '') === '0');
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
 $token = e2e_token($loginhtml);
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);

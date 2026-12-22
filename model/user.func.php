@@ -424,11 +424,14 @@ function user_token_gen($uid) {
 
 // 前台登录验证
 function user_login_check() {
-	global $user;
+	global $user, $ajax;
 	
 	// hook model_user_login_check_start.php
 	
-	empty($user) AND http_location(url('user-login'));
+	if(empty($user)) {
+		$ajax AND message(-1, lang('please_login'));
+		http_location(url('user-login'));
+	}
 	
 	// hook model_user_login_check_end.php
 }

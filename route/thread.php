@@ -26,7 +26,6 @@ if($action == 'create') {
 			$fid = intval(key($forumlist_allowthread));
 		}
 		$forum = $forumlist_allowthread[$fid];
-		$forumarr = xn_json_encode(arrlist_key_values($forumlist_allowthread, 'fid', 'name'));
 		
 		$header['title'] = lang('create_thread');
 		$header['mobile_title'] = $forum['name'];

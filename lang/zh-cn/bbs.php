@@ -93,6 +93,7 @@ return array(
 	'user_create'=>'用户注册',
 	'user_create_sucessfully'=>'用户注册成功',
 	'user_login'=>'用户登录',
+	'please_login'=>'请先登录',
 	'password_new'=>'新密码',
 	'password_new_repeat'=>'重复新密码',
 	'email_is_empty' => '邮箱为空',
