@@ -159,6 +159,10 @@ ck('模板自定义属性统一为 data-*', str_contains(file_get_contents($root
 	&& !str_contains(file_get_contents($root.'/view/htm/thread.htm'), ' isfirst="1"'));
 ck('安装页头部不再使用旧 Bootstrap 折叠类', !str_contains(file_get_contents($root.'/install/view/htm/header.inc.htm'), 'navbar-toggleable-md')
 	&& !str_contains(file_get_contents($root.'/view/css/ui.css'), '.navbar-toggleable-md'));
+ck('后台主题搜索拦截原生提交', str_contains(file_get_contents($root.'/admin/view/htm/thread_list.htm'), "jsubmit.trigger('click');"));
+ck('编辑回帖与个人中心子页设置页面标题', str_contains(file_get_contents($root.'/route/post.php'), "\$header['title'] = lang('post_update');")
+	&& str_contains(file_get_contents($root.'/route/my.php'), "\$header['title'] = lang('modify_password');")
+	&& str_contains(file_get_contents($root.'/route/my.php'), "\$header['title'] = lang('my_thread');"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

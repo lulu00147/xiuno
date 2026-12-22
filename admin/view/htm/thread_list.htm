@@ -129,6 +129,12 @@ jfid.on('change', function() {
 	for(var i=1; i <= totalpage; i++) pagearr.push(i);
 });
 
+// 回车提交走 AJAX 搜索，避免表单原生提交
+jform.on('submit', function() {
+	jsubmit.trigger('click');
+	return false;
+});
+
 // 点击搜索按钮
 jsubmit.on('click', function() {
 	jsubmit.button('loading');

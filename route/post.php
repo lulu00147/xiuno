@@ -115,6 +115,8 @@ if($action == 'create') {
 		
 		// hook post_update_get_start.php
 		
+		$header['title'] = lang('post_update');
+		$header['mobile_title'] = lang('post_update');
 		$forumlist_allowthread = forum_list_access_filter($forumlist, $gid, 'allowthread');
 		
 		// 如果为数据库减肥，则 message 可能会被设置为空。

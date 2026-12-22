@@ -9,6 +9,7 @@ $action = param(1);
 $user = user_read($uid);
 user_login_check();
 
+$header['title'] = lang('my_home');
 $header['mobile_title'] = $user['username'];
 $header['mobile_link'] = url("my");
 
@@ -19,14 +20,11 @@ is_numeric($action) AND $action = '';
 
 if(empty($action)) {
 	
-	$header['title'] = lang('my_home');
-	
-	
-	
 	include plugin_include(APP_PATH.'view/htm/my.htm');
 	
 } elseif($action == 'password') {
 	
+	$header['title'] = lang('modify_password');
 	if($method == 'GET') {
 		
 		// hook my_password_get_start.php
@@ -55,6 +53,7 @@ if(empty($action)) {
 
 } elseif($action == 'thread') {
 
+	$header['title'] = lang('my_thread');
 	// hook my_thread_start.php
 	
 	$page = max(1, intval(param(2, 1)));
@@ -73,6 +72,7 @@ if(empty($action)) {
 	
 } elseif($action == 'avatar') {
 	
+	$header['title'] = lang('modify_avatar');
 	if($method == 'GET') {
 		
 		// hook my_avatar_get_start.php
