@@ -29,6 +29,14 @@ $z->addFromString('flat/a.txt', 'wrapped');
 $z->close();
 ck('xn_unzip 无尾斜杠仍去单层包裹', xn_unzip($tmp.'wrap.zip', $tmp.'flat') === TRUE
 	&& is_file($tmp.'flat/a.txt') && file_get_contents($tmp.'flat/a.txt') === 'wrapped');
+ck('xn_unzip 去包裹后无临时目录残留', !file_exists($tmp.'flat__xn__tmp__dir__'));
+$z = new ZipArchive();
+$z->open($tmp.'multi.zip', ZipArchive::CREATE);
+$z->addFromString('extra/a.txt', 'nested');
+$z->addFromString('other.txt', 'other');
+$z->close();
+ck('xn_unzip 顶层多条目时不展平', xn_unzip($tmp.'multi.zip', $tmp.'extra') === TRUE
+	&& is_file($tmp.'extra/extra/a.txt') && is_file($tmp.'extra/other.txt') && !is_file($tmp.'extra/a.txt'));
 
 // ---- AES-256-GCM 加解密往返 ----
 include $root.'/xiunophp/xn_encrypt.func.php';
@@ -353,6 +361,11 @@ $slot_out = plugin_include_slot(array(1 => './view/htm/my.common.template.htm', 
 chdir($cwd);
 ck('模板槽位相对路径按 APP_PATH 解析', str_contains($slot_out, 'SLOT-OK') && str_contains($slot_out, '<slot name="my_nav" />'));
 ck('用户组创建失败不写入权限表', str_contains(file_get_contents($root.'/model/group.func.php'), 'if($r !== FALSE) {'));
+ck('版块删除失败不清理权限与缓存', preg_match('/\$r = forum__delete\(\$fid\);\s*if\(\$r !== FALSE\) \{.*?forum_access_delete_by_fid\(\$fid\);/s', file_get_contents($root.'/model/forum.func.php')) === 1);
+$pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
+preg_match_all('/plugin_(?:enable|disable|install|unstall)\(\$dir\) === FALSE\) \{\s*plugin_lock_end\(\);\s*message\(-1, lang\(\'write_to_file_failed\'\)\);\s*\}/', $pluginRoute, $pm);
+ck('插件状态写入失败释放锁并提示', count($pm[0]) === 4
+	&& str_contains($pluginRoute, "plugin_unstall(\$_dir) === FALSE AND message(-1, lang('write_to_file_failed'));"));
 ck('xn_in_list 逗号分隔精确匹配', xn_in_list(1, '1,11,2') && !xn_in_list(1, '11,21') && !xn_in_list(0, '1,2'));
 ck('file_replace_var 拒绝非站点配置 PHP', file_replace_var($tmp.'evil.php', array('x' => 1)) === FALSE && !is_file($tmp.'evil.php'));
 

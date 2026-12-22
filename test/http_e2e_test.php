@@ -9,6 +9,10 @@ if(!extension_loaded('curl') || !extension_loaded('pdo_sqlite')) {
 	test_finish();
 }
 
+include $root.'/xiunophp/array.func.php';
+include $root.'/xiunophp/misc.func.php';
+include $root.'/xiunophp/http.func.php';
+
 function e2e_copy_tree(string $src, string $dst): void {
 	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
 	foreach(scandir($src) as $item) {
@@ -120,6 +124,31 @@ if(!$ready) {
 $base = 'http://127.0.0.1:'.$port;
 $cookie_file = $tmp.'cookies.txt';
 $dbfile = $tmp.'db/xiuno.sqlite';
+
+// 0. http_request 重定向方法语义与错误状态处理
+file_put_contents($tmp.'http_probe.php', <<<'PHP'
+<?php
+$op = $_GET['op'] ?? '';
+if($op === 'status') {
+	http_response_code((int)($_GET['code'] ?? 404));
+	echo 'status body';
+	return;
+}
+if($op === 'redirect') {
+	$code = (int)($_GET['code'] ?? 302);
+	header('Location: /http_probe.php?op=echo', TRUE, $code);
+	exit;
+}
+echo $_SERVER['REQUEST_METHOD'].'|'.file_get_contents('php://input');
+PHP);
+$probe = $base.'/http_probe.php';
+$probe_opts = array('public_only'=>FALSE);
+ck('http_request 正常返回 2xx 响应', http_request($probe.'?op=echo', 'GET', '', '', 5, 1, $probe_opts) === 'GET|');
+ck('http_request 302 后 POST 转 GET', http_request($probe.'?op=redirect&code=302', 'POST', array('a'=>1), '', 5, 1, $probe_opts) === 'GET|');
+ck('http_request 307 保留 POST 与请求体', http_request($probe.'?op=redirect&code=307', 'POST', array('a'=>1), '', 5, 1, $probe_opts) === 'POST|a=1');
+$errno = 0; $errstr = '';
+$r = http_request($probe.'?op=status&code=404', 'GET', '', '', 5, 1, $probe_opts);
+ck('http_request 非 2xx 返回 FALSE 并记录错误', $r === FALSE && $errno === -1 && str_contains($errstr, '404'));
 
 // 1. 安装（安装入口不走前台 CSRF）；先验证失败路径错误信息已转义
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(

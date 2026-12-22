@@ -31,16 +31,19 @@ function xn_unzip($zipfile, $extdir) {
 	$z->close();
 	if(!$ok) return FALSE;
 
-	// 如果解压出来多了一层，则去掉一层，与调用方是否带末尾斜杠无关。
+	// 仅当根目录只有一个与目标同名的顶层目录时去掉一层，与调用方是否带末尾斜杠无关。
 	// /path/dir1/dir1/a/b   ->   /path/dir1/a/b
 	$extdirparent = substr($extdir, 0, -1);
 	$extdirlast = basename($extdirparent);
-	if(is_dir($extdir.$extdirlast)) {
+	$entries = is_dir($extdirparent) ? scandir($extdirparent) : FALSE;
+	if($entries !== FALSE && count($entries) === 3 && is_dir($extdir.$extdirlast)) {
 		$extdirtmp = $extdirparent.'__xn__tmp__dir__';
-		rename($extdirparent, $extdirtmp);
-		rename($extdirtmp.'/'.$extdirlast, $extdirparent);
-		$left = scandir($extdirtmp);
-		if($left !== FALSE && count($left) <= 2) rmdir($extdirtmp);
+		if(file_exists($extdirtmp) || !rename($extdirparent, $extdirtmp)) return FALSE;
+		if(!rename($extdirtmp.'/'.$extdirlast, $extdirparent)) {
+			rename($extdirtmp, $extdirparent);
+			return FALSE;
+		}
+		if(!rmdir($extdirtmp)) return FALSE;
 	}
 	return TRUE;
 }

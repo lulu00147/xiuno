@@ -27,7 +27,10 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'install');
 	!empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_already_installed'));
 	plugin_lock_start();
-	plugin_install($dir);
+	if(plugin_install($dir) === FALSE) {
+		plugin_lock_end();
+		message(-1, lang('write_to_file_failed'));
+	}
 	plugin_script_run($dir, 'install');
 	plugin_lock_end();
 	
@@ -36,7 +39,7 @@ if($action === 'read') {
 	if($suffix !== '') {
 		foreach($plugins as $_dir=>$_plugin) {
 			if($_dir !== $dir && plugin_dir_suffix($_dir) === $suffix) {
-				plugin_unstall($_dir);
+				plugin_unstall($_dir) === FALSE AND message(-1, lang('write_to_file_failed'));
 			}
 		}
 	}
@@ -48,7 +51,10 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'unstall');
 	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
-	plugin_unstall($dir);
+	if(plugin_unstall($dir) === FALSE) {
+		plugin_lock_end();
+		message(-1, lang('write_to_file_failed'));
+	}
 	plugin_script_run($dir, 'unstall');
 	plugin_lock_end();
 	message(0, jump(lang('plugin_unstall_sucessfully', array('name'=>$name, 'dir'=>"plugin/$dir")), http_referer(), 5));
@@ -59,7 +65,10 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'install');
 	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
-	plugin_enable($dir);
+	if(plugin_enable($dir) === FALSE) {
+		plugin_lock_end();
+		message(-1, lang('write_to_file_failed'));
+	}
 	plugin_lock_end();
 	message(0, jump(lang('plugin_enable_sucessfully', array('name'=>$name)), http_referer(), 1));
 
@@ -69,7 +78,10 @@ if($action === 'read') {
 	$name = plugin_action_check($dir, 'unstall');
 	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
-	plugin_disable($dir);
+	if(plugin_disable($dir) === FALSE) {
+		plugin_lock_end();
+		message(-1, lang('write_to_file_failed'));
+	}
 	plugin_lock_end();
 	message(0, jump(lang('plugin_disable_sucessfully', array('name'=>$name)), http_referer(), 3));
 

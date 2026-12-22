@@ -62,6 +62,8 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 	while($attempt-- > 0) {
 		$current = $url;
 		$redirects = 0;
+		$req_method = $method;
+		$req_post = $post;
 		while(TRUE) {
 			if(!preg_match('#^https?://#i', $current)) {
 				$err = 'invalid url scheme';
@@ -98,9 +100,9 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 					return strlen($chunk);
 				},
 			));
-			if($method === 'POST') {
+			if($req_method === 'POST') {
 				curl_setopt($ch, CURLOPT_POST, TRUE);
-				curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+				curl_setopt($ch, CURLOPT_POSTFIELDS, $req_post);
 			}
 			$ok = curl_exec($ch);
 			if($ok === FALSE) {
@@ -115,8 +117,16 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 					$err = 'too many redirects';
 					break;
 				}
+				// 与浏览器一致：301/302/303 将 POST 转为 GET，307/308 保留原方法
+				if($req_method === 'POST' && in_array($status, array(301, 302, 303), TRUE)) {
+					$req_method = 'GET';
+					$req_post = '';
+				}
 				$current = http_url_join($current, $location);
 				continue;
+			}
+			if($status < 200 || $status >= 300) {
+				return xn_error(-1, 'http request failed: http status: '.$status);
 			}
 			return $body;
 		}
@@ -187,7 +197,10 @@ function xn_url_parse($request_url) {
 	$r += $arr3;
 	
 	$uri = (string)_SERVER('REQUEST_URI', '');
-	$_SERVER['REQUEST_URI_NO_PATH'] = substr($uri, (int)strrpos($uri, '/') + 1);
+	$qpos = strpos($uri, '?');
+	$path = $qpos === FALSE ? $uri : substr($uri, 0, $qpos);
+	$pos = strrpos($path, '/');
+	$_SERVER['REQUEST_URI_NO_PATH'] = substr($uri, $pos === FALSE ? 0 : $pos + 1);
 	
 	$conf = _SERVER('conf');
 	if(!empty($conf['url_rewrite_on']) && $conf['url_rewrite_on'] == 3) {

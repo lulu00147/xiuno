@@ -58,7 +58,11 @@ function forum_access_padding($gid, $fill = FALSE) {
 	$forumlist = forum_list_cache();
 	foreach($forumlist as $fid=>$forum) {
 		if(!$forum['accesson']) continue;
-		$fill ? forum_access_create(array('fid'=>$fid, 'gid'=>$gid)) : forum_access_delete($fid, $gid);
+		if($fill) {
+			empty(forum_access__read($fid, $gid)) AND forum_access_create(array('fid'=>$fid, 'gid'=>$gid));
+		} else {
+			forum_access_delete($fid, $gid);
+		}
 	}
 	// hook model_forum_access_padding_end.php
 }

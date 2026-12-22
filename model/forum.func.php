@@ -84,12 +84,14 @@ function forum_delete($fid) {
 		if($deleted === 0) break;
 	}
 	$r = forum__delete($fid);
-	if($r !== FALSE && !empty($conf['upload_path'])) {
-		$iconfile = $conf['upload_path'].'forum/'.intval($fid).'.png';
-		is_file($iconfile) AND xn_unlink($iconfile);
+	if($r !== FALSE) {
+		if(!empty($conf['upload_path'])) {
+			$iconfile = $conf['upload_path'].'forum/'.intval($fid).'.png';
+			is_file($iconfile) AND xn_unlink($iconfile);
+		}
+		forum_access_delete_by_fid($fid);
+		forum_list_cache_delete();
 	}
-	forum_access_delete_by_fid($fid);
-	forum_list_cache_delete();
 	// hook model_forum_delete_end.php
 	return $r;
 }

@@ -121,6 +121,15 @@ $z->open($zipfile2, ZipArchive::CREATE);
 $z->addFromString('sub/a.txt', 'ok');
 $z->close();
 ck('xn_unzip 正常解压', xn_unzip($zipfile2, $tmp.'dest2') === TRUE && file_get_contents($tmp.'dest2/sub/a.txt') === 'ok');
+is_dir($tmp.'pre') || mkdir($tmp.'pre', 0777, TRUE);
+$zipfile3 = $tmp.'pre.zip';
+$z = new ZipArchive();
+$z->open($zipfile3, ZipArchive::CREATE);
+$z->addFromString('pre/a.txt', 'keep');
+$z->close();
+mkdir($tmp.'pre__xn__tmp__dir__', 0777, TRUE);
+ck('xn_unzip 临时目录冲突时保留已解压内容', xn_unzip($zipfile3, $tmp.'pre') === FALSE
+	&& file_get_contents($tmp.'pre/pre/a.txt') === 'keep' && is_dir($tmp.'pre__xn__tmp__dir__'));
 
 // 7b. http_referer 仅允许站内地址
 $_SERVER['HTTP_HOST'] = 'bbs.test';
@@ -164,6 +173,23 @@ plugin_clear_tmp_dir();
 ck('plugin_clear_tmp_dir 清理编译缓存但保留锁', !is_file($tmp.'model_user.func.php') && is_file($tmp.'lock_plugin_install.lock'));
 xn_lock_end('plugin_install');
 ck('plugin_dir_suffix 提取类型后缀', plugin_dir_suffix('foo_bar') === '_bar' && plugin_dir_suffix('foo') === '' && plugin_dir_suffix('a_b_c') === '_b_c');
+
+$plugins = array(
+	'xn_ghost_enable' => array('installed'=>1, 'enable'=>0),
+	'xn_ghost_disable' => array('installed'=>1, 'enable'=>1),
+	'xn_ghost_install' => array('installed'=>0, 'enable'=>0),
+	'xn_ghost_unstall' => array('installed'=>1, 'enable'=>1),
+);
+file_put_contents($tmp.'keep_compile.php', '<?php // keep');
+ck('plugin_enable 写入失败不改状态', plugin_enable('xn_ghost_enable') === FALSE
+	&& $plugins['xn_ghost_enable']['enable'] === 0 && is_file($tmp.'keep_compile.php'));
+ck('plugin_disable 写入失败不改状态', plugin_disable('xn_ghost_disable') === FALSE
+	&& $plugins['xn_ghost_disable']['enable'] === 1 && is_file($tmp.'keep_compile.php'));
+ck('plugin_install 写入失败不改状态', plugin_install('xn_ghost_install') === FALSE
+	&& $plugins['xn_ghost_install']['installed'] === 0 && $plugins['xn_ghost_install']['enable'] === 0 && is_file($tmp.'keep_compile.php'));
+ck('plugin_unstall 写入失败不改状态', plugin_unstall('xn_ghost_unstall') === FALSE
+	&& $plugins['xn_ghost_unstall']['installed'] === 1 && $plugins['xn_ghost_unstall']['enable'] === 1 && is_file($tmp.'keep_compile.php'));
+ck('plugin_unstall 未登记插件视为成功', plugin_unstall('xn_ghost_missing') === TRUE);
 
 rmdir_recusive($tmp, 0);
 test_finish();

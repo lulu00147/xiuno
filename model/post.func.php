@@ -175,7 +175,7 @@ function post_delete($pid) {
 	$r = post__delete($pid);
 
 	// 更新最后的 lastpid
-	if($r && !$post['isfirst'] && $pid == $thread['lastpid']) {
+	if($r && !$post['isfirst'] && !empty($thread['lastpid']) && $pid == $thread['lastpid']) {
 		thread_update_last($tid);
 	}
 	
@@ -188,11 +188,11 @@ function post_delete_by_tid($tid) {
 	// hook model_post_delete_by_tid_start.php
 	$n = 0;
 	while(TRUE) {
-		$postlist = post_find_by_tid($tid, 1, 500);
+		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), 1, 500);
 		if(empty($postlist)) break;
 		$deleted = 0;
-		foreach($postlist as $post) {
-			post_delete($post['pid']) !== FALSE AND $deleted++;
+		foreach($postlist as $pid=>$post) {
+			post_delete($pid) !== FALSE AND $deleted++;
 		}
 		$n += $deleted;
 		if($deleted === 0) break;
@@ -206,11 +206,11 @@ function post_delete_by_uid($uid) {
 	// hook model_post_delete_by_uid_start.php
 	$n = 0;
 	while(TRUE) {
-		$postlist = db_find('post', array('uid'=>$uid), array(), 1, 500);
+		$postlist = post__find(array('uid'=>$uid), array(), 1, 500);
 		if(empty($postlist)) break;
 		$deleted = 0;
-		foreach($postlist as $post) {
-			post_delete($post['pid']) !== FALSE AND $deleted++;
+		foreach($postlist as $pid=>$post) {
+			post_delete($pid) !== FALSE AND $deleted++;
 		}
 		$n += $deleted;
 		if($deleted === 0) break;

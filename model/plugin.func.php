@@ -56,8 +56,8 @@ function plugin_by_dependencies($dir) {
 function plugin_enable($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return FALSE;
+	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>1), TRUE) === FALSE) return FALSE;
 	$plugins[$dir]['enable'] = 1;
-	file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>1), TRUE);
 	plugin_clear_tmp_dir();
 	return TRUE;
 }
@@ -78,8 +78,8 @@ function plugin_dir_suffix($dir) {
 function plugin_disable($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return FALSE;
+	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>0), TRUE) === FALSE) return FALSE;
 	$plugins[$dir]['enable'] = 0;
-	file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>0), TRUE);
 	plugin_clear_tmp_dir();
 	return TRUE;
 }
@@ -87,9 +87,9 @@ function plugin_disable($dir) {
 function plugin_install($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return FALSE;
+	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>1, 'enable'=>1), TRUE) === FALSE) return FALSE;
 	$plugins[$dir]['installed'] = 1;
 	$plugins[$dir]['enable'] = 1;
-	file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>1, 'enable'=>1), TRUE);
 	plugin_clear_tmp_dir();
 	return TRUE;
 }
@@ -97,9 +97,9 @@ function plugin_install($dir) {
 function plugin_unstall($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return TRUE;
+	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>0, 'enable'=>0), TRUE) === FALSE) return FALSE;
 	$plugins[$dir]['installed'] = 0;
 	$plugins[$dir]['enable'] = 0;
-	file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>0, 'enable'=>0), TRUE);
 	plugin_clear_tmp_dir();
 	return TRUE;
 }

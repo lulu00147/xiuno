@@ -62,9 +62,11 @@ function user_create($arr) {
 	// hook model_user_create_start.php
 	$r = user__create($arr);
 	
-	// 全站统计
-	runtime_set('users+', 1);
-	runtime_set('todayusers+', 1);
+	if($r !== FALSE) {
+		// 全站统计
+		runtime_set('users+', 1);
+		runtime_set('todayusers+', 1);
+	}
 	
 	// hook model_user_create_end.php
 	return $r;
@@ -185,10 +187,12 @@ function user_delete($uid) {
 	
 	$r = user__delete($uid);
 	
-	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
-	
-	// 全站统计
-	runtime_set('users-', 1);
+	if($r !== FALSE) {
+		($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
+		
+		// 全站统计
+		runtime_set('users-', 1);
+	}
 	
 	// hook model_user_delete_end.php
 	return $r;

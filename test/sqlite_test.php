@@ -144,6 +144,7 @@ class cache_fake_runtime {
 	public function set($k, $v, $life = 0) { $this->sets++; return TRUE; }
 }
 $fake = new cache_fake_runtime();
+$orig_cache = $_SERVER['cache'];
 $_SERVER['cache'] = $fake;
 $runtime = array('threads' => 1);
 $g_runtime_saved = $runtime;
@@ -155,6 +156,7 @@ ck('runtime 变化时写库一次', $fake->sets === 1);
 $runtime = NULL;
 runtime_save();
 ck('runtime 为 NULL 时安全退出', $fake->sets === 1);
+$_SERVER['cache'] = $orig_cache;
 
 // 10. kv 过期与 thread_find_by_tids 键/顺序
 include $root.'/model/kv.func.php';
@@ -233,6 +235,71 @@ $own_post = $guest_post;
 $own_post['uid'] = 1;
 post_format($own_post);
 ck('登录作者可编辑删除自己的帖子', !empty($own_post['allowupdate']) && !empty($own_post['allowdelete']));
+
+// 11. 模型写入失败时不更新统计/权限/会话状态
+include $root.'/model/mythread.func.php';
+include $root.'/model/attach.func.php';
+include $root.'/model/forum.func.php';
+include $root.'/model/session.func.php';
+
+$runtime = array('users'=>10, 'todayusers'=>0);
+$newuid = user_create(array('gid'=>101, 'email'=>'stats@example.com', 'username'=>'statsuser', 'password'=>user_password_hash('x')));
+ck('user_create 成功更新统计', is_int($newuid) && $newuid > 0 && $runtime['users'] === 11 && $runtime['todayusers'] === 1);
+$before = $runtime;
+$dup = user_create(array('gid'=>101, 'email'=>'stats@example.com', 'username'=>'statsuser2'));
+ck('user_create 失败不更新统计', $dup === FALSE && $runtime === $before);
+$db->exec("CREATE TRIGGER xn_block_user_delete BEFORE DELETE ON bbs_user WHEN OLD.uid = $newuid BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+$before = $runtime;
+$del = user_delete($newuid);
+ck('user_delete 失败不更新统计', $del === FALSE && $runtime === $before && db_find_one('user', array('uid'=>$newuid)) !== NULL);
+$db->exec('DROP TRIGGER xn_block_user_delete');
+
+db_update('forum', array('fid'=>1), array('accesson'=>1));
+forum_list_cache_delete();
+db_delete('forum_access', array('fid'=>1));
+$r = group_create(array('gid'=>101, 'name'=>'dup'));
+ck('group_create 失败不写权限表', $r === FALSE && db_count('forum_access', array('fid'=>1)) === 0);
+$r = group_create(array('gid'=>888, 'name'=>'TempGroup'));
+ck('group_create 成功填充权限表', $r !== FALSE && (int)db_count('forum_access', array('fid'=>1, 'gid'=>888)) === 1);
+db_insert('forum_access', array('fid'=>1, 'gid'=>101, 'allowread'=>1));
+forum_access_padding(101, TRUE);
+$row = forum_access__read(1, 101);
+ck('forum_access_padding 已存在权限行不冲突且保留权限', !empty($row) && (int)$row['allowread'] === 1 && (int)db_count('forum_access', array('fid'=>1, 'gid'=>101)) === 1);
+$r = group_delete(888);
+ck('group_delete 成功清理权限表', $r === 1 && (int)db_count('forum_access', array('gid'=>888)) === 0);
+$db->exec("CREATE TRIGGER xn_block_group_delete BEFORE DELETE ON bbs_group WHEN OLD.gid = 101 BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+$r = group_delete(101);
+ck('group_delete 失败保留权限表', $r === FALSE && (int)db_count('forum_access', array('fid'=>1, 'gid'=>101)) === 1);
+$db->exec('DROP TRIGGER xn_block_group_delete');
+db_insert('forum', array('fid'=>999, 'name'=>'TempForum', 'accesson'=>1));
+db_insert('forum_access', array('fid'=>999, 'gid'=>101, 'allowread'=>1));
+$db->exec("CREATE TRIGGER xn_block_forum_delete BEFORE DELETE ON bbs_forum WHEN OLD.fid = 999 BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+$r = forum_delete(999);
+ck('forum_delete 失败保留权限表', $r === FALSE && (int)db_count('forum_access', array('fid'=>999)) === 1);
+$db->exec('DROP TRIGGER xn_block_forum_delete');
+
+$miss_pid = db_insert('post', array('tid'=>999999, 'uid'=>0, 'isfirst'=>0, 'create_date'=>0));
+$warnings = array();
+set_error_handler(function($no, $str) use (&$warnings) { $warnings[] = $str; return TRUE; });
+$del = post_delete($miss_pid);
+restore_error_handler();
+ck('post_delete 缺失主题不告警', $del === 1 && empty($warnings));
+$batch_tid = db_insert('thread', array('fid'=>1, 'uid'=>0, 'subject'=>'batch', 'create_date'=>0, 'last_date'=>0));
+db_insert('post', array('tid'=>$batch_tid, 'uid'=>0, 'isfirst'=>0, 'create_date'=>0));
+db_insert('post', array('tid'=>$batch_tid, 'uid'=>0, 'isfirst'=>0, 'create_date'=>0));
+ck('post_delete_by_tid 批量删除回帖', post_delete_by_tid($batch_tid) === 2 && db_count('post', array('tid'=>$batch_tid)) === 0);
+$uid_del = 54321;
+db_insert('post', array('tid'=>999998, 'uid'=>$uid_del, 'isfirst'=>0, 'create_date'=>0));
+db_insert('post', array('tid'=>999998, 'uid'=>$uid_del, 'isfirst'=>0, 'create_date'=>0));
+ck('post_delete_by_uid 批量删除回帖', post_delete_by_uid($uid_del) === 2 && db_count('post', array('uid'=>$uid_del)) === 0);
+
+$db->exec("CREATE TRIGGER xn_block_session_insert BEFORE INSERT ON bbs_session BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+$g_session = array('stale'=>1);
+sess_new('sid_fail_test');
+ck('sess_new 写入失败清空会话状态', $g_session === array());
+$db->exec('DROP TRIGGER xn_block_session_insert');
+sess_new('sid_ok_test');
+ck('sess_new 成功记录会话', ($g_session['sid'] ?? '') === 'sid_ok_test' && (int)db_count('session', array('sid'=>'sid_ok_test')) === 1);
 
 $db->close();
 rmdir_recusive($tmp, 0);

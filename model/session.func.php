@@ -48,8 +48,8 @@ function sess_new($sid) {
 		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
 		'version'=>0,
 	);
-	$g_session = $arr;
-	db_insert('session', $arr);
+	$g_session = array();
+	db_insert('session', $arr) !== FALSE AND $g_session = $arr;
 }
 
 // 重新启动 session，抛弃内存中的 _SESSION 数据并从数据库重新加载
@@ -81,11 +81,11 @@ function sess_regenerate() {
 	$exists = db_find_one('session', array('sid'=>$sid));
 	if($exists) {
 		$arr['version'] = intval($exists['version']);
-		db_update('session', array('sid'=>$sid), $arr);
+		$r = db_update('session', array('sid'=>$sid), $arr);
 	} else {
-		db_insert('session', $arr);
+		$r = db_insert('session', $arr);
 	}
-	$g_session = $arr;
+	$g_session = $r === FALSE ? array() : $arr;
 }
 
 // 将会话写回数据库，使用 version CAS 避免覆盖其他请求的修改

@@ -44,8 +44,8 @@ function group__find($cond = array(), $orderby = array(), $page = 1, $pagesize =
 function group_create($arr) {
 	// hook model_group_create_start.php
 	$r = group__create($arr);
-	group_list_cache_delete();
 	if($r !== FALSE) {
+		group_list_cache_delete();
 		forum_access_padding(isset($arr['gid']) ? $arr['gid'] : $r, TRUE); // 填充
 	}
 	// hook model_group_create_end.php
@@ -83,8 +83,10 @@ function group_delete($gid) {
 		}
 	}
 	$r = group__delete($gid);
-	group_list_cache_delete();
-	forum_access_padding($gid, FALSE); // 删除
+	if($r !== FALSE) {
+		group_list_cache_delete();
+		forum_access_padding($gid, FALSE); // 删除
+	}
 	// hook model_group_delete_end.php
 	return $r;
 }
