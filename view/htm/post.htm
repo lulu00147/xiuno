@@ -31,7 +31,7 @@
 		$form_message = '';
 		$form_doctype = 1;
 		$isfirst = 0;
-		$quotepid = 0;
+		$quotepid = isset($quotepid) ? intval($quotepid) : 0;
 		$location_js = xn_json_encode(url("thread-$tid"));
 		$filelist = array();
 	}

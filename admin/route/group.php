@@ -45,9 +45,9 @@ if(empty($action) || $action == 'list') {
 		foreach ($gidarr as $k=>$v) {
 			$arr = array(
 				'gid'=>$k,
-				'name'=>array_value($namearr, $k),
-				'creditsfrom'=>array_value($creditsfromarr, $k),
-				'creditsto'=>array_value($creditstoarr, $k),
+				'name'=>array_value($namearr, $k, ''),
+				'creditsfrom'=>intval(array_value($creditsfromarr, $k, 0)),
+				'creditsto'=>intval(array_value($creditstoarr, $k, 0)),
 			);
 			if(!isset($grouplist[$k])) {
 				// 添加 / add
@@ -74,7 +74,7 @@ if(empty($action) || $action == 'list') {
 
 } elseif($action == 'update') {
 	
-	$_gid = param(2, 0);
+	$_gid = intval(param(2, 0));
 	$_group = group_read($_gid);
 	empty($_group) AND message(-1, lang('group_not_exists'));
 	

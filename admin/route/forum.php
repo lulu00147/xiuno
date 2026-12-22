@@ -46,8 +46,8 @@ if(empty($action) || $action == 'list') {
 		foreach($fidarr as $k=>$v) {
 			$arr = array(
 				'fid'=>$k,
-				'name'=>array_value($namearr, $k),
-				'rank'=>array_value($rankarr, $k)
+				'name'=>array_value($namearr, $k, ''),
+				'rank'=>intval(array_value($rankarr, $k, 0))
 			);
 			
 			if(!isset($forumlist[$k])) {
@@ -132,7 +132,7 @@ if(empty($action) || $action == 'list') {
 	} elseif($method == 'POST') {	
 		
 		$name = param('name', '');
-		$rank = param('rank', 0);
+		$rank = intval(param('rank', 0));
 		$brief = param('brief', '');
 		$announcement = param('announcement', '');
 		$modnames = param('modnames', '');

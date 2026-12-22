@@ -93,6 +93,12 @@ ck('pagination_tpl 转义 URL', str_contains(pagination_tpl('"><x>', '1'), '&quo
 ck('file_ext 无后缀返回 attach', file_ext('noext') === 'attach');
 ck('file_pre 无后缀返回原名', file_pre('noext') === 'noext');
 $json = xn_json_encode(array('a'=>1));
+ck('xn_urlencode 空格编码为 _20', xn_urlencode('a b') === 'a_20b');
+ck('xn_urlencode 加号编码后仍可还原', xn_urlencode('a+b') === 'a_2Bb');
+foreach(array('a b', 'a+b', 'a_b', 'a-b', 'a.b', 'a=b', 'a&b', 'a/b', '中文', "a'b", '100%', 'a"b', 'a b  c') as $raw) {
+	$enc = xn_urlencode($raw);
+	ck('xn_urlencode 往返: '.$raw, xn_urldecode($enc) === $raw);
+}
 ck('xn_json_encode 默认不格式化', !str_contains($json, "\n"));
 ck('xn_json_encode pretty 生效', str_contains(xn_json_encode(array('a'=>1), TRUE), "\n"));
 $f = $tmp.'atomic.txt';

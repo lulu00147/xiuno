@@ -569,7 +569,7 @@ $.fn.serialize = function() {
 $.fn.serializeObject = function() {
 	var json = {}, push_counters = {};
 	var patterns = {
-		validate: /^[a-zA-Z][a-zA-Z0-9_]*(?:\[(?:\d*|[a-zA-Z0-9_]+)\])*$/,
+		validate: /^[a-zA-Z_][a-zA-Z0-9_]*(?:\[(?:\d*|[a-zA-Z0-9_]+)\])*$/,
 		key: /[a-zA-Z0-9_]+|(?=\[\])/g,
 		push: /^$/,
 		fixed: /^\d+$/,
@@ -585,6 +585,7 @@ $.fn.serializeObject = function() {
 	}
 	$.each(this.serializeArray(), function() {
 		if(!patterns.validate.test(this.name)) return;
+		if(/(^|\[)(__proto__|constructor|prototype)(\]|$)/.test(this.name)) return;
 		var keys = this.name.match(patterns.key);
 		var merge = this.value;
 		var reverse_key = this.name;

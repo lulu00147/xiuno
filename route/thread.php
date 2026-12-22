@@ -116,7 +116,7 @@ if($action == 'create') {
 		$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
 		$keywordurl = '-'.xn_urlencode($keyword);
 	}
-	$allowpost = forum_access_user($fid, $gid, 'allowpost') ? 1 : 0;
+	$allowpost = forum_access_user($fid, $gid, 'allowpost') && thread_can_reply($thread, $gid) ? 1 : 0;
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate') ? 1 : 0;
 	$allowdelete = forum_access_mod($fid, $gid, 'allowdelete') ? 1 : 0;
 	

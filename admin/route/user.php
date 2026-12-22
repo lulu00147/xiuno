@@ -12,7 +12,7 @@ if(empty($action) || $action == 'list') {
 	$header['mobile_title'] = lang('user_admin');
 		
 	$pagesize = 20;
-	$srchtype = param(2);
+	$srchtype = param_word(2);
 	$keyword  = trim(xn_urldecode(param(3)));
 	$page     = max(1, intval(param(4, 1)));
 
@@ -63,7 +63,7 @@ if(empty($action) || $action == 'list') {
 		$email = param('email', '');
 		$username = param('username', '');
 		$password = param('password', '');
-		$_gid = param('_gid', 0);
+		$_gid = intval(param('_gid', 0));
 		isset($grouplist[$_gid]) OR message('_gid', lang('group_not_exists'));
 		
 		// hook admin_user_create_post_start.php
@@ -128,7 +128,7 @@ if(empty($action) || $action == 'list') {
 		$email = param('email', '');
 		$username = param('username', '');
 		$password = param('password', '');
-		$_gid = param('_gid', 0);
+		$_gid = intval(param('_gid', 0));
 		isset($grouplist[$_gid]) OR message('_gid', lang('group_not_exists'));
 		($_uid == 1 && $_gid != 1) AND message('_gid', lang('user_admin_cant_be_deleted'));
 		

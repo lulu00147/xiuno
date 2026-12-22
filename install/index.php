@@ -111,19 +111,9 @@ if(empty($action)) {
 		// 缓存复用当前数据库连接
 		$_SERVER['cache'] = $cache = !empty($conf['cache']) ? cache_new($conf['cache'], $db) : NULL;
 
-		// 初始化
-		copy(APP_PATH.'conf/conf.default.php', APP_PATH.'conf/conf.php') OR message(-1, lang('please_set_conf_file_writable'));
-
-		// 管理员密码
+		// 管理员密码（先写数据，最后写配置，避免中途失败留下 installed=1 的半成品配置）
 		$update = array('username'=>$adminuser, 'email'=>$adminemail, 'password'=>user_password_hash($adminpass), 'create_date'=>$time, 'create_ip'=>$longip);
 		db_update('user', array('uid'=>1), $update) === FALSE AND message(-1, lang('install_failed'));
-
-		$replace = array();
-		$replace['db'] = $conf['db'];
-		$replace['lang'] = $_lang;
-		$replace['auth_key'] = xn_rand(64);
-		$replace['installed'] = 1;
-		file_replace_var(APP_PATH.'conf/conf.php', $replace) === FALSE AND message(-1, lang('please_set_conf_file_writable'));
 
 		// 处理语言包
 		group_update(0, array('name'=>lang('group_0')));
@@ -142,6 +132,20 @@ if(empty($action)) {
 		xn_mkdir(APP_PATH.'upload/attach', 0777);
 		xn_mkdir(APP_PATH.'upload/avatar', 0777);
 		xn_mkdir(APP_PATH.'upload/forum', 0777);
+
+		// 最后写入配置
+		$conffile = APP_PATH.'conf/conf.php';
+		copy(APP_PATH.'conf/conf.default.php', $conffile) OR message(-1, lang('please_set_conf_file_writable'));
+		$replace = array();
+		$replace['db'] = $conf['db'];
+		$replace['lang'] = $_lang;
+		$replace['auth_key'] = xn_rand(64);
+		$replace['installed'] = 1;
+		if(file_replace_var($conffile, $replace) === FALSE) {
+			xn_unlink($conffile);
+			xn_unlink(file_backname($conffile));
+			message(-1, lang('please_set_conf_file_writable'));
+		}
 
 		message(0, jump(lang('conguralation_installed'), '../'));
 	}

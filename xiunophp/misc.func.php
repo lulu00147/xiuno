@@ -208,14 +208,13 @@ function xn_txt_to_html($s) {
 }
 
 function xn_urlencode($s) {
-    $s = urlencode($s);
+    $s = rawurlencode((string)$s);
     $s = str_replace('_', '_5f', $s);
     $s = str_replace('-', '_2d', $s);
     $s = str_replace('.', '_2e', $s);
-    $s = str_replace('+', '_2b', $s);
-    $s = str_replace('=', '_3d', $s);
+    $s = str_replace('~', '_7e', $s);
     $s = str_replace('%', '_', $s);
-    return $s; 
+    return $s;
 }
 
 function xn_urldecode($s) {

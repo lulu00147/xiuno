@@ -70,6 +70,8 @@ if(empty($action) || $action == 'list') {
 	$page = $cond['page'];
 	$threads = $fid ? ($forumlist[$fid]['threads'] ?? 0) : $runtime['threads'];
 	$totalpage = max(1, ceil($threads / $pagesize));
+	// 重新扫描第一页时清空旧队列，避免同一主题重复入队
+	$page == 1 AND queue_destroy($queueid);
 	
 	// hook admin_thread_scan_start.php
 	$threadlist = thread_find_by_fid($fid, $page, $pagesize);

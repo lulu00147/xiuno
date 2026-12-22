@@ -301,9 +301,4 @@ $('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 
 </script>
 
-<?php if(!thread_can_reply($thread, $gid)) { ?>
-<script>
-jmessage.val(<?php echo xn_json_encode(lang('thread_has_already_closed'));?>).attr('readonly', 'readonly');
-</script>
-<?php } ?>
 <!--{hook thread_js.htm}-->

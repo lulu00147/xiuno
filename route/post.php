@@ -30,6 +30,11 @@ if($action == 'create') {
 		
 		// hook post_get_start.php
 		
+		$quotepid = intval(param(4, 0));
+		if($quotepid) {
+			$quotepost = post__read($quotepid);
+			(!$quotepost || $quotepost['tid'] != $tid) AND $quotepid = 0;
+		}
 		$header['title'] = lang('post_create');
 		$header['mobile_title'] = lang('post_create');
 		$header['mobile_link'] = url("thread-$tid");
@@ -47,7 +52,7 @@ if($action == 'create') {
 		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
 		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
 		
-		$quotepid = param('quotepid', 0);
+		$quotepid = intval(param('quotepid', 0));
 		$quotepost = post__read($quotepid);
 		(!$quotepost || $quotepost['tid'] != $tid) AND $quotepid = 0;
 		

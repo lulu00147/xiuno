@@ -276,6 +276,21 @@ ck('用户令牌单次生成并返回', !str_contains(file_get_contents($root.'/
 ck('头像目录创建复用 xn_mkdir', str_contains(file_get_contents($root.'/route/my.php'), 'xn_mkdir($path, 0777, TRUE)'));
 ck('后台标签页输出转义', str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['url'])")
 	&& str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['text'])"));
+$postRouteSrc = file_get_contents($root.'/route/post.php');
+ck('高级回复携带引用主题内 pid', str_contains($postRouteSrc, "\$quotepid = intval(param(4, 0));")
+	&& str_contains(file_get_contents($root.'/view/htm/post.htm'), '$quotepid = isset($quotepid) ? intval($quotepid) : 0;'));
+ck('关闭主题隐藏引用与回复入口', str_contains(file_get_contents($root.'/route/thread.php'), "forum_access_user(\$fid, \$gid, 'allowpost') && thread_can_reply(\$thread, \$gid)")
+	&& !str_contains(file_get_contents($root.'/view/htm/thread.htm'), "attr('readonly', 'readonly')"));
+$installSrc = file_get_contents($root.'/install/index.php');
+ck('安装失败不残留已安装配置', str_contains($installSrc, "xn_unlink(\$conffile);")
+	&& str_contains($installSrc, "xn_unlink(file_backname(\$conffile));")
+	&& strpos($installSrc, 'forum_update(1,') < strpos($installSrc, "copy(APP_PATH.'conf/conf.default.php', \$conffile)"));
+ck('后台列表缺省字段有默认值', str_contains($adminForumRoute, "array_value(\$namearr, \$k, '')")
+	&& str_contains($adminForumRoute, "intval(array_value(\$rankarr, \$k, 0))")
+	&& str_contains($adminGroupRoute, "intval(array_value(\$creditsfromarr, \$k, 0))")
+	&& str_contains($adminThreadRoute, "\$page == 1 AND queue_destroy(\$queueid);"));
+ck('表单对象序列化含下划线字段且拒绝原型键', str_contains(file_get_contents($root.'/view/js/ui.js'), 'validate: /^[a-zA-Z_][a-zA-Z0-9_]*')
+	&& str_contains(file_get_contents($root.'/view/js/ui.js'), '(__proto__|constructor|prototype)'));
 
 // ---- 静态风格六条规范回归 ----
 $allSrc = '';
