@@ -85,7 +85,7 @@ if(empty($action) || $action == 'list') {
 		if($cond['create_date_end'] && $thread['create_date'] > $cond['create_date_end']) continue; 
 		if($_uid !== '' && $thread['uid'] != $cond['uid']) continue; 
 		if($cond['userip'] && $thread['userip'] != $cond['userip']) continue; 
-		if($cond['keyword'] && stripos($thread['subject'], $cond['keyword']) === FALSE) continue; 
+		if($cond['keyword'] !== '' && stripos($thread['subject'], $cond['keyword']) === FALSE) continue; 
 		
 		// hook admin_thread_scan_for.php
 		

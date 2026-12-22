@@ -23,7 +23,7 @@ if(empty($action) || $action == 'list') {
 	
 	// hook admin_user_list_allow_type_after.php
 	
-	if($keyword) {
+	if($keyword !== '') {
 		!in_array($srchtype, $allowtype) AND $srchtype = 'uid';
 		$cond[$srchtype] = $srchtype == 'create_ip' ? sprintf('%u', ip2long($keyword)) : $keyword; 
 	}

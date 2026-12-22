@@ -60,14 +60,17 @@ if(empty($action) || $action == 'list') {
 			// icon
 			if(!empty($iconarr[$k]) && extension_loaded('gd')) {
 				$data = base64_decode_file_data(array_value($iconarr, $k));
-				$img = $data === FALSE ? FALSE : imagecreatefromstring($data);
-				if($img !== FALSE) {
-					ob_start();
-					imagepng($img);
-					$png = ob_get_clean();
-					unset($img);
-					$iconfile = APP_PATH."upload/forum/".intval($k).".png";
-					$png !== '' AND file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
+				$info = $data === FALSE ? FALSE : getimagesizefromstring($data);
+				if($info !== FALSE && $info[0] >= 1 && $info[1] >= 1 && $info[0] <= 2000 && $info[1] <= 2000) {
+					$img = imagecreatefromstring($data);
+					if($img !== FALSE) {
+						ob_start();
+						imagepng($img);
+						$png = ob_get_clean();
+						unset($img);
+						$iconfile = $conf['upload_path'].'forum/'.intval($k).'.png';
+						$png !== '' AND file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
+					}
 				}
 			}
 			

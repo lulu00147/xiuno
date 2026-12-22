@@ -92,6 +92,9 @@ ck('pagination_tpl 转义 URL', str_contains(pagination_tpl('"><x>', '1'), '&quo
 // 6. 文件与 JSON 辅助
 ck('file_ext 无后缀返回 attach', file_ext('noext') === 'attach');
 ck('file_pre 无后缀返回原名', file_pre('noext') === 'noext');
+ck('file_name 无分隔符返回完整文件名', file_name('foo.txt') === 'foo.txt' && file_name('foo') === 'foo');
+ck('file_name 支持正反斜杠路径', file_name('a/b.txt') === 'b.txt' && file_name('a\\b.txt') === 'b.txt' && file_name('/a.txt') === 'a.txt');
+ck('pagination 容忍零页大小', pagination('/?p={page}', 0, 1, 0) === '' && str_contains(pagination('/?p={page}', 5, 1, 0), 'p=5'));
 $json = xn_json_encode(array('a'=>1));
 ck('xn_urlencode 空格编码为 _20', xn_urlencode('a b') === 'a_20b');
 ck('xn_urlencode 加号编码后仍可还原', xn_urlencode('a+b') === 'a_2Bb');

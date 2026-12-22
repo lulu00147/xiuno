@@ -207,7 +207,8 @@ if($action == 'create') {
 	
 	// hook post_delete_middle.php
 
-	$isfirst ? thread_delete($tid) : post_delete($pid);
+	$r = $isfirst ? thread_delete($tid) : post_delete($pid);
+	$r === FALSE AND message(-1, lang('delete_failed'));
 	
 	// hook post_delete_end.php
 	

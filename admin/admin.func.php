@@ -67,6 +67,12 @@ function admin_token_clean() {
 	// hook admin_token_clean_start.php
 }
 
+// 后台模板引用资源时补全上一级目录；绝对地址/协议相对地址保持不变
+function admin_asset_url($url) {
+	$url = (string)$url;
+	return (str_starts_with($url, '/') || str_contains($url, '://')) ? $url : '../'.$url;
+}
+
 // bootstrap style
 function admin_tab_active($arr, $active) {
 	// hook admin_tab_active_start.php

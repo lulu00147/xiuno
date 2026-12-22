@@ -291,6 +291,19 @@ ck('后台列表缺省字段有默认值', str_contains($adminForumRoute, "array
 	&& str_contains($adminThreadRoute, "\$page == 1 AND queue_destroy(\$queueid);"));
 ck('表单对象序列化含下划线字段且拒绝原型键', str_contains(file_get_contents($root.'/view/js/ui.js'), 'validate: /^[a-zA-Z_][a-zA-Z0-9_]*')
 	&& str_contains(file_get_contents($root.'/view/js/ui.js'), '(__proto__|constructor|prototype)'));
+ck('头像上传限制像素尺寸', str_contains(file_get_contents($root.'/route/my.php'), '$info[0] > 1000 || $info[1] > 1000'));
+ck('版块图标遵循 upload_path 且删除版块清理图标', str_contains($adminForumRoute, "\$conf['upload_path'].'forum/'")
+	&& str_contains($adminForumRoute, '$info[0] <= 2000 && $info[1] <= 2000')
+	&& str_contains(file_get_contents($root.'/model/forum.func.php'), 'is_file($iconfile) AND xn_unlink($iconfile)'));
+ck('帖子删除检查模型返回值', str_contains($postRouteSrc, '$r = $isfirst ? thread_delete($tid) : post_delete($pid);')
+	&& str_contains($postRouteSrc, "\$r === FALSE AND message(-1, lang('delete_failed'));"));
+ck('主题非首页校验首帖存在', str_contains(file_get_contents($root.'/route/thread.php'), "empty(\$first) AND message(-1, lang('data_malformation'));"));
+ck('关键词 0 不再被当作空条件', str_contains(file_get_contents($root.'/admin/route/user.php'), "if(\$keyword !== '')")
+	&& str_contains($adminThreadRoute, "\$cond['keyword'] !== ''")
+	&& str_contains(file_get_contents($root.'/route/thread.php'), "if(\$keyword !== '')"));
+ck('后台资源地址辅助函数兼容绝对地址', str_contains(file_get_contents($root.'/admin/admin.func.php'), 'function admin_asset_url')
+	&& str_contains(file_get_contents($root.'/admin/view/htm/header_nav.inc.htm'), 'admin_asset_url($user[\'avatar_url\'])')
+	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'admin_asset_url($_forum[\'icon_url\'])'));
 
 // ---- 静态风格六条规范回归 ----
 $allSrc = '';

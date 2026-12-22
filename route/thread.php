@@ -108,11 +108,12 @@ if($action == 'create') {
 		thread_inc_views($tid);
 	} else {
 		$first = post_read($thread['firstpid']);
+		empty($first) AND message(-1, lang('data_malformation'));
 	}
 	
 	$keywordurl = '';
 	$thread['subject_highlight'] = '';
-	if($keyword) {
+	if($keyword !== '') {
 		$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
 		$keywordurl = '-'.xn_urlencode($keyword);
 	}

@@ -103,7 +103,11 @@ function file_pre($filename, $max = 32) {
 
 // 获取路径中的文件名
 function file_name($path) {
-	$pos = max((int)strrpos($path, '/'), (int)strrpos($path, '\\'));
+	$path = (string)$path;
+	$pos1 = strrpos($path, '/');
+	$pos2 = strrpos($path, '\\');
+	if($pos1 === FALSE && $pos2 === FALSE) return $path;
+	$pos = max($pos1 === FALSE ? -1 : $pos1, $pos2 === FALSE ? -1 : $pos2);
 	return substr($path, $pos + 1);
 }
 

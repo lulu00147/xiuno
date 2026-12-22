@@ -91,7 +91,8 @@ if(empty($action)) {
 		$size = strlen($data);
 		$size > 40000 AND message(-1, lang('filesize_too_large', array('maxsize'=>'40K', 'size'=>$size)));
 		!extension_loaded('gd') AND message(-1, lang('gd_extension_required'));
-		getimagesizefromstring($data) === FALSE AND message(-1, lang('invalid_image_data'));
+		$info = getimagesizefromstring($data);
+		($info === FALSE || $info[0] < 1 || $info[1] < 1 || $info[0] > 1000 || $info[1] > 1000) AND message(-1, lang('invalid_image_data'));
 		$img = imagecreatefromstring($data);
 		$img === FALSE AND message(-1, lang('invalid_image_data'));
 		imagesavealpha($img, TRUE);

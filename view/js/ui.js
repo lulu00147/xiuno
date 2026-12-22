@@ -1058,7 +1058,13 @@ function hideTooltip(el) {
 $.fn.tooltip = function(action) {
 	return this.each(function() {
 		if(action === 'show') showTooltip(this);
-		else if(action === 'dispose') hideTooltip(this);
+		else if(action === 'dispose') {
+			hideTooltip(this);
+			if(this.hasAttribute('data-original-title')) {
+				this.removeAttribute('data-original-title');
+				this.removeAttribute('title');
+			}
+		}
 	});
 };
 
