@@ -18,8 +18,10 @@ if($action == 'top') {
 		
 	} else {
 		
-		$top = intval(param('top', 0));
-		!in_array($top, array(0, 1, 3), TRUE) AND message(-1, lang('unauthorized_access'));
+		$top = param('top', '');
+		!in_array($top, array('0', '1', '3'), TRUE) AND message(-1, lang('unauthorized_access'));
+		$top = intval($top);
+		$top == 3 && ($gid != 1 && $gid != 2) AND message(-1, lang('unauthorized_access'));
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
@@ -29,7 +31,6 @@ if($action == 'top') {
 		
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
-			if($top == 3 && ($gid != 1 && $gid != 2)) continue;
 			if(forum_access_mod($fid, $gid, 'allowtop')) {
 				thread_top_change($tid, $top);
 				// hook mod_top_log_create_before.php
@@ -50,7 +51,9 @@ if($action == 'top') {
 		
 	} else {
 		
-		$close = param('close', 0) ? 1 : 0;
+		$close = param('close', '');
+		!in_array($close, array('0', '1'), TRUE) AND message(-1, lang('unauthorized_access'));
+		$close = intval($close);
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
@@ -115,7 +118,7 @@ if($action == 'top') {
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
 			
-		$newfid = param('newfid', 0);
+		$newfid = intval(param('newfid', 0));
 		!forum_read($newfid) AND message(-1, lang('forum_not_exists'));
 		
 		// hook mod_move_start.php
@@ -141,7 +144,7 @@ if($action == 'top') {
 	
 } elseif($action == 'deleteuser') {
 	
-	$_uid = param(2, 0);
+	$_uid = intval(param(2, 0));
 	
 	$method != 'POST' AND message(-1, lang('method_error'));
 	

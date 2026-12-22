@@ -134,6 +134,8 @@ return array(
 	'local_plugin'=>'本地插件',
 	'plugin_detail'=>'插件详情',
 	'plugin_not_exists'=>'插件不存在',
+	'plugin_already_installed'=>'插件已经安装，请勿重复安装',
+	'plugin_not_installed'=>'插件尚未安装',
 	'plugin_install_sucessfully'=>'安装插件 ( {name} ) 成功',
 	'plugin_unstall_sucessfully'=>'卸载插件 ( {name} ) 成功，要彻底删除插件，请手工删除 {dir} 目录',
 	'plugin_enable_sucessfully'=>'启用插件 ( {name} ) 成功',

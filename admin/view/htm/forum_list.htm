@@ -29,7 +29,7 @@
 										<img src="<?php echo form_esc(admin_asset_url($_forum['icon_url'])); ?>" class="forum" width="48" id="img_<?php echo intval($_fid);?>" />
 									</td>
 									<td>
-										<input type="file" multiple="multiple" accept=".jpg,.jpeg,.png,.gif,.bmp" class="form-control" name="icon[<?php echo intval($_fid);?>]" value="" data-assoc="img_<?php echo intval($_fid);?>" placeholder="<?php echo lang('forum_icon');?>" />
+										<input type="file" accept=".jpg,.jpeg,.png,.gif,.bmp" class="form-control" name="icon[<?php echo intval($_fid);?>]" value="" data-assoc="img_<?php echo intval($_fid);?>" placeholder="<?php echo lang('forum_icon');?>" />
 									</td>
 									<td><input type="text" class="form-control" name="name[<?php echo intval($_fid);?>]" value="<?php echo form_esc($_forum['name']); ?>" placeholder="<?php echo lang('forum_name');?>" /></td>
 									<td><input type="text" class="form-control" name="rank[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['rank']); ?>" placeholder="<?php echo lang('forum_rank');?>" /></td>

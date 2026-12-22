@@ -132,6 +132,8 @@ return array(
 	'local_plugin'=>'Local Plugin',
 	'plugin_detail'=>'Plugin Detail',
 	'plugin_not_exists'=>'Plugin does not exists',
+	'plugin_already_installed'=>'Plugin is already installed',
+	'plugin_not_installed'=>'Plugin is not installed',
 	'plugin_install_sucessfully'=>'Install Plugin ( {name} ) sucessfully',
 	'plugin_unstall_sucessfully'=>'Unstall Plugin ( {name} ) sucessfully, to completely remove the plugin, please manually delete the {dir} directory',
 	'plugin_enable_sucessfully'=>'Enable Plugin ( {name} ) sucessfully',

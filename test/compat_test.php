@@ -234,8 +234,10 @@ ck('后台批量操作校验白名单且不销毁当前队列', str_contains($ad
 $otherRoute = file_get_contents($root.'/admin/route/other.php');
 ck('后台清临时文件复用插件编译清理', str_contains($otherRoute, 'plugin_clear_tmp_dir();') && !str_contains($otherRoute, 'rmdir_recusive('));
 $modRoute = file_get_contents($root.'/route/mod.php');
-ck('版主置顶/关闭参数白名单归一化', str_contains($modRoute, 'in_array($top, array(0, 1, 3), TRUE)')
-	&& str_contains($modRoute, "param('close', 0) ? 1 : 0"));
+ck('版主置顶/关闭参数白名单归一化', str_contains($modRoute, "in_array(\$top, array('0', '1', '3'), TRUE)")
+	&& str_contains($modRoute, "in_array(\$close, array('0', '1'), TRUE)")
+	&& !str_contains($modRoute, "param('close', 0) ? 1 : 0")
+	&& str_contains($modRoute, "\$top == 3 && (\$gid != 1 && \$gid != 2) AND message(-1, lang('unauthorized_access'));"));
 $settingRoute = file_get_contents($root.'/admin/route/setting.php');
 ck('后台设置 runlevel/URL 模式白名单', str_contains($settingRoute, 'in_array($runlevel, array(0, 1, 2, 3, 4, 5), TRUE)')
 	&& str_contains($settingRoute, 'in_array($url_rewrite_on, array(0, 1, 2, 3), TRUE)'));
@@ -304,6 +306,14 @@ ck('关键词 0 不再被当作空条件', str_contains(file_get_contents($root.
 ck('后台资源地址辅助函数兼容绝对地址', str_contains(file_get_contents($root.'/admin/admin.func.php'), 'function admin_asset_url')
 	&& str_contains(file_get_contents($root.'/admin/view/htm/header_nav.inc.htm'), 'admin_asset_url($user[\'avatar_url\'])')
 	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'admin_asset_url($_forum[\'icon_url\'])'));
+$uiJs = file_get_contents($root.'/view/js/ui.js');
+ck('文件控件重复选择复用隐藏域且不清空 name', str_contains($uiJs, 'obj._xnHidden') && str_contains($uiJs, 'obj.files.length') && !str_contains($uiJs, "obj.name = ''"));
+$pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
+ck('插件状态变更校验安装状态', str_contains($pluginRoute, "plugin_already_installed") && substr_count($pluginRoute, "plugin_not_installed") === 3);
+$attachModel = file_get_contents($root.'/model/attach.func.php');
+ck('附件关联回写同时比较原文与格式化文本', str_contains($attachModel, '$message_old != $post[\'message\'] || $message_fmt_old != $post[\'message_fmt\']'));
+ck('版块图标目录缺失时自动创建', str_contains($adminForumRoute, "!is_dir(\$icondir) AND xn_mkdir(\$icondir, 0777, TRUE)"));
+ck('版块图标上传控件不带 multiple', !str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'type="file" multiple'));
 
 // ---- 静态风格六条规范回归 ----
 $allSrc = '';

@@ -25,6 +25,7 @@ if($action === 'read') {
 
 	$dir = param_word(2);
 	$name = plugin_action_check($dir, 'install');
+	!empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_already_installed'));
 	plugin_lock_start();
 	plugin_install($dir);
 	plugin_script_run($dir, 'install');
@@ -45,6 +46,7 @@ if($action === 'read') {
 
 	$dir = param_word(2);
 	$name = plugin_action_check($dir, 'unstall');
+	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
 	plugin_unstall($dir);
 	plugin_script_run($dir, 'unstall');
@@ -55,6 +57,7 @@ if($action === 'read') {
 
 	$dir = param_word(2);
 	$name = plugin_action_check($dir, 'install');
+	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
 	plugin_enable($dir);
 	plugin_lock_end();
@@ -64,6 +67,7 @@ if($action === 'read') {
 
 	$dir = param_word(2);
 	$name = plugin_action_check($dir, 'unstall');
+	empty($plugins[$dir]['installed']) AND message(-1, lang('plugin_not_installed'));
 	plugin_lock_start();
 	plugin_disable($dir);
 	plugin_lock_end();

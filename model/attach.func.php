@@ -218,6 +218,7 @@ function attach_assoc_post($pid) {
 	// hook attach_assoc_post_start.php
 	
 	$tid = $post['tid'];
+	$message_old = $post['message'];
 	$message_fmt_old = $post['message_fmt'];
 	is_array($tmp_files) OR $tmp_files = array();
 	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ymd');
@@ -261,7 +262,7 @@ function attach_assoc_post($pid) {
 	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
 	$stat = array('images'=>count($imagelist), 'files'=>count($filelist));
 	$post['isfirst'] AND thread__update($tid, $stat);
-	if($message_fmt_old != $post['message_fmt']) {
+	if($message_old != $post['message'] || $message_fmt_old != $post['message_fmt']) {
 		$stat['message'] = $post['message'];
 		$stat['message_fmt'] = $post['message_fmt'];
 	}

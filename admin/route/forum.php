@@ -69,6 +69,8 @@ if(empty($action) || $action == 'list') {
 						$png = ob_get_clean();
 						unset($img);
 						$iconfile = $conf['upload_path'].'forum/'.intval($k).'.png';
+						$icondir = $conf['upload_path'].'forum/';
+						!is_dir($icondir) AND xn_mkdir($icondir, 0777, TRUE);
 						$png !== '' AND file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
 					}
 				}

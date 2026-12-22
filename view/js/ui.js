@@ -750,12 +750,18 @@ $.fn.base64_encode_file = function(width, height, action) {
 	var jform = $(this);
 	var jsubmit = jform.find('button[type="submit"], input[type="submit"]');
 	jform.on('change', 'input[type="file"]', function(e) {
-		var jfile = $(this);
-		var jassoc = jfile.data('assoc') ? $('#' + jfile.data('assoc')) : null;
 		var obj = e.target;
+		if(!obj.files || !obj.files.length) return;
+		var jfile = $(obj);
+		var jassoc = jfile.data('assoc') ? $('#' + jfile.data('assoc')) : null;
+		// 同一文件控件复用隐藏域；file 控件不会被 serializeArray 提交，无需清空 name
+		var jhidden = obj._xnHidden ? $(obj._xnHidden) : null;
+		if(!jhidden || !jhidden.length) {
+			jhidden = $('<input type="hidden" />').appendTo(jform);
+			obj._xnHidden = jhidden[0];
+		}
+		jhidden.attr('name', obj.name);
 		jsubmit.button('disabled');
-		var jhidden = $('<input type="hidden" name="' + obj.name + '" />').appendTo(jform);
-		obj.name = '';
 		var reader = new FileReader();
 		reader.onload = function() {
 			var result = this.result;
@@ -775,6 +781,7 @@ $.fn.base64_encode_file = function(width, height, action) {
 				jsubmit.button('reset');
 			}
 		};
+		reader.onerror = function() { jsubmit.button('reset'); };
 		reader.readAsDataURL(obj.files[0]);
 	});
 };
