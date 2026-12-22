@@ -366,7 +366,7 @@ function xn_log($s, $file = 'error') {
 	$url = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
 	$logpath = $conf['log_path'].$day;
 	if(!is_dir($logpath)) {
-		mkdir($logpath, 0777, TRUE);
+		xn_mkdir($logpath, 0777, TRUE);
 	}
 
 	$s = str_replace(array("\r\n", "\n", "\t"), ' ', $s);

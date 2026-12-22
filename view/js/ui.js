@@ -698,8 +698,9 @@ $.fn.checked = function(v) {
 	}
 	if(this.length === 0) return [];
 	var first = this[0];
-	var tagtype = first.tagName.toLowerCase() === 'select' ? 'select' : String(first.type || '').toLowerCase();
-	var r = tagtype === 'checkbox' ? [] : '';
+	var isselect = first.tagName.toLowerCase() === 'select';
+	var tagtype = isselect ? 'select' : String(first.type || '').toLowerCase();
+	var r = (tagtype === 'checkbox' || (isselect && first.multiple)) ? [] : '';
 	for(var i = 0; i < this.length; i++) {
 		var tag = this[i];
 		if(tagtype === 'select') {

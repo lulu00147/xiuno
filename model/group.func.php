@@ -91,6 +91,7 @@ function group_find($cond = array(), $orderby = array('gid'=>1), $page = 1, $pag
 	// hook model_group_find_start.php
 	$grouplist = group__find($cond, $orderby, $page, $pagesize);
 	if($grouplist) foreach ($grouplist as &$group) group_format($group);
+	unset($group);
 	// hook model_group_find_end.php
 	return $grouplist;
 }

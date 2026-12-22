@@ -36,7 +36,7 @@ while($processed < $limit) {
 		$day = date('Ymd', $time);
 		$attach_dir = $conf['upload_path']."attach/$day/";
 		$attach_url = $conf['upload_url']."attach/$day/";
-		!is_dir($attach_dir) AND xn_mkdir($attach_dir, 0777, TRUE);
+		if(!is_dir($attach_dir) && !xn_mkdir($attach_dir, 0777, TRUE) && !is_dir($attach_dir)) continue;
 
 		$s = $post['message_fmt'];
 		preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $s, $m);

@@ -227,7 +227,7 @@ function attach_assoc_post($pid) {
 	
 	foreach($tmp_files as $file) {
 		$filename = file_name($file['url']);
-		!is_dir($path) AND mkdir($path, 0777, TRUE);
+		!is_dir($path) AND xn_mkdir($path, 0777, TRUE);
 		$destfile = $path.'/'.$filename;
 		$desturl = $url.'/'.$filename;
 		$r = xn_copy($file['path'], $destfile);

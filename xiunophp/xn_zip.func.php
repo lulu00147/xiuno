@@ -39,6 +39,8 @@ function xn_unzip($zipfile, $extdir) {
 		$extdirtmp = $extdirparent.'__xn__tmp__dir__';
 		rename($extdirparent, $extdirtmp);
 		rename($extdirtmp.'/'.$extdirlast, $extdirparent);
+		$left = scandir($extdirtmp);
+		if($left !== FALSE && count($left) <= 2) rmdir($extdirtmp);
 	}
 	return TRUE;
 }
