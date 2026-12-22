@@ -14,7 +14,6 @@ $header['mobile_link'] = url("my");
 
 is_numeric($action) AND $action = '';
 
-$active = $action;
 
 // hook my_action_before.php
 

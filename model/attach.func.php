@@ -241,7 +241,7 @@ function attach_assoc_post($pid) {
 		attach_create(array(
 			'tid'=>$tid,
 			'pid'=>$pid,
-			'uid'=>$uid,
+			'uid'=>$post['uid'],
 			'filesize'=>$file['filesize'],
 			'width'=>$file['width'],
 			'height'=>$file['height'],

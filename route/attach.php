@@ -10,6 +10,8 @@ if(empty($action) || $action == 'create') {
 	
 	user_login_check();
 	
+	$method != 'POST' AND message(-1, lang('method_error'));
+	
 	$width = intval(param('width', 0));
 	$height = intval(param('height', 0));
 	$is_image = intval(param('is_image', 0));

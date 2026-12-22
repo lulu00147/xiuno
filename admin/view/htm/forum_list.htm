@@ -24,7 +24,7 @@
 							<tbody>
 								<?php foreach($forumlist as $_fid=>$_forum) { ?>
 								<tr align="center" rowid="<?php echo intval($_fid); ?>">
-									<td class="50"><input type="text" class="form-control" name="fid[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['fid']); ?>"  placeholder="<?php echo lang('forum_id');?>" /></td>
+									<td><input type="text" class="form-control" name="fid[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['fid']); ?>"  placeholder="<?php echo lang('forum_id');?>" /></td>
 									<td align="left">
 										<img src="../<?php echo form_esc($_forum['icon_url']); ?>" class="forum" width="48" id="img_<?php echo intval($_fid);?>" />
 									</td>

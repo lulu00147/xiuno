@@ -131,7 +131,7 @@ ck('前端数字判定接受负错误码', str_contains(file_get_contents($root.
 ck('前端编码单引号与服务端一致', str_contains(file_get_contents($root.'/view/js/xiuno.js'), ".replace(/'/g, '%27')"));
 ck('版主操作栏覆盖实习版主及以上分组', str_contains(file_get_contents($root.'/view/htm/thread_list_mod.inc.htm'), '$gid <= 5'));
 $adminForumRoute = file_get_contents($root.'/admin/route/forum.php');
-ck('版块权限表缺省行补齐权限字段', str_contains($adminForumRoute, "'allowread'=>0") && str_contains($adminForumRoute, "\$accesslist[\$gid]['name']"));
+ck('版块权限表缺省行补齐权限字段', str_contains($adminForumRoute, "'allowread'=>0") && str_contains($adminForumRoute, "\$row['name'] = \$g['name']"));
 ck('分页参数统一整数化', str_contains(file_get_contents($root.'/route/index.php'), 'intval(param(1, 1))')
 	&& str_contains(file_get_contents($root.'/route/forum.php'), 'intval(param(2, 1))')
 	&& str_contains(file_get_contents($root.'/route/thread.php'), 'intval(param(2, 1))')
@@ -140,6 +140,13 @@ ck('分页参数统一整数化', str_contains(file_get_contents($root.'/route/i
 ck('后台用户编辑字段错误不重复弹窗', !str_contains(file_get_contents($root.'/admin/view/htm/user_update.htm'), "alert(message);\n\t\t\tjform.find"));
 ck('模型列表查询失败降级为空数组', str_contains(file_get_contents($root.'/model/thread.func.php'), '!is_array($threadlist) AND $threadlist = array();'));
 ck('附件目录规则缺省值与配置一致', str_contains(file_get_contents($root.'/model/attach.func.php'), "'attach_dir_save_rule', 'Ymd'"));
+ck('附件上传强制 POST 且作者取帖子作者', str_contains(file_get_contents($root.'/route/attach.php'), "\$method != 'POST' AND message(-1, lang('method_error'))")
+	&& str_contains(file_get_contents($root.'/model/attach.func.php'), "'uid'=>\$post['uid']"));
+ck('后台列表模板无数字类名残留', !str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'class="50"')
+	&& !str_contains(file_get_contents($root.'/admin/view/htm/group_list.htm'), 'class="50"'));
+ck('个人中心模板无死选择器', !str_contains(file_get_contents($root.'/view/htm/my_avatar.htm'), 'data-active="my"')
+	&& !str_contains(file_get_contents($root.'/view/htm/my_password.htm'), 'data-active="my"'));
+ck('远程图片工具同步原始内容与主题统计', ($toolSrc = file_get_contents($root.'/tool/save_remote_image.php')) && str_contains($toolSrc, "'message'=>\$raw") && str_contains($toolSrc, "\$post['isfirst'] AND thread__update"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

@@ -219,6 +219,8 @@ jform.on('submit', function() {
 			var s = '<ul>'+message+'</ul>';
 			var jli = $(s).find('li');
 			jli.insertBefore($('.postlist > .post').last());
+			resize_image();
+			resize_table();
 			jsubmit.button('reset');
 			$('#message').val('');
 			

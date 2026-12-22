@@ -108,12 +108,13 @@ if(empty($action) || $action == 'list') {
 		// hook admin_forum_update_get_start.php
 		
 		$accesslist = forum_access_find_by_fid($_fid);
+		$accessrows = array();
 		foreach($grouplist as $gid=>$g) {
-			if(!isset($accesslist[$gid])) {
-				$accesslist[$gid] = array('gid'=>$gid, 'allowread'=>0, 'allowthread'=>0, 'allowpost'=>0, 'allowattach'=>0, 'allowdown'=>0);
-			}
-			$accesslist[$gid]['name'] = $g['name'];
+			$row = $accesslist[$gid] ?? array('gid'=>$gid, 'allowread'=>0, 'allowthread'=>0, 'allowpost'=>0, 'allowattach'=>0, 'allowdown'=>0);
+			$row['name'] = $g['name'];
+			$accessrows[$gid] = $row;
 		}
+		$accesslist = $accessrows;
 		
 		$input = array();
 		$input['name'] = form_text('name', $_forum['name']);

@@ -39,6 +39,7 @@ while($processed < $limit) {
 		if(!is_dir($attach_dir) && !xn_mkdir($attach_dir, 0777, TRUE) && !is_dir($attach_dir)) continue;
 
 		$s = $post['message_fmt'];
+		$raw = $post['message'];
 		preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $s, $m);
 		$n = 0;
 		foreach($m[1] as $url) {
@@ -69,11 +70,14 @@ while($processed < $limit) {
 				'downloads'=>0, 'isimage'=>1,
 			));
 			$s = str_replace($url, $attach_url.$filename, $s);
+			$raw = str_replace($url, $attach_url.$filename, $raw);
 			$n++;
 		}
 
 		if($n > 0) {
-			post__update($pid, array('message_fmt'=>$s, 'images'=>$post['images'] + $n));
+			$update = array('message'=>$raw, 'message_fmt'=>$s, 'images'=>$post['images'] + $n);
+			post__update($pid, $update);
+			$post['isfirst'] AND thread__update($post['tid'], array('images'=>$post['images'] + $n));
 		}
 		$lastpid = $pid;
 		kv_set('save_last_pid', $lastpid);

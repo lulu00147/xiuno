@@ -26,7 +26,7 @@
 							<tbody>
 								<?php foreach($grouplist as $_gid=>$_group) { ?>
 								<tr align="center" rowid="<?php echo intval($_gid); ?>">
-									<td class="50"><input type="text" class="form-control" name="_gid[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['gid']); ?>"  placeholder="<?php echo lang('group_id');?>" /></td>
+									<td><input type="text" class="form-control" name="_gid[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['gid']); ?>"  placeholder="<?php echo lang('group_id');?>" /></td>
 									<td><input type="text" class="form-control" name="name[<?php echo intval($_gid);?>]" value="<?php echo form_esc($_group['name']); ?>" placeholder="<?php echo lang('group_name');?>" /></td>
 									<td><input type="text" class="form-control" name="creditsfrom[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['creditsfrom']); ?>" placeholder="<?php echo lang('group_credits_from');?>"/></td>
 									<td><input type="text" class="form-control" name="creditsto[<?php echo intval($_gid);?>]" value="<?php echo intval($_group['creditsto']); ?>" placeholder="<?php echo lang('group_credits_to');?>"  /></td>
