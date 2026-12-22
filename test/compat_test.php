@@ -163,6 +163,10 @@ ck('后台主题搜索拦截原生提交', str_contains(file_get_contents($root.
 ck('编辑回帖与个人中心子页设置页面标题', str_contains(file_get_contents($root.'/route/post.php'), "\$header['title'] = lang('post_update');")
 	&& str_contains(file_get_contents($root.'/route/my.php'), "\$header['title'] = lang('modify_password');")
 	&& str_contains(file_get_contents($root.'/route/my.php'), "\$header['title'] = lang('my_thread');"));
+ck('版块图标地址携带版本参数', str_contains(file_get_contents($root.'/model/forum.func.php'), ".png?'.\$forum['icon']"));
+ck('后台权限开关值归一为 0/1', str_contains(file_get_contents($root.'/admin/route/forum.php'), "\$accesson = param('accesson', 0) ? 1 : 0;")
+	&& str_contains(file_get_contents($root.'/admin/route/group.php'), "\$allowread = param('allowread', 0) ? 1 : 0;"));
+ck('失效会话用户降级为游客', str_contains(file_get_contents($root.'/index.inc.php'), "unset(\$_SESSION['uid'])"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

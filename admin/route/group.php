@@ -113,11 +113,11 @@ if(empty($action) || $action == 'list') {
 		$name = param('name', '');
 		$creditsfrom = intval(param('creditsfrom', 0));
 		$creditsto = intval(param('creditsto', 0));
-		$allowread = param('allowread', 0);
-		$allowthread = param('allowthread', 0);
-		$allowpost = param('allowpost', 0);
-		$allowattach = param('allowattach', 0);
-		$allowdown = param('allowdown', 0);
+		$allowread = param('allowread', 0) ? 1 : 0;
+		$allowthread = param('allowthread', 0) ? 1 : 0;
+		$allowpost = param('allowpost', 0) ? 1 : 0;
+		$allowattach = param('allowattach', 0) ? 1 : 0;
+		$allowdown = param('allowdown', 0) ? 1 : 0;
 		if($_gid == 0) {
 			$allowthread = $allowpost = $allowattach = 0;
 		}
@@ -137,13 +137,13 @@ if(empty($action) || $action == 'list') {
 		);
 		if($_gid >=1 && $_gid <= 5) {
 			
-			$allowtop = param('allowtop', 0);
-			$allowupdate = param('allowupdate', 0);
-			$allowdelete = param('allowdelete', 0);
-			$allowmove = param('allowmove', 0);
-			$allowbanuser = param('allowbanuser', 0);
-			$allowdeleteuser = param('allowdeleteuser', 0);
-			$allowviewip = param('allowviewip', 0);
+			$allowtop = param('allowtop', 0) ? 1 : 0;
+			$allowupdate = param('allowupdate', 0) ? 1 : 0;
+			$allowdelete = param('allowdelete', 0) ? 1 : 0;
+			$allowmove = param('allowmove', 0) ? 1 : 0;
+			$allowbanuser = param('allowbanuser', 0) ? 1 : 0;
+			$allowdeleteuser = param('allowdeleteuser', 0) ? 1 : 0;
+			$allowviewip = param('allowviewip', 0) ? 1 : 0;
 			$arr += array(
 				'allowtop'  => $allowtop,
 				'allowupdate'  => $allowupdate,

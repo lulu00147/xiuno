@@ -136,7 +136,7 @@ if(empty($action) || $action == 'list') {
 		$brief = param('brief', '');
 		$announcement = param('announcement', '');
 		$modnames = param('modnames', '');
-		$accesson = param('accesson', 0);
+		$accesson = param('accesson', 0) ? 1 : 0;
 		$moduids = user_names_to_ids($modnames);
 		
 		// hook admin_forum_update_post_start.php

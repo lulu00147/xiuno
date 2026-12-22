@@ -26,6 +26,10 @@ if(empty($uid)) {
 	$uid AND $_SESSION['uid'] = $uid;
 }
 $user = user_read($uid);
+if(empty($user)) {
+	$uid = 0;
+	unset($_SESSION['uid']);
+}
 
 $gid = empty($user) ? 0 : intval($user['gid']);
 $group = isset($grouplist[$gid]) ? $grouplist[$gid] : $grouplist[0];
