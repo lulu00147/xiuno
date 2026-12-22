@@ -45,7 +45,9 @@ function group_create($arr) {
 	// hook model_group_create_start.php
 	$r = group__create($arr);
 	group_list_cache_delete();
-	forum_access_padding($arr['gid'], TRUE); // 填充
+	if($r !== FALSE) {
+		forum_access_padding(isset($arr['gid']) ? $arr['gid'] : $r, TRUE); // 填充
+	}
 	// hook model_group_create_end.php
 	return $r;
 }

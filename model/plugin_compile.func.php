@@ -26,7 +26,11 @@ function plugin_include($srcfile) {
 
 function plugin_include_slot($m) {
 	global $g_include_slot_kv;
-	$r = file_get_contents($m[1]);
+	$file = $m[1];
+	if(!preg_match('#^([A-Za-z]:[\\\\/]|/)#', $file)) {
+		$file = APP_PATH.preg_replace('#^\\./#', '', $file);
+	}
+	$r = is_file($file) ? (string)file_get_contents($file) : '';
 	preg_match_all('#<slot\sname="(.*?)">(.*?)</slot>#is', $m[2], $m2);
 	if(!empty($m2[1])) {
 		$g_include_slot_kv += array_combine($m2[1], $m2[2]);

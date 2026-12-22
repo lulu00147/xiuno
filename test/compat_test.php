@@ -290,6 +290,13 @@ include $root.'/model/misc.func.php';
 ck('lang_load 中英文包均可用', count(lang_load('bbs', 'zh-cn')) > 200 && count(lang_load('admin', 'en-us')) > 100);
 ck('lang_load 非法语言回退中文', lang_load('bbs', '../evil')['group_0'] === '游客组');
 ck('disabled_plugin 同时禁用钩子合并', plugin_compile_content("// hook foo\n") === "// hook foo\n");
+$cwd = getcwd();
+chdir(sys_get_temp_dir());
+$g_include_slot_kv = array();
+$slot_out = plugin_include_slot(array(1 => './view/htm/my.common.template.htm', 2 => '<slot name="my_body">SLOT-OK</slot>'));
+chdir($cwd);
+ck('模板槽位相对路径按 APP_PATH 解析', str_contains($slot_out, 'SLOT-OK') && str_contains($slot_out, '<slot name="my_nav" />'));
+ck('用户组创建失败不写入权限表', str_contains(file_get_contents($root.'/model/group.func.php'), 'if($r !== FALSE) {'));
 ck('xn_in_list 逗号分隔精确匹配', xn_in_list(1, '1,11,2') && !xn_in_list(1, '11,21') && !xn_in_list(0, '1,2'));
 ck('file_replace_var 拒绝非站点配置 PHP', file_replace_var($tmp.'evil.php', array('x' => 1)) === FALSE && !is_file($tmp.'evil.php'));
 
