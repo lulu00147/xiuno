@@ -147,6 +147,11 @@ ck('后台列表模板无数字类名残留', !str_contains(file_get_contents($r
 ck('个人中心模板无死选择器', !str_contains(file_get_contents($root.'/view/htm/my_avatar.htm'), 'data-active="my"')
 	&& !str_contains(file_get_contents($root.'/view/htm/my_password.htm'), 'data-active="my"'));
 ck('远程图片工具同步原始内容与主题统计', ($toolSrc = file_get_contents($root.'/tool/save_remote_image.php')) && str_contains($toolSrc, "'message'=>\$raw") && str_contains($toolSrc, "\$post['isfirst'] AND thread__update"));
+$postModel = file_get_contents($root.'/model/post.func.php');
+ck('临时附件列表保留字符串 aid 与临时地址', str_contains($postModel, "str_starts_with(\$aid, '_')")
+	&& str_contains($postModel, "form_esc(\$aid).'\">'") && !str_contains($postModel, "'<li aid=\"'.intval(\$attach['aid'])"));
+ck('发帖页附件列表追加临时文件不覆盖已有键', str_contains(file_get_contents($root.'/view/htm/post.htm'), "foreach((array)_SESSION('tmp_files') as \$_tmpfile) \$filelist[] = \$_tmpfile;")
+	&& !str_contains(file_get_contents($root.'/view/htm/post.htm'), "\$filelist += (array)_SESSION('tmp_files')"));
 ck('首页路由输出经转义', str_contains(file_get_contents($root.'/view/htm/index.htm'), 'form_esc(url("$route"))'));
 ck('后台用户分组校验与字段错误码规范', str_contains(file_get_contents($root.'/admin/route/user.php'), "message('_gid', lang('group_not_exists'))")
 	&& str_contains(file_get_contents($root.'/admin/route/user.php'), "message('email', \$err)")

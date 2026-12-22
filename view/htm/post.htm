@@ -38,7 +38,8 @@
 	
 	// hook post_start_init.htm
 	
-	$filelist += (array)_SESSION('tmp_files');
+	$filelist = array_values((array)$filelist);
+	foreach((array)_SESSION('tmp_files') as $_tmpfile) $filelist[] = $_tmpfile;
 ?>
 
 <!--{hook post_start.htm}-->

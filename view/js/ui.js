@@ -399,9 +399,6 @@ $.fn.remove = function() {
 		}
 	});
 };
-$.fn.empty = function() {
-	return this.each(function() { this.innerHTML = ''; });
-};
 function copyFormState(src, dst) {
 	if(src.nodeType !== 1 || dst.nodeType !== 1) return;
 	var tag = src.tagName;
