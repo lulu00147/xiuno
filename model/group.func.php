@@ -43,11 +43,20 @@ function group__find($cond = array(), $orderby = array(), $page = 1, $pagesize =
 
 function group_create($arr) {
 	// hook model_group_create_start.php
+	if(db_begin() === FALSE) return FALSE;
 	$r = group__create($arr);
 	if($r !== FALSE) {
-		group_list_cache_delete();
-		forum_access_padding(isset($arr['gid']) ? $arr['gid'] : $r, TRUE); // 填充
+		$gid = isset($arr['gid']) ? $arr['gid'] : $r;
+		if(forum_access_padding($gid, TRUE) === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 	}
+	if($r === FALSE || db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
+	group_list_cache_delete();
 	// hook model_group_create_end.php
 	return $r;
 }
@@ -71,22 +80,35 @@ function group_read($gid) {
 function group_delete($gid) {
 	global $grouplist;
 	// hook model_group_delete_start.php
+	if(db_begin() === FALSE) return FALSE;
 	// 删除用户组前，将组内用户迁移到默认用户组，避免遗留无效 gid
 	if($gid != 101 && !empty($grouplist[101])) {
-		while($userlist = user_find(array('gid'=>$gid), array(), 1, 1000)) {
-			$n = 0;
-			foreach($userlist as $user) {
-				$r = user_update($user['uid'], array('gid'=>101));
-				$r !== FALSE AND $n++;
+		while(TRUE) {
+			$userlist = user_find(array('gid'=>$gid), array(), 1, 1000);
+			if($userlist === FALSE) {
+				db_rollback();
+				return FALSE;
 			}
-			if($n == 0 || count($userlist) < 1000) break;
+			if(empty($userlist)) break;
+			foreach($userlist as $user) {
+				if(user_update($user['uid'], array('gid'=>101)) === FALSE) {
+					db_rollback();
+					return FALSE;
+				}
+			}
+			if(count($userlist) < 1000) break;
 		}
 	}
 	$r = group__delete($gid);
-	if($r !== FALSE) {
-		group_list_cache_delete();
-		forum_access_padding($gid, FALSE); // 删除
+	if($r === FALSE || forum_access_padding($gid, FALSE) === FALSE) {
+		db_rollback();
+		return FALSE;
 	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
+	group_list_cache_delete();
 	// hook model_group_delete_end.php
 	return $r;
 }

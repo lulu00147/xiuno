@@ -32,7 +32,7 @@ if($action == 'base') {
 		
 		include plugin_include(ADMIN_PATH.'view/htm/setting_base.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		$sitebrief = param('sitebrief', '');
 		$sitename = param('sitename', '');
@@ -66,6 +66,8 @@ if($action == 'base') {
 		// hook admin_setting_base_post_end.php
 		
 		message(0, lang('modify_successfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 }

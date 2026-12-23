@@ -73,25 +73,52 @@ function forum_read($fid) {
 function forum_delete($fid) {
 	global $conf;
 	// hook model_forum_delete_start.php
+	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
+	$ok = TRUE;
 	$cond = array('fid'=>$fid);
 	while(TRUE) {
 		$threadlist = db_find('thread', $cond, array(), 1, 500, '', array('tid'));
+		if($threadlist === FALSE) {
+			$ok = FALSE;
+			break;
+		}
 		if(empty($threadlist)) break;
-		$deleted = 0;
 		foreach($threadlist as $thread) {
-			thread_delete($thread['tid']) !== FALSE AND $deleted++;
+			if(thread_delete($thread['tid']) === FALSE) {
+				$ok = FALSE;
+				break 2;
+			}
 		}
-		if($deleted === 0) break;
 	}
-	$r = forum__delete($fid);
-	if($r !== FALSE) {
-		if(!empty($conf['upload_path'])) {
-			$iconfile = $conf['upload_path'].'forum/'.intval($fid).'.png';
-			is_file($iconfile) AND xn_unlink($iconfile);
+	$r = FALSE;
+	if($ok) {
+		$r = forum__delete($fid);
+		if($r !== FALSE) {
+			$access_r = forum_access_delete_by_fid($fid);
+			if($access_r === FALSE) $ok = FALSE;
+		} else {
+			$ok = FALSE;
 		}
-		forum_access_delete_by_fid($fid);
-		forum_list_cache_delete();
 	}
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	if(!empty($conf['upload_path'])) {
+		$iconfile = $conf['upload_path'].'forum/'.intval($fid).'.png';
+		is_file($iconfile) AND xn_unlink($iconfile);
+	}
+	forum_list_cache_delete();
+	runtime_save();
 	// hook model_forum_delete_end.php
 	return $r;
 }

@@ -49,10 +49,11 @@ function install_get_env(&$env, &$write) {
 function install_sql_file($sqlfile) {
 	global $errno, $errstr;
 	$s = file_get_contents($sqlfile);
+	$s === FALSE AND message(-1, lang('install_failed'));
 	$s = str_replace(";\r\n", ";\n", $s);
 	$arr = explode(";\n", $s);
 	// SQLite 支持事务内 DDL，整包安装合并为一次提交
-	db_begin() === FALSE AND message(-1, htmlspecialchars("开启事务失败: $errstr (errno: $errno)", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+	db_begin() === FALSE AND message(-1, form_esc("开启事务失败: $errstr (errno: $errno)"));
 	foreach($arr as $sql) {
 		$sql = trim($sql);
 		if($sql === '') continue;
@@ -60,10 +61,10 @@ function install_sql_file($sqlfile) {
 			$e_errno = $errno;
 			$e_errstr = $errstr;
 			db_rollback();
-			message(-1, htmlspecialchars("sql: $sql, errno: $e_errno, errstr: $e_errstr", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+			message(-1, form_esc("sql: $sql, errno: $e_errno, errstr: $e_errstr"));
 		}
 	}
-	db_commit() === FALSE AND message(-1, htmlspecialchars("提交事务失败: $errstr (errno: $errno)", ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+	db_commit() === FALSE AND message(-1, form_esc("提交事务失败: $errstr (errno: $errno)"));
 }
 
 ?>

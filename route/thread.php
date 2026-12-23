@@ -35,7 +35,7 @@ if($action == 'create') {
 		
 		include plugin_include(APP_PATH.'view/htm/post.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		// hook thread_create_thread_start.php
 		
@@ -74,6 +74,8 @@ if($action == 'create') {
 		
 		// hook thread_create_thread_end.php
 		message(0, lang('create_thread_sucessfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 // 帖子详情 | post detail
@@ -94,10 +96,10 @@ if($action == 'create') {
 	$forum = forum_read($fid);
 	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
+	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
+	
 	$postlist = post_find_by_tid($tid, $page, $pagesize);
 	empty($postlist) AND message(-1, lang('post_not_exists'));
-	
-	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	
 	if($page == 1) {
 		empty($postlist[$thread['firstpid']]) AND message(-1, lang('data_malformation'));

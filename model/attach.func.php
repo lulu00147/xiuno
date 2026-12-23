@@ -11,22 +11,26 @@ function attach_path($filename) {
 	return $conf['upload_path'].'attach/'.$filename;
 }
 
+// 使请求级附件缓存失效
+function attach_cache_clear() {
+	global $g_static_attach_by_pid;
+	$g_static_attach_by_pid = array();
+}
+
 // ------------> 最原生的 CURD，无关联其他数据。
 
 function attach__create($arr) {
-	global $g_static_attach_by_pid;
 	// hook model_attach__create_start.php
 	$r = db_insert('attach', $arr);
-	$g_static_attach_by_pid = array();
+	attach_cache_clear();
 	// hook model_attach__create_end.php
 	return $r;
 }
 
 function attach__update($aid, $arr) {
-	global $g_static_attach_by_pid;
 	// hook model_attach__update_start.php
 	$r = db_update('attach', array('aid'=>$aid), $arr);
-	$g_static_attach_by_pid = array();
+	attach_cache_clear();
 	// hook model_attach__update_end.php
 	return $r;
 }
@@ -39,10 +43,9 @@ function attach__read($aid) {
 }
 
 function attach__delete($aid) {
-	global $g_static_attach_by_pid;
 	// hook model_attach__delete_start.php
 	$r = db_delete('attach', array('aid'=>$aid));
-	$g_static_attach_by_pid = array();
+	attach_cache_clear();
 	// hook model_attach__delete_end.php
 	return $r;
 }
@@ -82,21 +85,42 @@ function attach_delete($aid) {
 	// hook model_attach_delete_start.php
 	$attach = attach_read($aid);
 	if(empty($attach)) return FALSE;
-	$path = attach_path($attach['filename']);
-	is_file($path) AND xn_unlink($path);
 	
+	if(db_begin() === FALSE) return FALSE;
 	$r = attach__delete($aid);
+	if($r === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
 
 	// 删除后重新统计所在帖子的附件数量，首帖同步更新主题
-	if($r !== FALSE && !empty($attach['pid'])) {
-		list($attachlist, $imagelist, $filelist) = attach_find_by_pid($attach['pid']);
+	if(!empty($attach['pid'])) {
+		$attachinfo = attach_find_by_pid($attach['pid']);
+		if($attachinfo === FALSE) {
+			db_rollback();
+			attach_cache_clear();
+			return FALSE;
+		}
+		list($attachlist, $imagelist, $filelist) = $attachinfo;
 		$arr = array('images'=>count($imagelist), 'files'=>count($filelist));
 		$post = post__read($attach['pid']);
 		if($post) {
-			post__update($attach['pid'], $arr);
-			$post['isfirst'] AND thread__update($attach['tid'], $arr);
+			if(post__update($attach['pid'], $arr) === FALSE ||
+				($post['isfirst'] && thread__update($attach['tid'], $arr) === FALSE)) {
+				db_rollback();
+				attach_cache_clear();
+				return FALSE;
+			}
 		}
 	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		attach_cache_clear();
+		return FALSE;
+	}
+	
+	$path = attach_path($attach['filename']);
+	is_file($path) AND xn_unlink($path);
 	// hook model_attach_delete_end.php
 	return $r;
 }
@@ -105,10 +129,11 @@ function attach_delete($aid) {
 function attach_delete_list($attachlist) {
 	$deleted = 0;
 	foreach($attachlist as $attach) {
+		$r = attach__delete($attach['aid']);
+		if($r === FALSE) return FALSE;
 		$path = attach_path($attach['filename']);
 		is_file($path) AND xn_unlink($path);
-		$r = attach__delete($attach['aid']);
-		$r !== FALSE AND $deleted++;
+		$deleted++;
 	}
 	return $deleted;
 }
@@ -116,12 +141,26 @@ function attach_delete_list($attachlist) {
 function attach_delete_by_pid($pid) {
 	$n = 0;
 	// hook model_attach_delete_by_pid_start.php
+	if(db_begin() === FALSE) return FALSE;
 	while(TRUE) {
-		list($attachlist) = attach_find_by_pid($pid);
+		$attachinfo = attach_find_by_pid($pid);
+		if($attachinfo === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
+		list($attachlist) = $attachinfo;
 		if(empty($attachlist)) break;
 		$deleted = attach_delete_list($attachlist);
+		if($deleted === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
 	}
 	// hook model_attach_delete_by_pid_end.php
 	return $n;
@@ -130,12 +169,25 @@ function attach_delete_by_pid($pid) {
 function attach_delete_by_uid($uid) {
 	$n = 0;
 	// hook model_attach_delete_by_uid_start.php
+	if(db_begin() === FALSE) return FALSE;
 	while(TRUE) {
 		$attachlist = attach__find(array('uid'=>$uid), array(), 1, 1000);
+		if($attachlist === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 		if(empty($attachlist)) break;
 		$deleted = attach_delete_list($attachlist);
+		if($deleted === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
 	}
 	// hook model_attach_delete_by_uid_end.php
 	return $n;
@@ -147,9 +199,10 @@ function attach_find_by_pid($pid) {
 	$pid = intval($pid);
 	if(isset($g_static_attach_by_pid[$pid])) return $g_static_attach_by_pid[$pid];
 
-	$attachlist = $imagelist = $filelist = array();
 	// hook model_attach_find_by_pid_start.php
 	$attachlist = attach__find(array('pid'=>$pid), array(), 1, 1000);
+	if($attachlist === FALSE) return FALSE;
+	$imagelist = $filelist = array();
 	if($attachlist) {
 		foreach ($attachlist as $attach) {
 			attach_format($attach);
@@ -226,47 +279,96 @@ function attach_assoc_post($pid) {
 	$path = $conf['upload_path'].'attach/'.$day;
 	$url = $conf['upload_url'].'attach/'.$day;
 	
+	if(db_begin() === FALSE) return FALSE;
+	$ok = TRUE;
+	$created_files = array();
+	$unlink_paths = array();
 	foreach($tmp_files as $file) {
-		$filename = file_name($file['url']);
-		!is_dir($path) AND xn_mkdir($path, 0777, TRUE);
+		$src = (string)($file['path'] ?? '');
+		$fileurl = (string)($file['url'] ?? '');
+		if($src === '' || $fileurl === '' || !is_file($src)) {
+			xn_log("tmp attach missing: $src, pid:$pid, tid:$tid", 'php_error');
+			$ok = FALSE;
+			break;
+		}
+		$filename = file_name($fileurl);
+		if(!is_dir($path) && !xn_mkdir($path, 0777, TRUE) && !is_dir($path)) {
+			xn_log("mkdir($path) failed, pid:$pid, tid:$tid", 'php_error');
+			$ok = FALSE;
+			break;
+		}
 		$destfile = $path.'/'.$filename;
 		$desturl = $url.'/'.$filename;
-		$r = xn_copy($file['path'], $destfile);
+		$r = xn_copy($src, $destfile);
 		if(!$r) {
-			xn_log("xn_copy({$file['path']}, $destfile) failed, pid:$pid, tid:$tid", 'php_error');
-			continue;
+			is_file($destfile) AND xn_unlink($destfile);
+			xn_log("xn_copy($src, $destfile) failed, pid:$pid, tid:$tid", 'php_error');
+			$ok = FALSE;
+			break;
 		}
-		if(is_file($destfile) && filesize($destfile) == filesize($file['path'])) {
-			xn_unlink($file['path']);
+		$created_files[] = $destfile;
+		if(!is_file($destfile) || filesize($destfile) != filesize($src)) {
+			xn_log("xn_copy($src, $destfile) size mismatch, pid:$pid, tid:$tid", 'php_error');
+			$ok = FALSE;
+			break;
 		}
-		attach_create(array(
+		$aid = attach_create(array(
 			'tid'=>$tid,
 			'pid'=>$pid,
 			'uid'=>$post['uid'],
-			'filesize'=>$file['filesize'],
-			'width'=>$file['width'],
-			'height'=>$file['height'],
+			'filesize'=>$file['filesize'] ?? 0,
+			'width'=>$file['width'] ?? 0,
+			'height'=>$file['height'] ?? 0,
 			'filename'=>"$day/$filename",
-			'orgfilename'=>$file['orgfilename'],
-			'filetype'=>$file['filetype'],
+			'orgfilename'=>$file['orgfilename'] ?? '',
+			'filetype'=>$file['filetype'] ?? '',
 			'create_date'=>$time,
 			'comment'=>'',
 			'downloads'=>0,
-			'isimage'=>$file['isimage']
+			'isimage'=>$file['isimage'] ?? 0
 		));
-		$post['message'] = str_replace($file['url'], $desturl, $post['message']);
-		$post['message_fmt'] = str_replace($file['url'], $desturl, $post['message_fmt']);
+		if(!$aid) {
+			xn_log("attach_create failed, pid:$pid, tid:$tid", 'php_error');
+			$ok = FALSE;
+			break;
+		}
+		$post['message'] = str_replace($fileurl, $desturl, $post['message']);
+		$post['message_fmt'] = str_replace($fileurl, $desturl, $post['message_fmt']);
+		$unlink_paths[] = $src;
 	}
 	
-	$_SESSION['tmp_files'] = array();
-	list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
-	$stat = array('images'=>count($imagelist), 'files'=>count($filelist));
-	$post['isfirst'] AND thread__update($tid, $stat);
-	if($message_old != $post['message'] || $message_fmt_old != $post['message_fmt']) {
-		$stat['message'] = $post['message'];
-		$stat['message_fmt'] = $post['message_fmt'];
+	if($ok) {
+		$attachinfo = attach_find_by_pid($pid);
+		if($attachinfo === FALSE) $ok = FALSE;
 	}
-	post__update($pid, $stat);
+	if($ok) {
+		list($attachlist, $imagelist, $filelist) = $attachinfo;
+		$stat = array('images'=>count($imagelist), 'files'=>count($filelist));
+		if($post['isfirst'] && thread__update($tid, $stat) === FALSE) $ok = FALSE;
+		if($ok) {
+			if($message_old != $post['message'] || $message_fmt_old != $post['message_fmt']) {
+				$stat['message'] = $post['message'];
+				$stat['message_fmt'] = $post['message_fmt'];
+			}
+			if(post__update($pid, $stat) === FALSE) $ok = FALSE;
+		}
+	}
+	
+	if(!$ok) {
+		db_rollback();
+		attach_cache_clear();
+		foreach($created_files as $f) is_file($f) AND xn_unlink($f);
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		attach_cache_clear();
+		foreach($created_files as $f) is_file($f) AND xn_unlink($f);
+		return FALSE;
+	}
+	
+	foreach($unlink_paths as $src) is_file($src) AND xn_unlink($src);
+	$_SESSION['tmp_files'] = array();
 	
 	// hook attach_assoc_post_end.php
 	return TRUE;

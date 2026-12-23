@@ -18,7 +18,7 @@ if($action == 'login') {
 		
 		include plugin_include(ADMIN_PATH."view/htm/index_login.htm");
 
-	} else if($method == 'POST') {
+	} elseif($method == 'POST') {
 
 		// hook admin_index_login_post_start.php
 		
@@ -37,9 +37,11 @@ if($action == 'login') {
 		
 		message(0, jump(lang('login_successfully'), '.'));
 
+	} else {
+		message(-1, lang('method_error'));
 	}
 
-} elseif ($action == 'logout') {
+} elseif($action == 'logout') {
 
 	// hook admin_index_logout_start.php
 	
@@ -48,7 +50,7 @@ if($action == 'login') {
 	
 	message(0, jump(lang('logout_successfully'), './'));
 
-} elseif ($action == 'phpinfo') {
+} elseif($action == 'phpinfo') {
 	
 	unset($_SERVER['conf']);
 	unset($_SERVER['db']);

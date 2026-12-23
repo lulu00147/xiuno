@@ -49,7 +49,7 @@ function queue_count($queueid) {
 
 function queue_gc() {
 	global $time;
-	$r = db_delete('queue', array('expiry'=>array('<'=>$time)));
+	$r = db_delete('queue', array('expiry'=>array('>'=>0, '<'=>$time)));
 	return $r;
 }
 

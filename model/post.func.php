@@ -60,43 +60,55 @@ function post_create($arr, $fid, $gid) {
 	// hook model_post_create_start.php
 	
 	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
 	$pid = post__create($arr, $gid);
 	if(!$pid) {
 		db_rollback();
+		runtime_restore($snapshot);
 		return $pid;
 	}
 	
 	$tid = $arr['tid'];
 	$uid = $arr['uid'];
+	$ok = TRUE;
 
 	// 回帖
 	if($tid > 0) {
 		
 		// todo: 如果是老帖，不更新 lastpid
-		thread__update($tid, array('posts+'=>1, 'lastpid'=>$pid, 'lastuid'=>$uid, 'last_date'=>$time));
-		$uid AND user__update($uid, array('posts+'=>1));
+		if(thread__update($tid, array('posts+'=>1, 'lastpid'=>$pid, 'lastuid'=>$uid, 'last_date'=>$time)) === FALSE) $ok = FALSE;
+		if($ok && $uid && user__update($uid, array('posts+'=>1)) === FALSE) $ok = FALSE;
 	
-		runtime_set('posts+', 1);
-		runtime_set('todayposts+', 1);
-		forum__update($fid, array('todayposts+'=>1));
+		if($ok) {
+			runtime_set('posts+', 1);
+			runtime_set('todayposts+', 1);
+			if(forum__update($fid, array('todayposts+'=>1)) === FALSE) $ok = FALSE;
+		}
+	}
+	
+	// 关联附件
+	if($ok && attach_assoc_post($pid) === FALSE) $ok = FALSE;
+	
+	// 更新用户的用户组
+	if($ok && $uid) user_update_group($uid);
+	
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	
+	if(db_commit() === FALSE) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
 	}
 	
 	// 更新板块信息。
 	forum_list_cache_delete();
-	
-	// 关联附件
-	attach_assoc_post($pid);
-	
-	// 更新用户的用户组
-	user_update_group($uid);
-	
-	// runtime 缓存随事务一起提交，避免请求结束时再开一次写事务
 	runtime_save();
-	
-	if(db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
 	
 	// hook model_post_create_end.php
 	
@@ -116,9 +128,18 @@ function post_update($pid, $arr) {
 	
 	// hook model_post_create_post__create_before.php
 	
+	if(db_begin() === FALSE) return FALSE;
 	$r = post__update($pid, $arr);
-	
-	attach_assoc_post($pid);
+	if($r === FALSE || attach_assoc_post($pid) === FALSE) {
+		db_rollback();
+		attach_cache_clear();
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		attach_cache_clear();
+		return FALSE;
+	}
 	
 	// hook model_post_update_end.php
 	return $r;
@@ -155,29 +176,52 @@ function post_delete($pid) {
 	
 	// hook model_post_delete_start.php
 	
+	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
+	$ok = TRUE;
 	if(!$post['isfirst']) {
-		thread__update($tid, array('posts-'=>1));
-		$uid AND user__update($uid, array('posts-'=>1));
-		runtime_set('posts-', 1);
-		// 删除当天回帖时同步当天统计
-		if($post['create_date'] >= strtotime('today', $time)) {
-			$todayposts = runtime_get('todayposts');
-			$todayposts > 0 AND runtime_set('todayposts-', 1);
-			$forum = forum__read($fid);
-			if(!empty($forum) && !empty($forum['todayposts'])) {
-				forum__update($fid, array('todayposts-'=>1));
+		if(thread__update($tid, array('posts-'=>1)) === FALSE) $ok = FALSE;
+		if($ok && $uid && user__update($uid, array('posts-'=>1)) === FALSE) $ok = FALSE;
+		if($ok) {
+			runtime_set('posts-', 1);
+			// 删除当天回帖时同步当天统计
+			if($post['create_date'] >= strtotime('today', $time)) {
+				$todayposts = runtime_get('todayposts');
+				$todayposts > 0 AND runtime_set('todayposts-', 1);
+				$forum = forum__read($fid);
+				if(!empty($forum) && !empty($forum['todayposts'])) {
+					if(forum__update($fid, array('todayposts-'=>1)) === FALSE) $ok = FALSE;
+				}
 			}
 		}
 	}
 	
-	($post['images'] || $post['files']) AND attach_delete_by_pid($pid);
+	if($ok && ($post['images'] || $post['files']) && attach_delete_by_pid($pid) === FALSE) $ok = FALSE;
 	
-	$r = post__delete($pid);
+	$r = FALSE;
+	if($ok) {
+		$r = post__delete($pid);
+		if($r === FALSE) $ok = FALSE;
+	}
 
 	// 更新最后的 lastpid
-	if($r && !$post['isfirst'] && !empty($thread['lastpid']) && $pid == $thread['lastpid']) {
-		thread_update_last($tid);
+	if($ok && $r && !$post['isfirst'] && !empty($thread['lastpid']) && $pid == $thread['lastpid']) {
+		if(thread_update_last($tid) === FALSE) $ok = FALSE;
 	}
+	
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	runtime_save();
 	
 	// hook model_post_delete_end.php
 	return $r;
@@ -189,13 +233,12 @@ function post_delete_by_tid($tid) {
 	$n = 0;
 	while(TRUE) {
 		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), 1, 500);
+		if($postlist === FALSE) return FALSE;
 		if(empty($postlist)) break;
-		$deleted = 0;
 		foreach($postlist as $pid=>$post) {
-			post_delete($pid) !== FALSE AND $deleted++;
+			if(post_delete($pid) === FALSE) return FALSE;
+			$n++;
 		}
-		$n += $deleted;
-		if($deleted === 0) break;
 	}
 	// hook model_post_delete_by_tid_end.php
 	return $n;
@@ -207,13 +250,12 @@ function post_delete_by_uid($uid) {
 	$n = 0;
 	while(TRUE) {
 		$postlist = post__find(array('uid'=>$uid), array(), 1, 500);
+		if($postlist === FALSE) return FALSE;
 		if(empty($postlist)) break;
-		$deleted = 0;
 		foreach($postlist as $pid=>$post) {
-			post_delete($pid) !== FALSE AND $deleted++;
+			if(post_delete($pid) === FALSE) return FALSE;
+			$n++;
 		}
-		$n += $deleted;
-		if($deleted === 0) break;
 	}
 	// hook model_post_delete_by_uid_end.php
 	return $n;
@@ -252,9 +294,19 @@ function post_count($cond = array()) {
 // 返回已做 HTML 转义并带高亮标签的标题，调用方按安全 HTML 输出
 function post_highlight_keyword($str, $k) {
 	// hook model_post_highlight_keyword_start.php
-	$str = htmlspecialchars((string)$str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-	$k = htmlspecialchars((string)$k, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-	$r = $k === '' ? $str : str_ireplace($k, '<span class="red">'.$k.'</span>', $str);
+	$str = (string)$str;
+	$k = (string)$k;
+	$flags = ENT_QUOTES | ENT_SUBSTITUTE;
+	if($k === '') return htmlspecialchars($str, $flags, 'UTF-8');
+	$len = strlen($k);
+	$r = '';
+	$offset = 0;
+	while(($pos = stripos($str, $k, $offset)) !== FALSE) {
+		$r .= htmlspecialchars(substr($str, $offset, $pos - $offset), $flags, 'UTF-8');
+		$r .= '<span class="red">'.htmlspecialchars(substr($str, $pos, $len), $flags, 'UTF-8').'</span>';
+		$offset = $pos + $len;
+	}
+	$r .= htmlspecialchars(substr($str, $offset), $flags, 'UTF-8');
 	// hook model_post_highlight_keyword_end.php
 	return $r;
 }
@@ -314,8 +366,8 @@ function post_format(&$post) {
 	$post['user_url'] = url("user-$post[uid]".($post['uid'] ? '' : "-$post[pid]"));
 	
 	if($post['files'] > 0) {
-		list($attachlist, $imagelist, $filelist) = attach_find_by_pid($post['pid']);
-		$post['filelist'] = $filelist;
+		$attachinfo = attach_find_by_pid($post['pid']);
+		$post['filelist'] = $attachinfo === FALSE ? array() : $attachinfo[2];
 	} else {
 		$post['filelist'] = array();
 	}

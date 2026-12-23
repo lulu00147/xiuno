@@ -16,7 +16,7 @@ if($action == 'top') {
 		
 		include plugin_include(APP_PATH.'view/htm/mod_top.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		$top = param('top', '');
 		!in_array($top, array('0', '1', '3'), TRUE) AND message(-1, lang('unauthorized_access'));
@@ -29,10 +29,14 @@ if($action == 'top') {
 			
 		// hook mod_top_start.php
 		
+		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			if(forum_access_mod($fid, $gid, 'allowtop')) {
-				thread_top_change($tid, $top);
+				if(thread_top_change($tid, $top) === FALSE) {
+					$failed = TRUE;
+					continue;
+				}
 				// hook mod_top_log_create_before.php
 				modlog_create_thread('top', $thread);
 			}
@@ -40,7 +44,10 @@ if($action == 'top') {
 		
 		// hook mod_top_end.php
 		
+		$failed AND message(-1, lang('update_failed'));
 		message(0, lang('set_completely'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'close') {
@@ -49,7 +56,7 @@ if($action == 'top') {
 		
 		include plugin_include(APP_PATH.'view/htm/mod_close.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		$close = param('close', '');
 		!in_array($close, array('0', '1'), TRUE) AND message(-1, lang('unauthorized_access'));
@@ -61,11 +68,15 @@ if($action == 'top') {
 			
 		// hook mod_close_start.php
 		
+		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			// 关闭权限统一由 forum_access_close() 定义（当前沿用 allowtop）
 			if(forum_access_close($fid, $gid)) {
-				thread_update($tid, array('closed'=>$close));
+				if(thread_update($tid, array('closed'=>$close)) === FALSE) {
+					$failed = TRUE;
+					continue;
+				}
 				// hook mod_close_log_create_before.php
 				modlog_create_thread('close', $thread);
 			}
@@ -73,7 +84,10 @@ if($action == 'top') {
 		
 		// hook mod_close_end.php
 		
+		$failed AND message(-1, lang('update_failed'));
 		message(0, lang('set_completely'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 } elseif($action == 'delete') {
@@ -82,7 +96,7 @@ if($action == 'top') {
 		
 		include plugin_include(APP_PATH.'view/htm/mod_delete.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
@@ -91,10 +105,14 @@ if($action == 'top') {
 		
 		// hook mod_delete_start.php
 		
+		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			if(forum_access_mod($fid, $gid, 'allowdelete')) {
-				thread_delete($tid);
+				if(thread_delete($tid) === FALSE) {
+					$failed = TRUE;
+					continue;
+				}
 				// hook mod_delete_log_create_before.php
 				modlog_create_thread('delete', $thread);
 			}
@@ -102,7 +120,10 @@ if($action == 'top') {
 		
 		// hook mod_delete_end.php
 		
+		$failed AND message(-1, lang('delete_failed'));
 		message(0, lang('delete_completely'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 	
@@ -112,7 +133,7 @@ if($action == 'top') {
 		
 		include plugin_include(APP_PATH.'view/htm/mod_move.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
@@ -123,11 +144,15 @@ if($action == 'top') {
 		
 		// hook mod_move_start.php
 		
+		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			if(forum_access_mod($fid, $gid, 'allowmove')) {
 				if($fid == $newfid) continue;
-				thread_update($tid, array('fid'=>$newfid));
+				if(thread_update($tid, array('fid'=>$newfid)) === FALSE) {
+					$failed = TRUE;
+					continue;
+				}
 				// hook mod_move_log_create_before.php
 				modlog_create_thread('move', $thread);
 			}
@@ -138,8 +163,11 @@ if($action == 'top') {
 		
 		// hook mod_move_end.php
 		
+		$failed AND message(-1, lang('update_failed'));
 		message(0, lang('move_completely'));
 		
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 } elseif($action == 'deleteuser') {

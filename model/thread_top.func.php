@@ -8,12 +8,24 @@ function thread_top_change($tid, $top = 0) {
 	$thread = thread__read($tid);
 	if(empty($thread)) return FALSE;
 	$top = intval($top);
+	if(db_begin() === FALSE) return FALSE;
 	if($top == 0) {
 		$r = thread_top_delete($tid);
 	} else {
 		$r = db_replace('thread_top', array('fid'=>$thread['fid'], 'tid'=>$thread['tid'], 'top'=>$top));
 	}
-	if($top != $thread['top']) thread__update($tid, array('top'=>$top));
+	if($r === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
+	if($top != $thread['top'] && thread__update($tid, array('top'=>$top)) === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		return FALSE;
+	}
 	// hook model_thread_top_change_end.php
 	return $r;
 }

@@ -161,7 +161,11 @@ function xn_parse_str($string, &$result) {
  * URL format: http://www.domain.com/demo/user-login.htm&a=b&c=d
  */
 function xn_url_parse($request_url) {
-	$request_url = str_replace('/?', '/', (string)$request_url);
+	$request_url = (string)$request_url;
+	$pos = strpos($request_url, '?');
+	if($pos !== FALSE && $pos > 0 && $request_url[$pos - 1] === '/') {
+		$request_url = substr($request_url, 0, $pos).substr($request_url, $pos + 1);
+	}
 	$arr = parse_url($request_url);
 	$arr === FALSE AND $arr = array();
 	

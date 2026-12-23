@@ -58,7 +58,7 @@ if(empty($action) || $action == 'list') {
 		
 		include plugin_include(ADMIN_PATH."view/htm/user_create.htm");
 
-	} elseif ($method == 'POST') {
+	} elseif($method == 'POST') {
 
 		$email = param('email', '');
 		$username = param('username', '');
@@ -95,6 +95,8 @@ if(empty($action) || $action == 'list') {
 		
 		message(0, lang('create_successfully'));
 
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'update') {
@@ -172,6 +174,8 @@ if(empty($action) || $action == 'list') {
 		// hook admin_user_update_post_end.php
 		
 		message(0, lang('update_successfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'delete') {

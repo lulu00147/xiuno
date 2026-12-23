@@ -108,6 +108,17 @@ $f = $tmp.'atomic.txt';
 ck('原子写入', file_put_contents_atomic($f, 'hello') === 5 && file_get_contents($f) === 'hello');
 ck('json decode BOM', xn_json_decode("\xEF\xBB\xBF{\"a\":1}") === array('a'=>1));
 
+// 6b. 同步登录返回地址校验
+ck('同步登录允许跨域 http/https 地址', user_return_url_check('http://sub.example.com/path?x=1')
+	&& user_return_url_check('https://sub.example.com:8443/'));
+$bad_return_urls = array(
+	'', 'javascript:alert(1)', '//evil.com/x', 'http:///x', 'http://user@evil.com/',
+	'http://user:pass@evil.com/', "http://evil.com/\r\nX-Test: 1", 'http://evil.com/ x', 'http://evil.com\\@good.com',
+);
+foreach($bad_return_urls as $bad_url) {
+	ck('同步登录拒绝非法返回地址: '.str_replace(array("\r", "\n"), '', $bad_url), !user_return_url_check($bad_url));
+}
+
 // 7. Zip Slip 防护
 $zipfile = $tmp.'evil.zip';
 $z = new ZipArchive();

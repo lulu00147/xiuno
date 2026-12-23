@@ -48,6 +48,8 @@ if(empty($action)) {
 		// hook my_password_post_end.php
 		message(0, lang('password_modify_successfully'));
 		
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 
@@ -64,6 +66,7 @@ if(empty($action)) {
 	
 	$pagination = pagination(url('my-thread-{page}'), $totalnum, $page, $pagesize);
 	$threadlist = mythread_find_by_uid($uid, $page, $pagesize);
+	thread_list_access_filter($threadlist, $gid);
 	
 	// hook my_thread_end.php
 	
@@ -79,7 +82,7 @@ if(empty($action)) {
 		
 		include plugin_include(APP_PATH.'view/htm/my_avatar.htm');
 	
-	} else {
+	} elseif($method == 'POST') {
 		
 		// hook my_avatar_post_start.php
 		
@@ -111,12 +114,14 @@ if(empty($action)) {
 		// hook my_avatar_post_save_before.php
 		file_put_contents_atomic($path.$filename, $png) === FALSE AND message(-1, lang('write_to_file_failed'));
 		
-		user_update($uid, array('avatar'=>$time));
+		user_update($uid, array('avatar'=>$time)) === FALSE AND message(-1, lang('update_failed'));
 		
 		// hook my_avatar_post_end.php
 		
 		message(0, array('url'=>$url));
 		
+	} else {
+		message(-1, lang('method_error'));
 	}
 }
 

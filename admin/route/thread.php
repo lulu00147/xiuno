@@ -107,21 +107,32 @@ if(empty($action) || $action == 'list') {
 	$op = param(2);
 	!in_array($op, array('delete', 'close', 'open'), TRUE) AND message(-1, lang('unauthorized_access'));
 	$tids = array();
+	$failed = FALSE;
 	// hook admin_thread_operation_start.php
 	for($i = 0; $i < $pagesize; $i++) {
 		$tid = queue_pop($queueid);
 		if(!$tid) break;
 		if($op == 'delete') {
-			thread_delete($tid);
+			if(thread_delete($tid) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
 		} elseif($op == 'close') {
-			thread_update($tid, array('closed'=>1));
+			if(thread_update($tid, array('closed'=>1)) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
 		} elseif($op == 'open') {
-			thread_update($tid, array('closed'=>0));
+			if(thread_update($tid, array('closed'=>0)) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
 		}
 		// hook admin_thread_operation_for.php
 		$tids[] = $tid;
 	}
 	// hook admin_thread_operation_end.php
+	$failed AND message(-1, lang($op == 'delete' ? 'delete_failed' : 'update_failed'));
 	message(0, $tids);
 	
 // 操作

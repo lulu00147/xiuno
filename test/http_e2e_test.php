@@ -150,7 +150,11 @@ $errno = 0; $errstr = '';
 $r = http_request($probe.'?op=status&code=404', 'GET', '', '', 5, 1, $probe_opts);
 ck('http_request 非 2xx 返回 FALSE 并记录错误', $r === FALSE && $errno === -1 && str_contains($errstr, '404'));
 
-// 1. 安装（安装入口不走前台 CSRF）；先验证失败路径错误信息已转义
+// 1. 安装（安装入口不走前台 CSRF）；先验证方法限制与失败路径错误信息已转义
+list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=env', array());
+ck('安装环境检测页拒绝 POST', $code === 200 && (str_contains($body, '方法错误') || str_contains($body, 'Method Error')));
+list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=license', array());
+ck('安装协议页拒绝 POST', $code === 200 && (str_contains($body, '方法错误') || str_contains($body, 'Method Error')));
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(
 	'path' => './no<x>/xiuno.sqlite', 'adminemail' => 'admin@example.com',
 	'adminuser' => 'admin', 'adminpass' => 'Passw0rd!2026',

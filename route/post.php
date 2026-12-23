@@ -41,7 +41,7 @@ if($action == 'create') {
 
 		include plugin_include(APP_PATH.'view/htm/post.htm');
 		
-	} else {
+	} elseif($method == 'POST') {
 		
 		// hook post_post_start.php
 		
@@ -92,6 +92,8 @@ if($action == 'create') {
 			message(0, lang('create_post_sucessfully'));
 		}
 	
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 } elseif($action == 'update') {
@@ -134,7 +136,8 @@ if($action == 'create') {
 		
 		$attachlist = $imagelist = $filelist = array();
 		if($post['files']) {
-			list($attachlist, $imagelist, $filelist) = attach_find_by_pid($pid);
+			$attachinfo = attach_find_by_pid($pid);
+			if($attachinfo !== FALSE) list($attachlist, $imagelist, $filelist) = $attachinfo;
 		}
 		
 		// hook post_update_get_end.php
@@ -170,14 +173,30 @@ if($action == 'create') {
 				xn_strlen($subject) > 128 AND message('subject', lang('subject_max_length', array('max'=>128)));
 				$arr['subject'] = $subject;
 			}
-			$arr AND thread_update($tid, $arr) === FALSE AND message(-1, lang('update_thread_failed'));
+		}
+		if(db_begin() === FALSE) message(-1, lang('update_post_failed'));
+		if($arr && thread_update($tid, $arr) === FALSE) {
+			db_rollback();
+			attach_cache_clear();
+			message(-1, lang('update_thread_failed'));
 		}
 		$r = post_update($pid, array('doctype'=>$doctype, 'message'=>$message));
-		$r === FALSE AND message(-1, lang('update_post_failed'));
+		if($r === FALSE) {
+			db_rollback();
+			attach_cache_clear();
+			message(-1, lang('update_post_failed'));
+		}
+		if(db_commit() === FALSE) {
+			db_rollback();
+			attach_cache_clear();
+			message(-1, lang('update_post_failed'));
+		}
 		
 		// hook post_update_post_end.php
 		
 		message(0, lang('update_successfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 } elseif($action == 'delete') {

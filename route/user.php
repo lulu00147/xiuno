@@ -65,7 +65,7 @@ if(empty($action)) {
 
 		include plugin_include(APP_PATH.'view/htm/user_login.htm');
 
-	} else if($method == 'POST') {
+	} elseif($method == 'POST') {
 
 		// hook user_login_post_start.php
 
@@ -104,6 +104,8 @@ if(empty($action)) {
 
 		message(0, lang('user_login_successfully'));
 
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'create') {
@@ -122,7 +124,7 @@ if(empty($action)) {
 
 		include plugin_include(APP_PATH.'view/htm/user_create.htm');
 
-	} else if($method == 'POST') {
+	} elseif($method == 'POST') {
 
 		// hook user_create_post_start.php
 
@@ -170,6 +172,9 @@ if(empty($action)) {
 		// hook user_create_post_end.php
 
 		message(0, lang('user_create_sucessfully'), $extra);
+
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'logout') {
@@ -205,9 +210,9 @@ if(empty($action)) {
 	$_time = intval($_time);
 	($_time <= 0 || $time - $_time > 86400 || $_time > $time + 300) AND message(-1, lang('unauthorized_access'));
 	!hash_equals((string)$useragent, (string)$_useragent) AND message(-1, lang('authorized_get_failed'));
-	!preg_match('#^https?://#i', $return_url) AND message(-1, lang('unauthorized_access'));
+	!user_return_url_check($return_url) AND message(-1, lang('unauthorized_access'));
 
-	empty($_SESSION['return_url']) AND $_SESSION['return_url'] = $return_url;
+	$_SESSION['return_url'] = $return_url;
 	if(!$uid) {
 		http_location(url('user-login'));
 	} else {

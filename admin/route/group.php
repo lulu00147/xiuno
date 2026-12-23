@@ -51,10 +51,10 @@ if(empty($action) || $action == 'list') {
 			);
 			if(!isset($grouplist[$k])) {
 				// 添加 / add
-				group_create($arr);
+				group_create($arr) === FALSE AND message(-1, lang('create_failed'));
 			} else {
 				// 编辑 / edit
-				group_update($k, $arr);
+				group_update($k, $arr) === FALSE AND message(-1, lang('update_failed'));
 			}
 		}
 		
@@ -62,7 +62,7 @@ if(empty($action) || $action == 'list') {
 		$deletearr = array_diff_key($grouplist, $gidarr);
 		foreach($deletearr as $k=>$v) {
 			if(in_array($k, $system_group, TRUE)) continue;
-			group_delete($k);
+			group_delete($k) === FALSE AND message(-1, lang('delete_failed'));
 		}
 		
 		group_list_cache_delete();
@@ -70,6 +70,8 @@ if(empty($action) || $action == 'list') {
 		// hook admin_group_list_post_end.php
 		
 		message(0, lang('save_successfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'update') {
@@ -154,11 +156,13 @@ if(empty($action) || $action == 'list') {
 				'allowviewip'  => $allowviewip
 			);
 		}
-		group_update($_gid, $arr);
+		group_update($_gid, $arr) === FALSE AND message(-1, lang('update_failed'));
 		
 		// hook admin_group_update_post_end.php
 		
 		message(0, lang('edit_sucessfully'));	
+	} else {
+		message(-1, lang('method_error'));
 	}
 	
 }

@@ -53,13 +53,26 @@ function runtime_set($k, $v) {
 
 function runtime_save() {
 	// hook model_runtime_save_start.php
-	global $runtime, $g_runtime_saved;
+	global $runtime, $g_runtime_saved, $db;
 	if(!is_array($runtime) || $runtime === $g_runtime_saved) return;
+	if(is_object($db) && !empty($db->tx_depth)) return;
 	
 	$r = cache_set('runtime', $runtime);
 	$r !== FALSE AND $g_runtime_saved = $runtime;
 	
 	// hook model_runtime_save_end.php
+}
+
+// 保存 runtime 内存与已落库快照，供事务回滚时恢复
+function runtime_snapshot() {
+	global $runtime, $g_runtime_saved;
+	return array($runtime, $g_runtime_saved);
+}
+
+function runtime_restore($snapshot) {
+	global $runtime, $g_runtime_saved;
+	$runtime = $snapshot[0];
+	$g_runtime_saved = $snapshot[1];
 }
 
 register_shutdown_function('runtime_save');

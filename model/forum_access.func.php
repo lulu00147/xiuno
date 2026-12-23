@@ -56,15 +56,17 @@ function forum_access_replace($fid, $gid, $arr) {
 function forum_access_padding($gid, $fill = FALSE) {
 	// hook model_forum_access_padding_start.php
 	$forumlist = forum_list_cache();
+	$ok = TRUE;
 	foreach($forumlist as $fid=>$forum) {
 		if(!$forum['accesson']) continue;
 		if($fill) {
-			empty(forum_access__read($fid, $gid)) AND forum_access_create(array('fid'=>$fid, 'gid'=>$gid));
+			if(empty(forum_access__read($fid, $gid)) && forum_access_create(array('fid'=>$fid, 'gid'=>$gid)) === FALSE) $ok = FALSE;
 		} else {
-			forum_access_delete($fid, $gid);
+			if(forum_access_delete($fid, $gid) === FALSE) $ok = FALSE;
 		}
 	}
 	// hook model_forum_access_padding_end.php
+	return $ok;
 }
 
 function forum_access_delete($fid, $gid) {

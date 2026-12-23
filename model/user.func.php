@@ -164,35 +164,58 @@ function user_delete($uid) {
 	
 	$user = user_read($uid);
 	if(empty($user)) return NULL;
+	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
+	$ok = TRUE;
 	
 	// 分批清理主题帖，防止删除失败导致死循环
-	while(TRUE) {
-		$threadlist = mythread_find_by_uid($uid, 1, 500);
-		if(empty($threadlist)) break;
-		$deleted = 0;
-		foreach($threadlist as $thread) {
-			thread_delete($thread['tid']) !== FALSE AND $deleted++;
+	while($ok) {
+		$mythreadlist = mythread_find(array('uid'=>$uid), array(), 1, 500);
+		if($mythreadlist === FALSE) {
+			$ok = FALSE;
+			break;
 		}
-		if($deleted === 0) break;
+		if(empty($mythreadlist)) break;
+		foreach($mythreadlist as $row) {
+			if(thread_delete($row['tid']) === FALSE || mythread_delete($uid, $row['tid']) === FALSE) {
+				$ok = FALSE;
+				break 2;
+			}
+		}
+		if(count($mythreadlist) < 500) break;
 	}
 	
 	// 清理回帖
-	post_delete_by_uid($uid);
+	if($ok && post_delete_by_uid($uid) === FALSE) $ok = FALSE;
 	
 	// 清理附件
-	attach_delete_by_uid($uid);
+	if($ok && attach_delete_by_uid($uid) === FALSE) $ok = FALSE;
+	
+	$r = FALSE;
+	if($ok) {
+		$r = user__delete($uid);
+		if($r === FALSE) $ok = FALSE;
+	}
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	
+	// 全站统计
+	runtime_set('users-', 1);
+	if(db_commit() === FALSE) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
 	
 	// 删除头像
 	$user['avatar_path'] AND xn_unlink($user['avatar_path']);
-	
-	$r = user__delete($uid);
-	
-	if($r !== FALSE) {
-		($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
-		
-		// 全站统计
-		runtime_set('users-', 1);
-	}
+	($conf['cache']['type'] ?? '') !== 'db' AND cache_delete("user-$uid");
+	runtime_save();
 	
 	// hook model_user_delete_end.php
 	return $r;
@@ -305,8 +328,7 @@ function user_update_group($uid) {
 		// hook model_user_update_group_policy_start.php
 		if($n >= $group['creditsfrom'] && $n <= $group['creditsto']) {
 			if($user['gid'] != $group['gid']) {
-				user_update($uid, array('gid'=>$group['gid']));
-				return TRUE;
+				return user_update($uid, array('gid'=>$group['gid'])) !== FALSE;
 			}
 		}
 	}
@@ -425,6 +447,15 @@ function user_token_gen($uid) {
 	return $token;
 }
 
+
+// 同步登录返回地址：仅允许 http(s)，拒绝含凭证或空白/控制字符的地址
+function user_return_url_check($url) {
+	$url = (string)$url;
+	$p = parse_url($url);
+	if($p === FALSE || empty($p['scheme']) || empty($p['host']) || !in_array(strtolower($p['scheme']), array('http', 'https'), TRUE)) return FALSE;
+	if(isset($p['user']) || isset($p['pass']) || preg_match('/[\x00-\x20\\\\]/', $url)) return FALSE;
+	return TRUE;
+}
 
 // 前台登录验证
 function user_login_check() {

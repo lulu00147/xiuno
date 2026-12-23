@@ -76,6 +76,16 @@ function param_base64($key, $len = 0) {
 	return $s;
 }
 
+// 规范化入口脚本形式的 REQUEST_URI，仅处理第一个 ?，保留查询串内容
+function request_uri_normalize($uri) {
+	$uri = (string)$uri;
+	$pos = strpos($uri, '?');
+	if($pos === FALSE) return $uri;
+	$path = substr($uri, 0, $pos);
+	if(!str_ends_with($path, '/index.php')) return $uri;
+	return substr($path, 0, -10).'/'.substr($uri, $pos + 1);
+}
+
 // 当前请求是否走 HTTPS（含可信代理声明的协议）
 function request_is_https(): bool {
 	$https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;

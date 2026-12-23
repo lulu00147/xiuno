@@ -22,6 +22,7 @@ $conf = array(
 include $root.'/xiunophp/xiunophp.php';
 
 include $root.'/model/misc.func.php';
+include $root.'/model/form.func.php';
 include $root.'/install/install.func.php';
 include $root.'/model/user.func.php';
 
@@ -241,6 +242,20 @@ include $root.'/model/mythread.func.php';
 include $root.'/model/attach.func.php';
 include $root.'/model/forum.func.php';
 include $root.'/model/session.func.php';
+
+$attach_pid = 777777;
+db_insert('attach', array('tid'=>0, 'pid'=>$attach_pid, 'uid'=>1, 'filename'=>'cache-test.png', 'isimage'=>1));
+attach_cache_clear();
+$saved_db = $_SERVER['db'];
+$_SERVER['db'] = NULL;
+$failed = attach_find_by_pid($attach_pid);
+$_SERVER['db'] = $saved_db;
+$cached = attach_find_by_pid($attach_pid);
+ck('attach_find_by_pid 查询失败不缓存空结果', $failed === FALSE && is_array($cached) && count($cached[0]) === 1);
+$miss_attach = db_insert('attach', array('tid'=>0, 'pid'=>0, 'uid'=>1, 'filename'=>'delete-test.png', 'isimage'=>0));
+$db->exec("CREATE TRIGGER xn_block_attach_delete BEFORE DELETE ON bbs_attach WHEN OLD.aid = $miss_attach BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+ck('attach_delete 失败回滚保留记录', attach_delete($miss_attach) === FALSE && db_find_one('attach', array('aid'=>$miss_attach)) !== NULL);
+$db->exec('DROP TRIGGER xn_block_attach_delete');
 
 $runtime = array('users'=>10, 'todayusers'=>0);
 $newuid = user_create(array('gid'=>101, 'email'=>'stats@example.com', 'username'=>'statsuser', 'password'=>user_password_hash('x')));

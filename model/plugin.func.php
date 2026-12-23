@@ -65,8 +65,14 @@ function plugin_enable($dir) {
 // 清空插件编译缓存；仅删除 tmp 下的 .php 编译产物，保留 lock_*.lock 等运行期文件
 function plugin_clear_tmp_dir() {
 	global $conf;
+	$ok = TRUE;
 	$files = glob($conf['tmp_path'].'*.php');
-	if(is_array($files)) foreach($files as $file) xn_unlink($file);
+	if(is_array($files)) {
+		foreach($files as $file) {
+			is_file($file) AND xn_unlink($file) === FALSE AND $ok = FALSE;
+		}
+	}
+	return $ok;
 }
 
 // 插件目录的类型后缀（形如 _type），无下划线返回空串

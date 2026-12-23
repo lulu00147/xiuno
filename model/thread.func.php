@@ -67,9 +67,11 @@ function thread_create($arr, &$pid) {
 	// hook model_thread_create_start.php
 	
 	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
 	$pid = post__create($post, $gid);
 	if(!$pid) {
 		db_rollback();
+		runtime_restore($snapshot);
 		return FALSE;
 	}
 	
@@ -90,38 +92,47 @@ function thread_create($arr, &$pid) {
 	$tid = thread__create($thread);
 	if(!$tid) {
 		db_rollback();
+		runtime_restore($snapshot);
 		return FALSE;
 	}
 	// 板块总数+1, 用户发帖+1
+	$ok = TRUE;
 	
 	// 更新统计数据
-	$uid AND user__update($uid, array('threads+'=>1));
-	$uid AND user_update_group($uid);
-	forum__update($fid, array('threads+'=>1, 'todaythreads+'=>1));
+	if($uid && user__update($uid, array('threads+'=>1)) === FALSE) $ok = FALSE;
+	if($ok && $uid) user_update_group($uid);
+	if($ok && forum__update($fid, array('threads+'=>1, 'todaythreads+'=>1)) === FALSE) $ok = FALSE;
 	
 	// 关联
-	post__update($pid, array('tid'=>$tid));
+	if($ok && post__update($pid, array('tid'=>$tid)) === FALSE) $ok = FALSE;
 
 	// 我参与的发帖
-	$uid AND mythread_create($uid, $tid);
+	if($ok && $uid && mythread_create($uid, $tid) === FALSE) $ok = FALSE;
 	
 	// 关联附件
-	attach_assoc_post($pid);
+	if($ok && attach_assoc_post($pid) === FALSE) $ok = FALSE;
+	
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
 	
 	// 全站发帖数
 	runtime_set('threads+', 1);
 	runtime_set('todaythreads+', 1);
 	
-	// 更新板块信息。
-	forum_list_cache_delete();
-	
-	// runtime 缓存随事务一起提交，避免请求结束时再开一次写事务
-	runtime_save();
-	
 	if(db_commit() === FALSE) {
 		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
 		return FALSE;
 	}
+	
+	// 更新板块信息。
+	forum_list_cache_delete();
+	runtime_save();
 	
 	// hook model_thread_create_end.php
 	
@@ -136,25 +147,50 @@ function thread_update($tid, $arr) {
 	
 	// hook model_thread_update_start.php
 	
+	$move = isset($arr['fid']) && $arr['fid'] != $thread['fid'];
+	if($move && db_begin() === FALSE) return FALSE;
+	
 	// 更改 fid, 移动主题，相关资源也需要更新
-	if(isset($arr['fid']) && $arr['fid'] != $thread['fid']) {
-		forum__update($arr['fid'], array('threads+'=>1));
-		forum__update($thread['fid'], array('threads-'=>1));
+	if($move) {
+		$newfid = $arr['fid'];
+		if(forum__update($newfid, array('threads+'=>1)) === FALSE ||
+			forum__update($thread['fid'], array('threads-'=>1)) === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 		// 移动当天主题时同步当天统计
 		if($thread['create_date'] >= strtotime('today', $time)) {
-			forum__update($arr['fid'], array('todaythreads+'=>1));
+			if(forum__update($newfid, array('todaythreads+'=>1)) === FALSE) {
+				db_rollback();
+				return FALSE;
+			}
 			$forum = forum__read($thread['fid']);
 			if(!empty($forum) && !empty($forum['todaythreads'])) {
-				forum__update($thread['fid'], array('todaythreads-'=>1));
+				if(forum__update($thread['fid'], array('todaythreads-'=>1)) === FALSE) {
+					db_rollback();
+					return FALSE;
+				}
 			}
 		}
-		thread_top_update_by_tid($tid, $arr['fid']);
-		forum_list_cache_delete();
+		if(thread_top_update_by_tid($tid, $newfid) === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
 	}
 	
-	if(!$arr) return TRUE;
+	$r = $arr ? thread__update($tid, $arr) : TRUE;
+	if($r === FALSE) {
+		$move AND db_rollback();
+		return FALSE;
+	}
 	
-	$r = thread__update($tid, $arr);
+	if($move) {
+		if(db_commit() === FALSE) {
+			db_rollback();
+			return FALSE;
+		}
+		forum_list_cache_delete();
+	}
 	
 	// hook model_thread_update_end.php
 	return $r;
@@ -202,37 +238,60 @@ function thread_delete($tid) {
 	
 	// hook model_thread_delete_start.php
 	
+	if(db_begin() === FALSE) return FALSE;
+	$snapshot = runtime_snapshot();
+	$ok = TRUE;
+	
 	// 删除所有回帖，同时更新 posts 统计数
-	post_delete_by_tid($tid);
+	if(post_delete_by_tid($tid) === FALSE) $ok = FALSE;
 	
 	// 删除我的主题
-	$uid AND mythread_delete($uid, $tid);
+	if($ok && $uid && mythread_delete($uid, $tid) === FALSE) $ok = FALSE;
 	
 	// 删除置顶记录
-	thread_top_delete($tid);
+	if($ok && thread_top_delete($tid) === FALSE) $ok = FALSE;
+	
+	$r = FALSE;
+	if($ok) {
+		$r = thread__delete($tid);
+		if($r === FALSE) $ok = FALSE;
+	}
+	
+	// 更新统计
+	if($ok) {
+		$update = array('threads-'=>1);
+		// 删除当天主题时同步当天统计
+		if($thread['create_date'] >= strtotime('today', $time)) {
+			$todaythreads = runtime_get('todaythreads');
+			$todaythreads > 0 AND runtime_set('todaythreads-', 1);
+			$forum = forum__read($fid);
+			if(!empty($forum) && !empty($forum['todaythreads'])) {
+				$update['todaythreads-'] = 1;
+			}
+		}
+		if(forum__update($fid, $update) === FALSE) $ok = FALSE;
+		if($ok && $uid && user__update($uid, array('threads-'=>1)) === FALSE) $ok = FALSE;
+		
+		// 全站统计
+		if($ok) runtime_set('threads-', 1);
+	}
+	
+	if(!$ok) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
+	if(db_commit() === FALSE) {
+		db_rollback();
+		runtime_restore($snapshot);
+		attach_cache_clear();
+		return FALSE;
+	}
 	
 	// 清除相关缓存
 	forum_list_cache_delete();
-	
-	$r = thread__delete($tid);
-	if($r === FALSE) return FALSE;
-	
-	// 更新统计
-	$update = array('threads-'=>1);
-	// 删除当天主题时同步当天统计
-	if($thread['create_date'] >= strtotime('today', $time)) {
-		$todaythreads = runtime_get('todaythreads');
-		$todaythreads > 0 AND runtime_set('todaythreads-', 1);
-		$forum = forum__read($fid);
-		if(!empty($forum) && !empty($forum['todaythreads'])) {
-			$update['todaythreads-'] = 1;
-		}
-	}
-	forum__update($fid, $update);
-	$uid AND user__update($uid, array('threads-'=>1));
-	
-	// 全站统计
-	runtime_set('threads-', 1);
+	runtime_save();
 	
 	// hook model_thread_delete_end.php
 	

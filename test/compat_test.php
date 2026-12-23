@@ -295,6 +295,17 @@ $installSrc = file_get_contents($root.'/install/index.php');
 ck('安装失败不残留已安装配置', str_contains($installSrc, "xn_unlink(\$conffile);")
 	&& str_contains($installSrc, "xn_unlink(file_backname(\$conffile));")
 	&& strpos($installSrc, 'forum_update(1,') < strpos($installSrc, "copy(APP_PATH.'conf/conf.default.php', \$conffile)"));
+ck('安装初始化写入失败返回错误', str_contains($installSrc, "group_update(\$gid, array('name'=>lang('group_'.\$gid))) === FALSE AND message(-1, lang('install_failed'));")
+	&& str_contains($installSrc, "'brief'=>lang('default_forum_brief'))) === FALSE AND message(-1, lang('install_failed'));")
+	&& str_contains($installSrc, "(!is_dir(\$dir) && !xn_mkdir(\$dir, 0777)) AND message(-1, lang('directory_create_failed'));")
+	&& !str_contains(file_get_contents($root.'/install/install.func.php'), 'htmlspecialchars('));
+ck('安装与后台路由拒绝未知方法', substr_count($installSrc, "message(-1, lang('method_error'))") === 4
+	&& substr_count(file_get_contents($root.'/admin/route/user.php'), "message(-1, lang('method_error'))") === 3
+	&& substr_count(file_get_contents($root.'/admin/route/index.php'), "message(-1, lang('method_error'))") === 2
+	&& substr_count(file_get_contents($root.'/route/user.php'), "message(-1, lang('method_error'))") === 3);
+ck('同步登录返回地址校验并覆盖会话', str_contains(file_get_contents($root.'/route/user.php'), "!user_return_url_check(\$return_url) AND message(-1, lang('unauthorized_access'));")
+	&& str_contains(file_get_contents($root.'/route/user.php'), "\$_SESSION['return_url'] = \$return_url;")
+	&& str_contains(file_get_contents($root.'/model/user.func.php'), 'function user_return_url_check($url)'));
 ck('后台列表缺省字段有默认值', str_contains($adminForumRoute, "array_value(\$namearr, \$k, '')")
 	&& str_contains($adminForumRoute, "intval(array_value(\$rankarr, \$k, 0))")
 	&& str_contains($adminGroupRoute, "intval(array_value(\$creditsfromarr, \$k, 0))")

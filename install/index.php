@@ -44,18 +44,19 @@ if(empty($action)) {
 		$input['lang'] = form_select('lang', array('zh-cn'=>'简体中文', 'en-us'=>'English'), $conf['lang']);
 
 		include INSTALL_PATH."view/htm/index.htm";
-	} else {
+	} elseif($method == 'POST') {
 		$_lang = param('lang');
 		!in_array($_lang, array('zh-cn', 'en-us')) AND $_lang = 'zh-cn';
 		cookie_set('lang', $_lang, $time + 86400);
 
 		http_location('index.php?action=license');
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'license') {
 
-
-	// 设置到 cookie
+	$method != 'GET' AND message(-1, lang('method_error'));
 
 	include INSTALL_PATH."view/htm/license.htm";
 
@@ -66,6 +67,8 @@ if(empty($action)) {
 		$env = $write = array();
 		install_get_env($env, $write);
 		include INSTALL_PATH."view/htm/env.htm";
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'db') {
@@ -79,7 +82,7 @@ if(empty($action)) {
 
 		include INSTALL_PATH."view/htm/db.htm";
 
-	} else {
+	} elseif($method == 'POST') {
 
 		$adminemail = param('adminemail', '');
 		$adminuser = param('adminuser', '');
@@ -116,22 +119,16 @@ if(empty($action)) {
 		db_update('user', array('uid'=>1), $update) === FALSE AND message(-1, lang('install_failed'));
 
 		// 处理语言包
-		group_update(0, array('name'=>lang('group_0')));
-		group_update(1, array('name'=>lang('group_1')));
-		group_update(2, array('name'=>lang('group_2')));
-		group_update(4, array('name'=>lang('group_4')));
-		group_update(5, array('name'=>lang('group_5')));
-		group_update(6, array('name'=>lang('group_6')));
-		group_update(7, array('name'=>lang('group_7')));
-		group_update(101, array('name'=>lang('group_101')));
+		foreach(array(0, 1, 2, 4, 5, 6, 7, 101) as $gid) {
+			group_update($gid, array('name'=>lang('group_'.$gid))) === FALSE AND message(-1, lang('install_failed'));
+		}
 
-		forum_update(1, array('name'=>lang('default_forum_name'), 'brief'=>lang('default_forum_brief')));
+		forum_update(1, array('name'=>lang('default_forum_name'), 'brief'=>lang('default_forum_brief'))) === FALSE AND message(-1, lang('install_failed'));
 
-		xn_mkdir(APP_PATH.'upload', 0777);
-		xn_mkdir(APP_PATH.'upload/tmp', 0777);
-		xn_mkdir(APP_PATH.'upload/attach', 0777);
-		xn_mkdir(APP_PATH.'upload/avatar', 0777);
-		xn_mkdir(APP_PATH.'upload/forum', 0777);
+		foreach(array('upload', 'upload/tmp', 'upload/attach', 'upload/avatar', 'upload/forum') as $dir) {
+			$dir = APP_PATH.$dir;
+			(!is_dir($dir) && !xn_mkdir($dir, 0777)) AND message(-1, lang('directory_create_failed'));
+		}
 
 		// 最后写入配置
 		$conffile = APP_PATH.'conf/conf.php';
@@ -148,6 +145,8 @@ if(empty($action)) {
 		}
 
 		message(0, jump(lang('conguralation_installed'), '../'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 }
 

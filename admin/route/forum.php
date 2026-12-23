@@ -52,10 +52,10 @@ if(empty($action) || $action == 'list') {
 			
 			if(!isset($forumlist[$k])) {
 				// hook admin_forum_list_add_before.php
-				forum_create($arr);
+				forum_create($arr) === FALSE AND message(-1, lang('create_failed'));
 			} else {
 				// hook admin_forum_list_update_before.php
-				forum_update($k, $arr);
+				forum_update($k, $arr) === FALSE AND message(-1, lang('update_failed'));
 			}
 			// icon
 			if(!empty($iconarr[$k]) && extension_loaded('gd')) {
@@ -71,7 +71,10 @@ if(empty($action) || $action == 'list') {
 						$iconfile = $conf['upload_path'].'forum/'.intval($k).'.png';
 						$icondir = $conf['upload_path'].'forum/';
 						!is_dir($icondir) AND xn_mkdir($icondir, 0777, TRUE);
-						$png !== '' AND file_put_contents_atomic($iconfile, $png) !== FALSE AND forum_update($k, array('icon'=>$time));
+						!is_dir($icondir) AND message(-1, lang('directory_create_failed'));
+						if($png === '') message(-1, lang('write_to_file_failed'));
+						file_put_contents_atomic($iconfile, $png) === FALSE AND message(-1, lang('write_to_file_failed'));
+						forum_update($k, array('icon'=>$time)) === FALSE AND message(-1, lang('update_failed'));
 					}
 				}
 			}
@@ -84,7 +87,7 @@ if(empty($action) || $action == 'list') {
 		foreach($deletearr as $k=>$v) {
 			if(in_array($k, $system_forum, TRUE)) continue;
 			// hook admin_forum_list_delete_before.php
-			forum_delete($k);
+			forum_delete($k) === FALSE AND message(-1, lang('delete_failed'));
 			// hook admin_forum_list_delete_end.php
 		}
 		
@@ -95,6 +98,8 @@ if(empty($action) || $action == 'list') {
 		
 		
 		message(0, lang('save_successfully'));
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 } elseif($action == 'update') {
@@ -157,35 +162,44 @@ if(empty($action) || $action == 'list') {
 
 		// hook admin_forum_update_post_before.php
 		
-		forum_update($_fid, $arr);
-		
-		if($accesson) {
-			$allowread = param('allowread', array(0));
-			$allowthread = param('allowthread', array(0));
-			$allowpost = param('allowpost', array(0));
-			$allowattach = param('allowattach', array(0));
-			$allowdown = param('allowdown', array(0));
-			foreach($grouplist as $_gid=>$v) {
-				$access = array (
-					'allowread'=>array_value($allowread, $_gid, 0),
-					'allowthread'=>array_value($allowthread, $_gid, 0),
-					'allowpost'=>array_value($allowpost, $_gid, 0),
-					'allowattach'=>array_value($allowattach, $_gid, 0),
-					'allowdown'=>array_value($allowdown, $_gid, 0),
-				);
-				forum_access_replace($_fid, $_gid, $access);
+		db_begin() === FALSE AND message(-1, lang('update_failed'));
+		$ok = forum_update($_fid, $arr) !== FALSE;
+		if($ok) {
+			if($accesson) {
+				$allowread = param('allowread', array(0));
+				$allowthread = param('allowthread', array(0));
+				$allowpost = param('allowpost', array(0));
+				$allowattach = param('allowattach', array(0));
+				$allowdown = param('allowdown', array(0));
+				foreach($grouplist as $_gid=>$v) {
+					$access = array (
+						'allowread'=>array_value($allowread, $_gid, 0),
+						'allowthread'=>array_value($allowthread, $_gid, 0),
+						'allowpost'=>array_value($allowpost, $_gid, 0),
+						'allowattach'=>array_value($allowattach, $_gid, 0),
+						'allowdown'=>array_value($allowdown, $_gid, 0),
+					);
+					if(forum_access_replace($_fid, $_gid, $access) === FALSE) {
+						$ok = FALSE;
+						break;
+					}
+				}
+			} else {
+				$ok = forum_access_delete_by_fid($_fid) !== FALSE;
 			}
-		} else {
-			forum_access_delete_by_fid($_fid);
 		}
-		
-		
+		if(!$ok || db_commit() === FALSE) {
+			db_rollback();
+			message(-1, lang('update_failed'));
+		}
 		
 		// hook admin_forum_update_post_end.php
 		
 		forum_list_cache_delete();
 		
 		message(0, lang('edit_sucessfully'));	
+	} else {
+		message(-1, lang('method_error'));
 	}
 
 
@@ -204,7 +218,7 @@ if(empty($action) || $action == 'list') {
 	$n = thread_count(array('fid'=>$_fid));
 	$n AND message(-1, lang('forum_delete_thread_before_delete_forum'));
 
-	forum_delete($_fid);
+	forum_delete($_fid) === FALSE AND message(-1, lang('delete_failed'));
 	
 	forum_list_cache_delete();
 	
