@@ -25,7 +25,7 @@ if(empty($action) || $action == 'list') {
 	
 	if($keyword !== '') {
 		!in_array($srchtype, $allowtype) AND $srchtype = 'uid';
-		$cond[$srchtype] = $srchtype == 'create_ip' ? sprintf('%u', ip2long($keyword)) : $keyword; 
+		$cond[$srchtype] = $srchtype == 'create_ip' ? (ip_valid($keyword) ? intval(sprintf('%u', ip2long($keyword))) : -1) : $keyword; 
 	}
 
 	// hook admin_user_list_cond_after.php

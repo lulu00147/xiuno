@@ -123,7 +123,8 @@ function post_update($pid, $arr) {
 	if(empty($post)) return FALSE;
 	// hook model_post_update_start.php
 
-	
+	// 未显式传入引用 pid 时沿用原值，编辑后仍生成引用块
+	!isset($arr['quotepid']) AND $arr['quotepid'] = intval($post['quotepid'] ?? 0);
 	post_message_fmt($arr, $gid);
 	
 	// hook model_post_create_post__create_before.php

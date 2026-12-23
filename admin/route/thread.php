@@ -77,9 +77,10 @@ if(empty($action) || $action == 'list') {
 	$threadlist = thread_find_by_fid($fid, $page, $pagesize);
 	
 	$tids = array();
+	$seen = array();
 	// 查找到的数据存到 cache，并且返回
 	foreach($threadlist as $thread) {
-		
+		if(isset($seen[$thread['tid']])) continue;
 		if($cond['fid'] && $thread['fid'] != $cond['fid']) continue; 
 		if($cond['create_date_start'] && $thread['create_date'] < $cond['create_date_start']) continue; 
 		if($cond['create_date_end'] && $thread['create_date'] > $cond['create_date_end']) continue; 
@@ -89,6 +90,7 @@ if(empty($action) || $action == 'list') {
 		
 		// hook admin_thread_scan_for.php
 		
+		$seen[$thread['tid']] = TRUE;
 		$tids[] = $thread['tid'];
 		queue_push($queueid, $thread['tid'], 86400);
 	}

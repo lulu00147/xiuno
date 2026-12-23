@@ -223,6 +223,10 @@ jform.on('submit', function() {
 			resize_table();
 			jsubmit.button('reset');
 			$('#message').val('');
+			// 清理引用状态，避免下一次快速回复沿用旧引用
+			$('.postlist .post').removeClass('quote');
+			jform.find('input[name="quotepid"]').val(0);
+			$('#advanced_reply').attr('href', xn.url('post-create-' + <?php echo intval($tid);?>));
 			
 			// 楼层 +1
 			var jfloor = $('#newfloor');
@@ -256,8 +260,8 @@ function resize_image() {
 			var img_width = this.org_width;
 			var img_height = this.org_height;
 			if(!img_width) {
-				img_width = jimg.attr('width');
-				img_height = jimg.attr('height');
+				img_width = jimg.attr('width') || (this.tagName == 'IMG' ? (this.naturalWidth || this.width) : this.width) || 0;
+				img_height = jimg.attr('height') || (this.tagName == 'IMG' ? (this.naturalHeight || this.height) : this.height) || 0;
 				this.org_width = img_width;
 				this.org_height = img_height;
 			}

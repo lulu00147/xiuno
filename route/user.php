@@ -92,6 +92,9 @@ if(empty($action)) {
 		// 全局变量 $uid 会在结束后，在函数 register_shutdown_function() 中存入 session (文件: model/session.func.php)
 		// global variable $uid will save to session in register_shutdown_function() (file: model/session.func.php)
 		$uid = $_user['uid'];
+		$user = $_user;
+		$gid = intval($user['gid']);
+		$group = $grouplist[$gid] ?? $grouplist[0];
 
 		sess_regenerate();
 		$_SESSION['uid'] = $uid;
@@ -161,6 +164,8 @@ if(empty($action)) {
 		$uid = user_create($_user);
 		$uid === FALSE AND message('email', lang('user_create_failed'));
 		$user = user_read($uid);
+		$gid = intval($user['gid']);
+		$group = $grouplist[$gid] ?? $grouplist[0];
 
 		// 更新 session
 		sess_regenerate();
@@ -183,6 +188,9 @@ if(empty($action)) {
 
 	$method != 'POST' AND message(-1, lang('method_error'));
 	$uid = 0;
+	$user = array();
+	$gid = 0;
+	$group = $grouplist[0] ?? array();
 	$_SESSION['uid'] = 0;
 	sess_regenerate();
 	user_token_clear();

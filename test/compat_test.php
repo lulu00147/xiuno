@@ -400,5 +400,27 @@ ck('插件图标地址交由 admin_asset_url 统一补全', str_contains($plugin
 	&& str_contains(file_get_contents($root.'/admin/view/htm/plugin_list.htm'), "admin_asset_url(\$plugin['icon_url'])")
 	&& str_contains(file_get_contents($root.'/admin/view/htm/plugin_read.htm'), "admin_asset_url(\$plugin['icon_url'])"));
 ck('用户主页删除按钮仅对可删除用户展示', str_contains(file_get_contents($root.'/view/htm/user.htm'), "\$_user['gid'] >= 6"));
+$postModel = file_get_contents($root.'/model/post.func.php');
+ck('编辑回复默认沿用原引用 pid', str_contains($postModel, "!isset(\$arr['quotepid']) AND \$arr['quotepid'] = intval(\$post['quotepid'] ?? 0);"));
+$threadTpl = file_get_contents($root.'/view/htm/thread.htm');
+ck('快速回复成功后清理引用状态', str_contains($threadTpl, "$('.postlist .post').removeClass('quote');")
+	&& str_contains($threadTpl, 'jform.find(\'input[name="quotepid"]\').val(0);')
+	&& str_contains($threadTpl, "xn.url('post-create-' + <?php echo intval(\$tid);?>)"));
+ck('图片自适应使用自然尺寸兜底', str_contains($threadTpl, 'this.naturalWidth || this.width'));
+$resetpwSrc = file_get_contents($root.'/tool/resetpw.php');
+ck('重置密码工具校验密码强度与写入结果', str_contains($resetpwSrc, 'is_password($password, $err)')
+	&& str_contains($resetpwSrc, "if(\$r === FALSE) exit("));
+ck('后台用户搜索非法 IP 不误命中', str_contains($adminUserRoute, "ip_valid(\$keyword) ? intval(sprintf('%u', ip2long(\$keyword))) : -1"));
+$adminThreadSrc = file_get_contents($root.'/admin/route/thread.php');
+ck('后台主题扫描结果按 tid 去重', str_contains($adminThreadSrc, 'if(isset($seen[$thread[\'tid\']])) continue;')
+	&& str_contains($adminThreadSrc, "\$seen[\$thread['tid']] = TRUE;"));
+ck('上传读取文件失败回调', str_contains(file_get_contents($root.'/view/js/xiuno.js'), "complete_callback(-1, '文件读取失败')"));
+$userRouteSrc = file_get_contents($root.'/route/user.php');
+ck('登录注册退出同步全局用户与分组', str_contains($userRouteSrc, "\$user = \$_user;")
+	&& str_contains($userRouteSrc, "\$group = \$grouplist[\$gid] ?? \$grouplist[0];")
+	&& str_contains($userRouteSrc, "\$gid = 0;"));
+
+ck('版主弹窗单选必选', str_contains(file_get_contents($root.'/view/htm/mod_top.htm'), 'name="top" value="0" required="required"')
+	&& str_contains(file_get_contents($root.'/view/htm/mod_close.htm'), 'name="close" value="1" required="required"'));
 
 test_finish();

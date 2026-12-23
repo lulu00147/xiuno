@@ -316,6 +316,14 @@ $db->exec('DROP TRIGGER xn_block_session_insert');
 sess_new('sid_ok_test');
 ck('sess_new 成功记录会话', ($g_session['sid'] ?? '') === 'sid_ok_test' && (int)db_count('session', array('sid'=>'sid_ok_test')) === 1);
 
+$qtid = db_insert('thread', array('fid'=>1, 'uid'=>1, 'subject'=>'quote-test', 'create_date'=>$_SERVER['time'], 'last_date'=>$_SERVER['time']));
+$qpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>1, 'create_date'=>$_SERVER['time'], 'message'=>'quoted body', 'message_fmt'=>'quoted body', 'files'=>0, 'images'=>0));
+$rpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'quotepid'=>$qpid, 'message'=>'reply', 'message_fmt'=>'', 'files'=>0, 'images'=>0));
+$gid = 1;
+$qup = post_update($rpid, array('doctype'=>0, 'message'=>'reply-new'));
+$qrow = db_find_one('post', array('pid'=>$rpid));
+ck('编辑回复保留引用并重建引用块', $qup !== FALSE && str_contains($qrow['message_fmt'], '<blockquote') && str_contains($qrow['message_fmt'], 'reply-new') && (int)$qrow['quotepid'] === $qpid);
+$gid = 0;
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

@@ -252,6 +252,9 @@ xn.upload_file = function(file, upload_url, postdata, complete_callback, progres
 	reader.onload = function() {
 		upload(this.result);
 	};
+	reader.onerror = function() {
+		if(complete_callback) complete_callback(-1, '文件读取失败');
+	};
 	reader.readAsDataURL(file);
 };
 
