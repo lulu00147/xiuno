@@ -137,7 +137,7 @@ if(empty($action) || $action == 'list') {
 		// hook admin_user_update_post_start.php
 		
 		$old = user_read($_uid);
-		empty($old) AND message('username', lang('uid_not_exists'));
+		empty($old) AND message(-1, lang('uid_not_exists'));
 		
 		empty($username) AND message('username', lang('please_input_username'));
 		!is_username($username, $err) AND message('username', $err);

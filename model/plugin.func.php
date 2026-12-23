@@ -120,7 +120,7 @@ function plugin_read_by_dir($dir) {
 		'installed'=>0, 'enable'=>0, 'hooks'=>array(), 'hooks_rank'=>array(), 'dependencies'=>array(),
 	);
 	$plugin += $defaults;
-	$plugin['icon_url'] = '../plugin/'.$dir.'/icon.png';
+	$plugin['icon_url'] = 'plugin/'.$dir.'/icon.png';
 	$plugin['setting_url'] = !empty($plugin['installed']) && is_file(APP_PATH."plugin/$dir/setting.php") ? "plugin-setting-$dir.htm" : '';
 	return $plugin;
 }

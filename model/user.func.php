@@ -282,7 +282,7 @@ function user_format(&$user) {
 	
 	$dir = substr(sprintf("%09d", $user['uid']), 0, 3);
 	// hook model_user_format_avatar_url_before.php
-	$user['avatar_url'] = $user['avatar'] ? $conf['upload_url']."avatar/$dir/$user[uid].png?".$user['avatar'] : 'view/img/avatar.png';
+	$user['avatar_url'] = $user['avatar'] ? $conf['upload_url']."avatar/$dir/$user[uid].png?".$user['avatar'] : ($conf['view_url'] ?? 'view/').'img/avatar.png';
 	$user['avatar_path'] = $user['avatar'] ? $conf['upload_path']."avatar/$dir/$user[uid].png" : '';
 
 	$user['online_status'] = 1;
@@ -295,12 +295,14 @@ function user_guest() {
 	// hook model_user_guest_start.php
 	
 	if($guest) return $guest; // 返回引用，节省内存。
+	$conf = _SERVER('conf');
+	$view_url = is_array($conf) && isset($conf['view_url']) ? $conf['view_url'] : 'view/';
 	$guest = array (
 		'uid' => 0,
 		'gid' => 0,
 		'groupname' => lang('guest_group'),
 		'username' => lang('guest'),
-		'avatar_url' => 'view/img/avatar.png',
+		'avatar_url' => $view_url.'img/avatar.png',
 		'create_ip_fmt' => '',
 		'create_date_fmt' => '',
 		'login_date_fmt' => '',
@@ -375,6 +377,7 @@ function user_safe_info($user) {
 	unset($user['login_ip_fmt']);
 	unset($user['login_date_fmt']);
 	unset($user['logins']);
+	unset($user['avatar_path']);
 	// hook model_user_safe_info_end.php
 	return $user;
 }

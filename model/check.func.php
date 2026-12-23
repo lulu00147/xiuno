@@ -4,7 +4,7 @@
 
 function is_word($s) {
 	// hook model_is_word_start.php
-	return (bool)preg_match('#^\\w{1,32}$#', $s);
+	return (bool)preg_match('#^\\w{1,32}$#D', $s);
 }
 
 function is_email($email, &$err) {
@@ -13,7 +13,7 @@ function is_email($email, &$err) {
 	if($len > 32) {
 		$err = lang('email_too_long', array('length'=>$len));
 		return FALSE;
-	} elseif(!preg_match('/^[\w\-\.]+@[\w\-\.]+(\.\w+)+$/i', $email)) {
+	} elseif(!preg_match('/^[\w\-\.]+@[\w\-\.]+(\.\w+)+$/iD', $email)) {
 		$err = lang('email_format_mismatch');
 		return FALSE;
 	}
@@ -30,7 +30,7 @@ function is_username($username, &$err = '') {
 	} elseif(strpos($username, ' ') !== FALSE || strpos($username, '　') !== FALSE) {
 		$err = lang('username_cant_include_cn_space');
 		return FALSE;
-	} elseif(!preg_match('#^[\w\x{4E00}-\x{9FA5}\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7AF}]+$#u', $username)) {
+	} elseif(!preg_match('#^[\w\x{4E00}-\x{9FA5}\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7AF}]+$#uD', $username)) {
 		$err = lang('username_format_mismatch');
 		return FALSE;
 	}

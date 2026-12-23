@@ -729,7 +729,7 @@ $.fn.reset = function() {
 // 补全相对图片/链接地址，代替 <base href>
 $.fn.base_href = function(base) {
 	function replace_url(url) {
-		return /^https?:\/\//i.test(url) ? url : base + url;
+		return /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url) ? url : base + url;
 	}
 	this.find('img').each(function() {
 		var jthis = $(this);
@@ -1161,7 +1161,7 @@ xn.strip_stylesheet_link = function(s) {
 xn.eval_script = function(arr, args) {
 	if(!arr) return;
 	for(var i = 0; i < arr.length; i++) {
-		var code = arr[i].replace(/<script([^>]*)>([\s\S]+?)<\/script>/i, '$2');
+		var code = arr[i].replace(/<script([^>]*)>([\s\S]+?)<\/script>/i, function(all, attrs, body) { return body; });
 		window.__xn_args = args || {};
 		var script = document.createElement('script');
 		script.textContent = '(function(args){\n' + code + '\n})(window.__xn_args);';

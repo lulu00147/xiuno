@@ -362,6 +362,7 @@ ck('入口配置/语言加载无变量拼接', !str_contains($allSrc, 'include $
 $conf = array('tmp_path' => $tmp.'/', 'disabled_plugin' => TRUE);
 include $root.'/model/plugin_compile.func.php';
 include $root.'/model/misc.func.php';
+include $root.'/model/check.func.php';
 ck('lang_load 中英文包均可用', count(lang_load('bbs', 'zh-cn')) > 200 && count(lang_load('admin', 'en-us')) > 100);
 ck('lang_load 非法语言回退中文', lang_load('bbs', '../evil')['group_0'] === '游客组');
 ck('disabled_plugin 同时禁用钩子合并', plugin_compile_content("// hook foo\n") === "// hook foo\n");
@@ -379,5 +380,25 @@ ck('插件状态写入失败释放锁并提示', count($pm[0]) === 4
 	&& str_contains($pluginRoute, "plugin_unstall(\$_dir) === FALSE AND message(-1, lang('write_to_file_failed'));"));
 ck('xn_in_list 逗号分隔精确匹配', xn_in_list(1, '1,11,2') && !xn_in_list(1, '11,21') && !xn_in_list(0, '1,2'));
 ck('file_replace_var 拒绝非站点配置 PHP', file_replace_var($tmp.'evil.php', array('x' => 1)) === FALSE && !is_file($tmp.'evil.php'));
+$adminUserRoute = file_get_contents($root.'/admin/route/user.php');
+ck('后台编辑用户不存在返回全局错误', str_contains($adminUserRoute, "message(-1, lang('uid_not_exists'))")
+	&& !str_contains($adminUserRoute, "message('username', lang('uid_not_exists'))"));
+$checkSrc = file_get_contents($root.'/model/check.func.php');
+ck('用户名/邮箱/单词校验严格匹配串尾', substr_count($checkSrc, '#D') + substr_count($checkSrc, 'iD') + substr_count($checkSrc, 'uD') >= 3
+	&& is_username('abc', $e) && !is_username("abc\n", $e) && is_email('a@b.com', $e) && !is_email("a@b.com\n", $e) && is_word('abc') && !is_word("abc\n"));
+$uiSrc = file_get_contents($root.'/view/js/ui.js');
+ck('弹窗脚本剥离不解释 $ 替换符', str_contains($uiSrc, 'function(all, attrs, body) { return body; }'));
+ck('base_href 跳过绝对/协议/锚点地址', str_contains($uiSrc, "return /^(?:[a-z][a-z0-9+.-]*:|\\/|#)/i.test(url) ? url : base + url;"));
+$userModel = file_get_contents($root.'/model/user.func.php');
+$forumModel = file_get_contents($root.'/model/forum.func.php');
+ck('默认头像与版块图标遵循 view_url', str_contains($userModel, "'view/').'img/avatar.png'")
+	&& str_contains($userModel, "\$view_url.'img/avatar.png'")
+	&& str_contains($forumModel, "'view/').'img/forum.png'")
+	&& str_contains($userModel, "unset(\$user['avatar_path']);"));
+$pluginModel = file_get_contents($root.'/model/plugin.func.php');
+ck('插件图标地址交由 admin_asset_url 统一补全', str_contains($pluginModel, "\$plugin['icon_url'] = 'plugin/'.\$dir.'/icon.png';")
+	&& str_contains(file_get_contents($root.'/admin/view/htm/plugin_list.htm'), "admin_asset_url(\$plugin['icon_url'])")
+	&& str_contains(file_get_contents($root.'/admin/view/htm/plugin_read.htm'), "admin_asset_url(\$plugin['icon_url'])"));
+ck('用户主页删除按钮仅对可删除用户展示', str_contains(file_get_contents($root.'/view/htm/user.htm'), "\$_user['gid'] >= 6"));
 
 test_finish();

@@ -8,7 +8,7 @@
 		<div class="card">
 			<div class="card-body">
 				<div class="media">
-					<div><img src="<?php echo form_esc($plugin['icon_url']); ?>" width="54" height="54" class="mr-3" /></div>
+					<div><img src="<?php echo form_esc(admin_asset_url($plugin['icon_url'])); ?>" width="54" height="54" class="mr-3" /></div>
 					<div class="media-body">
 						<h4><?php echo form_esc($plugin['name']); ?> v<?php echo form_esc($plugin['version']); ?></h4>
 						<p><?php echo form_esc($plugin['brief']); ?></p>
