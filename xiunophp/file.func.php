@@ -96,9 +96,15 @@ function file_ext($filename, $max = 16) {
 
 // 文件的前缀，不包含最后一个 .
 function file_pre($filename, $max = 32) {
-	$pos = strrpos((string)$filename, '.');
-	$pre = $pos === FALSE ? (string)$filename : substr($filename, 0, $pos);
-	return substr($pre, 0, $max);
+	$filename = (string)$filename;
+	$pos1 = strrpos($filename, '/');
+	$pos2 = strrpos($filename, '\\');
+	$pos = max($pos1 === FALSE ? -1 : $pos1, $pos2 === FALSE ? -1 : $pos2);
+	$dir = $pos === -1 ? '' : substr($filename, 0, $pos + 1);
+	$base = $pos === -1 ? $filename : substr($filename, $pos + 1);
+	$dot = strrpos($base, '.');
+	$pre = $dot === FALSE ? $base : substr($base, 0, $dot);
+	return $dir.substr($pre, 0, $max);
 }
 
 // 获取路径中的文件名

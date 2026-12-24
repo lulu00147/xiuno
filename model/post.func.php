@@ -222,6 +222,7 @@ function post_delete($pid) {
 		attach_cache_clear();
 		return FALSE;
 	}
+	forum_list_cache_delete();
 	runtime_save();
 	
 	// hook model_post_delete_end.php
@@ -363,8 +364,6 @@ function post_format(&$post) {
 	$isowner = $uid > 0 && $uid == $post['uid'];
 	$post['allowupdate'] = $isowner || forum_access_mod($fid, $gid, 'allowupdate');
 	$post['allowdelete'] = $isowner || forum_access_mod($fid, $gid, 'allowdelete');
-	
-	$post['user_url'] = url("user-$post[uid]".($post['uid'] ? '' : "-$post[pid]"));
 	
 	if($post['files'] > 0) {
 		$attachinfo = attach_find_by_pid($post['pid']);

@@ -31,9 +31,10 @@ while($processed < $limit) {
 	$postlist = db_find('post', array('pid'=>array('>'=>$lastpid)), array('pid'=>1), 1, min(100, $limit - $processed));
 	if(empty($postlist)) break;
 
+	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ymd');
 	foreach($postlist as $post) {
 		$pid = $post['pid'];
-		$day = date('Ymd', $time);
+		$day = date($attach_dir_save_rule, $time);
 		$attach_dir = $conf['upload_path']."attach/$day/";
 		$attach_url = $conf['upload_url']."attach/$day/";
 		if(!is_dir($attach_dir) && !xn_mkdir($attach_dir, 0777, TRUE) && !is_dir($attach_dir)) continue;
@@ -62,13 +63,17 @@ while($processed < $limit) {
 			$filename = xn_rand(16).'.'.$ext;
 			if(!file_put_contents_atomic($attach_dir.$filename, $imgdata)) continue;
 
-			attach_create(array(
+			$aid = attach_create(array(
 				'tid'=>$post['tid'], 'pid'=>$pid, 'uid'=>$post['uid'],
 				'filesize'=>$filesize, 'width'=>$info[0], 'height'=>$info[1],
 				'filename'=>"$day/$filename", 'orgfilename'=>$filename,
 				'filetype'=>'image', 'create_date'=>$time, 'comment'=>'',
 				'downloads'=>0, 'isimage'=>1,
 			));
+			if(!$aid) {
+				xn_unlink($attach_dir.$filename);
+				continue;
+			}
 			$s = str_replace($url, $attach_url.$filename, $s);
 			$raw = str_replace($url, $attach_url.$filename, $raw);
 			$n++;

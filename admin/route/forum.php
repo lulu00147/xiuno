@@ -104,7 +104,7 @@ if(empty($action) || $action == 'list') {
 
 } elseif($action == 'update') {
 	
-	$_fid = param(2, 0);
+	$_fid = intval(param(2, 0));
 	$_forum = forum_read($_fid);
 	empty($_forum) AND message(-1, lang('forum_not_exists'));
 	
@@ -173,11 +173,11 @@ if(empty($action) || $action == 'list') {
 				$allowdown = param('allowdown', array(0));
 				foreach($grouplist as $_gid=>$v) {
 					$access = array (
-						'allowread'=>array_value($allowread, $_gid, 0),
-						'allowthread'=>array_value($allowthread, $_gid, 0),
-						'allowpost'=>array_value($allowpost, $_gid, 0),
-						'allowattach'=>array_value($allowattach, $_gid, 0),
-						'allowdown'=>array_value($allowdown, $_gid, 0),
+						'allowread'=>array_value($allowread, $_gid, 0) ? 1 : 0,
+						'allowthread'=>array_value($allowthread, $_gid, 0) ? 1 : 0,
+						'allowpost'=>array_value($allowpost, $_gid, 0) ? 1 : 0,
+						'allowattach'=>array_value($allowattach, $_gid, 0) ? 1 : 0,
+						'allowdown'=>array_value($allowdown, $_gid, 0) ? 1 : 0,
 					);
 					if(forum_access_replace($_fid, $_gid, $access) === FALSE) {
 						$ok = FALSE;
@@ -207,7 +207,7 @@ if(empty($action) || $action == 'list') {
 	
 	$method != 'POST' AND message(-1, lang('method_error'));
 	
-	$_fid = param(2, 0);
+	$_fid = intval(param(2, 0));
 	$_forum = forum_read($_fid);
 	empty($_forum) AND message(-1, lang('forum_not_exists'));
 	

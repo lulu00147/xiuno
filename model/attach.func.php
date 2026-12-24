@@ -220,7 +220,6 @@ function attach_format(&$attach) {
 	global $conf;
 	if(empty($attach)) return;
 	// hook model_attach_format_start.php
-	$attach['create_date_fmt'] = date('Y-n-j', $attach['create_date']);
 	$attach['url'] = $conf['upload_url'].'attach/'.$attach['filename'];
 	// hook model_attach_format_end.php
 }

@@ -3,8 +3,8 @@
 // 中断流程很危险！可能会导致数据问题，线上模式不允许中断流程！
 function error_handle($errno, $errstr, $errfile, $errline) {
 	
-	$time = $_SERVER['time'];
-	$ajax = $_SERVER['ajax'];
+	$time = _SERVER('time', time());
+	$ajax = (bool)_SERVER('ajax', FALSE);
 	IN_CMD AND $errstr = str_replace('<br>', "\n", $errstr);
 	
 	$subject = "Error[$errno]: $errstr, File: $errfile, Line: $errline";
@@ -176,7 +176,8 @@ function param_force($val, $defval) {
 	lang('mobile_length_error', array('mobile'=>$mobile));
 */
 function lang($key, $arr = array()) {
-	$lang = $_SERVER['lang'];
+	$lang = _SERVER('lang', array());
+	is_array($lang) OR $lang = array();
 	if(!isset($lang[$key])) return 'lang['.$key.']';
 	$s = $lang[$key];
 	if(!empty($arr)) {
@@ -188,7 +189,7 @@ function lang($key, $arr = array()) {
 }
 
 function jump($message, $url = '', $delay = 3) {
-	$ajax = $_SERVER['ajax'];
+	$ajax = (bool)_SERVER('ajax', FALSE);
 	$message = (string)$message;
 	if($ajax || !$url) return $message;
 	$url == 'back' AND $url = 'javascript:history.back()';
@@ -368,14 +369,15 @@ function ip() {
 // 日志记录
 function xn_log($s, $file = 'error') {
 	if(DEBUG == 0 && strpos($file, 'error') === FALSE) return;
-	$time = $_SERVER['time'];
-	$ip = $_SERVER['ip'];
-	$conf = _SERVER('conf');
+	$time = _SERVER('time', time());
+	$ip = _SERVER('ip', '');
+	$conf = _SERVER('conf', array());
+	$log_path = is_array($conf) && isset($conf['log_path']) ? (string)$conf['log_path'] : './';
 	$uid = intval(G('uid')); // xiunophp 未定义 $uid
 	$day = date('Ym', $time); // 按照月存放，否则 Ymd 目录太多。
 	$mtime = date('Y-m-d H:i:s'); // 默认值为 time()
 	$url = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-	$logpath = $conf['log_path'].$day;
+	$logpath = $log_path.$day;
 	if(!is_dir($logpath)) {
 		xn_mkdir($logpath, 0777, TRUE);
 	}

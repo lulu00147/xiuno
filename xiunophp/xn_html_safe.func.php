@@ -38,11 +38,14 @@ function xn_html_safe($doc, $arg = array()) {
 				if(in_array($tag, $drop_tag, TRUE)) {
 					$parent->removeChild($child);
 				} elseif(!in_array($tag, $white_tag, TRUE)) {
-					// 未知标签：保留子节点内容，去掉标签本身
+					// 未知标签：保留子节点内容，去掉标签本身；被提升的子节点要继续过滤
+					$first = $child->firstChild;
 					while($child->firstChild) {
 						$parent->insertBefore($child->firstChild, $child);
 					}
 					$parent->removeChild($child);
+					$child = $first ? $first : $next;
+					continue;
 				} else {
 					foreach(iterator_to_array($child->attributes) as $attr) {
 						$name = strtolower($attr->name);
@@ -95,11 +98,11 @@ function xn_html_safe_attr(string $tag, string $name, string $value) {
 			list($k, $v) = array_map('trim', explode(':', $decl, 2));
 			$k = strtolower($k);
 			if(!in_array($k, $white_css, TRUE)) continue;
-			if(preg_match('#expression|javascript|url\s*\(|@import|behavior|-moz-binding#i', $v)) continue;
 			if($k === 'background-image') {
 				if(!preg_match('#^url\((https?://|/)[^\'"<>]+\)$#i', $v)) continue;
-			} elseif(!preg_match('~^[\w\s#(),.%+\-]+$~u', $v)) {
-				continue;
+			} else {
+				if(preg_match('#expression|javascript|url\s*\(|@import|behavior|-moz-binding#i', $v)) continue;
+				if(!preg_match('~^[\w\s#(),.%+\-]+$~u', $v)) continue;
 			}
 			$out[] = $k.':'.$v;
 		}

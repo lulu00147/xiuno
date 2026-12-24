@@ -108,6 +108,8 @@ jadd.on('click', function() {
 	
 	// 修改 [] 中的值为 rowid
 	jclone.find('input').attr_name_index(rowid);
+	// 末行可能为系统组（无删除按钮），新组需要补回
+	jclone.find('td').last().html('<a class="btn row_delete" role="button" tabindex="0">' + <?php echo xn_json_encode(lang('delete'));?> + '</a>');
 	
 	return false;
 });

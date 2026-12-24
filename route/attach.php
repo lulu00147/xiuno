@@ -117,7 +117,7 @@ if(empty($action) || $action == 'create') {
 	// hook attach_download_start.php
 	
 	// 判断权限
-	$aid = param(2, 0);
+	$aid = intval(param(2, 0));
 	$attach = attach_read($aid);
 	empty($attach) AND message(-1, lang('attach_not_exists'));
 	$tid = $attach['tid'];

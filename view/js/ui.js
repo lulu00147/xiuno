@@ -375,7 +375,8 @@ $.fn.insertAfter = function(target) {
 	var targets = $(target);
 	var ref = targets[0];
 	if(!ref || !ref.parentNode) return this;
-	for(var i = 0; i < this.length; i++) ref.parentNode.insertBefore(this[i], ref.nextSibling);
+	var parent = ref.parentNode, next = ref.nextSibling;
+	for(var i = 0; i < this.length; i++) parent.insertBefore(this[i], next);
 	return this;
 };
 $.fn.wrap = function(wrapper) {
@@ -1198,7 +1199,7 @@ xn.get_title_body_script_css = function(s) {
 	return {title: title, body: body, script_sections: script_sections, script_srcs: script_srcs, stylesheet_links: stylesheet_links};
 };
 $.ajax_modal = function(url, title, size, callback, arg) {
-	var jmodal = $.alert('正在加载...', -1, {size: size});
+	var jmodal = $.alert(lang_text('loading', 'Loading...'), -1, {size: size});
 	jmodal.find('.modal-title').text(title || '');
 	$.xget(url, function(code, message) {
 		if(code == -101) {

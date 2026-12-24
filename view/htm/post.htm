@@ -62,7 +62,7 @@
 						<!--{hook post_fid_select_before.htm}-->
 						<select class="custom-select mr-1 w-auto" name="fid">
 							<?php foreach ($forumlist_allowthread as $forum) { ?>
-							<option value="<?php echo intval($forum['fid']); ?>"><?php echo form_esc($forum['name']); ?></option>
+							<option value="<?php echo intval($forum['fid']); ?>"<?php echo intval($forum['fid']) == intval($fid) ? ' selected="selected"' : ''; ?>><?php echo form_esc($forum['name']); ?></option>
 							<?php } ?>
 						</select>
 						<!--{hook post_fid_select_after.htm}-->
@@ -187,8 +187,6 @@ jattachparent.on('click', 'a.delete', function() {
 	});
 	return false;
 });
-
-jform.find('[name="fid"]').checked(<?php echo intval($fid);?>);
 
 $('li[data-active="fid-<?php echo intval($fid);?>"]').addClass('active');
 

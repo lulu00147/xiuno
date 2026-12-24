@@ -92,6 +92,9 @@ ck('pagination_tpl 转义 URL', str_contains(pagination_tpl('"><x>', '1'), '&quo
 // 6. 文件与 JSON 辅助
 ck('file_ext 无后缀返回 attach', file_ext('noext') === 'attach');
 ck('file_pre 无后缀返回原名', file_pre('noext') === 'noext');
+ck('file_pre 保留目录并只截断文件名前缀', file_pre('a/b/c/conf.php') === 'a/b/c/conf'
+	&& file_pre('a/b/'.str_repeat('x', 40).'.php') === 'a/b/'.str_repeat('x', 32)
+	&& file_backname('a/b/conf.php') === 'a/b/conf.backup.php');
 ck('file_name 无分隔符返回完整文件名', file_name('foo.txt') === 'foo.txt' && file_name('foo') === 'foo');
 ck('file_name 支持正反斜杠路径', file_name('a/b.txt') === 'b.txt' && file_name('a\\b.txt') === 'b.txt' && file_name('/a.txt') === 'a.txt');
 ck('pagination 容忍零页大小', pagination('/?p={page}', 0, 1, 0) === '' && str_contains(pagination('/?p={page}', 5, 1, 0), 'p=5'));
@@ -126,6 +129,11 @@ $z->open($zipfile, ZipArchive::CREATE);
 $z->addFromString('../evil.txt', 'bad');
 $z->close();
 ck('xn_unzip 拒绝目录穿越条目', xn_unzip($zipfile, $tmp.'dest') === FALSE && !is_file($tmp.'evil.txt'));
+$safe_nested = xn_html_safe('<foo><script>alert(1)</script>ok</foo>');
+$safe_attr = xn_html_safe('<custom><img src="/a.png" onerror="alert(1)">hi</custom>');
+ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($safe_nested, '<script') && str_contains($safe_nested, 'ok')
+	&& !str_contains($safe_attr, 'onerror') && str_contains($safe_attr, 'src="/a.png"'));
+ck('xn_html_safe 允许 background-image 的 URL 值', str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png);color:red">x</p>'), 'background-image:url(https://a/b.png)'));
 $zipfile2 = $tmp.'good.zip';
 $z = new ZipArchive();
 $z->open($zipfile2, ZipArchive::CREATE);

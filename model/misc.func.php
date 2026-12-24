@@ -108,7 +108,8 @@ function message($code, $message, $extra = array()) {
 	$arr = $extra;
 	$arr['code'] = $code.'';
 	$arr['message'] = $message;
-	$header['title'] = $conf['sitename'];
+	is_array($header) OR $header = array();
+	$header['title'] = $conf['sitename'] ?? '';
 	
 	// hook model_message_start.php
 	

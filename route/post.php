@@ -10,7 +10,7 @@ user_login_check();
 
 if($action == 'create') {
 	
-	$tid = param(2, 0);
+	$tid = intval(param(2, 0));
 		
 	$thread = thread_read($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
@@ -98,7 +98,7 @@ if($action == 'create') {
 	
 } elseif($action == 'update') {
 
-	$pid = param(2);
+	$pid = intval(param(2, 0));
 	$post = post_read($pid);
 	empty($post) AND message(-1, lang('post_not_exists'));
 	
@@ -201,7 +201,7 @@ if($action == 'create') {
 	
 } elseif($action == 'delete') {
 
-	$pid = param(2, 0);
+	$pid = intval(param(2, 0));
 	
 	// hook post_delete_start.php
 	

@@ -138,7 +138,6 @@ function forum_format(&$forum) {
 	global $conf;
 	if(empty($forum)) return;
 	// hook model_forum_format_start.php
-	$forum['create_date_fmt'] = date('Y-n-j', $forum['create_date']);
 	$forum['icon_url'] = $forum['icon'] ? $conf['upload_url'].'forum/'.$forum['fid'].'.png?'.$forum['icon'] : ($conf['view_url'] ?? 'view/').'img/forum.png';
 	$forum['accesslist'] = $forum['accesson'] ? forum_access_find_by_fid($forum['fid']) : array();
 	$forum['modlist'] = array();

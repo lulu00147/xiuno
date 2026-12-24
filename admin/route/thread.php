@@ -63,7 +63,7 @@ if(empty($action) || $action == 'list') {
 	}
 	$cond['uid'] = $_uid;
 	$userip = param('userip');
-	$cond['userip'] = $userip ? sprintf('%u', ip2long($userip)) : 0;
+	$cond['userip'] = $userip === '' ? 0 : (ip_valid($userip) ? intval(sprintf('%u', ip2long($userip))) : -1);
 	$cond['keyword'] = param('keyword');
 	$cond['page'] = max(1, intval(param('page', 1)));
 	

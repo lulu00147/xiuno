@@ -22,15 +22,6 @@ xn.urlencode = function(s) {
 		.replace(/!/g, '%21').replace(/\*/g, '%2a').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27').replace(/%/g, '_');
 };
 
-xn.urldecode = function(s) {
-	var raw = String(s);
-	try {
-		return decodeURIComponent(raw.replace(/_/g, '%'));
-	} catch(e) {
-		return raw;
-	}
-};
-
 xn.strtolower = function(s) {
 	return String(s).toLowerCase();
 };
@@ -38,13 +29,6 @@ xn.strtolower = function(s) {
 xn.intval = function(s) {
 	var i = parseInt(s, 10);
 	return isNaN(i) ? 0 : i;
-};
-
-xn.empty = function(s) {
-	if(s == '0' || !s) return true;
-	if(Array.isArray(s)) return s.length === 0;
-	if(typeof s === 'object') return Object.keys(s).length === 0;
-	return false;
 };
 
 xn.is_number = function(v) {

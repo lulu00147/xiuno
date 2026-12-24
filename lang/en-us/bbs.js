@@ -8,7 +8,7 @@ var lang = {
 	'yes': 'Yes',
 	'no': 'No',
 	'open': 'Open',
-	'close': 'Close',
+	'loading': 'Loading...',
 	
 	// hook lang_en_us_bbs_js.htm
 	

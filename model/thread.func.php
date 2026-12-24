@@ -400,7 +400,6 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 
 function thread_format(&$thread) {
 	
-	global $conf, $forumlist;
 	if(empty($thread)) return;
 	
 	// hook model_thread_format_start.php
@@ -413,9 +412,6 @@ function thread_format(&$thread) {
 	$thread['user_avatar_url'] = $user['avatar_url'];
 	$thread['user'] = $user;
 	
-	$forum = isset($forumlist[$thread['fid']]) ? $forumlist[$thread['fid']] : array('name'=>'');
-	$thread['forumname'] = $forum['name'];
-	
 	if($thread['last_date'] == $thread['create_date']) {
 		$thread['last_date_fmt'] = '';
 		$thread['lastuid'] = 0;
@@ -425,14 +421,8 @@ function thread_format(&$thread) {
 		$thread['lastusername'] = $thread['lastuid'] ? $lastuser['username'] : lang('guest');
 	}
 	
-	$thread['url'] = "thread-$thread[tid].htm";
-	$thread['user_url'] = "user-$thread[uid]".($thread['uid'] ? '' : "-$thread[firstpid]").".htm";
-	
 	$thread['top_class'] = $thread['top'] ? 'top_'.$thread['top'] : '';
-
-	// posts 只统计回帖，总楼层需加首帖
-	$thread['pages'] = ceil(($thread['posts'] + 1) / ($conf['postlist_pagesize'] ?? 100));
-		
+	
 	// hook model_thread_format_end.php
 }
 

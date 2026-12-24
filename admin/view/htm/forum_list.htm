@@ -124,7 +124,7 @@ jadd.on('click', function() {
 	jclone.find('input').attr_name_index(rowid);
 	
 	// 图片缩略
-	jclone.find('img.forum').attr('id', 'img_'+rowid).attr('src', '../view/img/forum.png');
+	jclone.find('img.forum').attr('id', 'img_'+rowid).attr('src', <?php echo xn_json_encode(admin_asset_url(($conf['view_url'] ?? 'view/').'img/forum.png'));?>);
 	jclone.find('input[type="file"]').attr('data-assoc', 'img_'+rowid);
 	
 	return false;

@@ -422,5 +422,34 @@ ck('登录注册退出同步全局用户与分组', str_contains($userRouteSrc, 
 
 ck('版主弹窗单选必选', str_contains(file_get_contents($root.'/view/htm/mod_top.htm'), 'name="top" value="0" required="required"')
 	&& str_contains(file_get_contents($root.'/view/htm/mod_close.htm'), 'name="close" value="1" required="required"'));
+ck('删除帖子后同步失效版块列表缓存', preg_match('/forum_list_cache_delete\(\);\s*runtime_save\(\);/', $postModel) === 1);
+ck('清理无消费的格式化字段与分页除法', !str_contains(file_get_contents($root.'/model/thread.func.php'), "\$thread['pages']")
+	&& !str_contains(file_get_contents($root.'/model/thread.func.php'), "\$thread['forumname']")
+	&& !str_contains($postModel, "\$post['user_url']")
+	&& !str_contains(file_get_contents($root.'/model/user.func.php'), "online_status"));
+$adminForumSrc = file_get_contents($root.'/admin/route/forum.php');
+ck('后台版块权限值归一为 0/1', str_contains($adminForumSrc, "array_value(\$allowread, \$_gid, 0) ? 1 : 0")
+	&& str_contains($adminForumSrc, "array_value(\$allowdown, \$_gid, 0) ? 1 : 0"));
+ck('后台主题扫描非法 IP 不误匹配全部主题', str_contains($adminThreadSrc, "ip_valid(\$userip) ? intval(sprintf('%u', ip2long(\$userip))) : -1"));
+ck('后台新增版块图标沿用资源路径规则', str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), "admin_asset_url((\$conf['view_url'] ?? 'view/').'img/forum.png')"));
+ck('后台新增用户组行保留删除按钮', str_contains(file_get_contents($root.'/admin/view/htm/group_list.htm'), "jclone.find('td').last().html("));
+$postTpl = file_get_contents($root.'/view/htm/post.htm');
+ck('发帖页版块下拉服务端选中当前版块', str_contains($postTpl, "intval(\$forum['fid']) == intval(\$fid) ? ' selected=\"selected\"' : ''")
+	&& !str_contains($postTpl, "jform.find('[name=\"fid\"]').checked("));
+$xiunoSrc = file_get_contents($root.'/view/js/xiuno.js');
+ck('前端库移除未用的空值判断与解码函数', !str_contains($xiunoSrc, 'xn.urldecode =') && !str_contains($xiunoSrc, 'xn.empty ='));
+ck('加载弹窗文案走语言包', str_contains($uiSrc, "lang_text('loading', 'Loading...')")
+	&& str_contains(file_get_contents($root.'/lang/zh-cn/bbs.js'), "'loading': '正在加载...'")
+	&& str_contains(file_get_contents($root.'/lang/en-us/bbs.js'), "'loading': 'Loading...'"));
+$remoteSrc = file_get_contents($root.'/tool/save_remote_image.php');
+ck('远程图片工具按配置目录规则保存并检查入库', str_contains($remoteSrc, "array_value(\$conf, 'attach_dir_save_rule', 'Ymd')")
+	&& str_contains($remoteSrc, "if(!\$aid) {") && str_contains($remoteSrc, "xn_unlink(\$attach_dir.\$filename);"));
+$postRouteSrc = file_get_contents($root.'/route/post.php');
+ck('帖子与附件 ID 参数整数化', str_contains($postRouteSrc, "\$tid = intval(param(2, 0));")
+	&& str_contains($postRouteSrc, "\$pid = intval(param(2, 0));")
+	&& substr_count($postRouteSrc, "\$pid = intval(param(2, 0));") >= 2
+	&& str_contains(file_get_contents($root.'/route/attach.php'), "\$aid = intval(param(2, 0));"));
+ck('核心工具对未初始化超级全局安全兜底', str_contains(file_get_contents($root.'/xiunophp/misc.func.php'), "_SERVER('lang', array())")
+	&& str_contains(file_get_contents($root.'/xiunophp/xn_html_safe.func.php'), "\$child = \$first ? \$first : \$next;"));
 
 test_finish();
