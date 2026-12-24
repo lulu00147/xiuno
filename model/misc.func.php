@@ -167,6 +167,19 @@ function xn_lock_end($lockname = '') {
 }
 
 
+// 事务失败统一回滚：恢复请求级统计并按需失效附件缓存
+function model_tx_rollback($snapshot = NULL, $clear_attach = FALSE) {
+	db_rollback();
+	$snapshot !== NULL AND runtime_restore($snapshot);
+	$clear_attach AND attach_cache_clear();
+	return FALSE;
+}
+
+// 事务提交失败按同一规则回滚
+function model_tx_commit($snapshot = NULL, $clear_attach = FALSE) {
+	return db_commit() === FALSE ? model_tx_rollback($snapshot, $clear_attach) : TRUE;
+}
+
 // xn_html_safe 基于 DOMDocument 白名单过滤，实现见 xiunophp/xn_html_safe.func.php
 include_once XIUNOPHP_PATH.'xn_html_safe.func.php';
 

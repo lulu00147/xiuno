@@ -196,21 +196,11 @@ function user_delete($uid) {
 		$r = user__delete($uid);
 		if($r === FALSE) $ok = FALSE;
 	}
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
 	
 	// 全站统计
 	runtime_set('users-', 1);
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	
 	// 删除头像
 	$user['avatar_path'] AND xn_unlink($user['avatar_path']);

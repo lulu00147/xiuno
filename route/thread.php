@@ -51,10 +51,8 @@ if($action == 'create') {
 		xn_strlen($subject) > 128 AND message('subject', lang('subject_length_over_limit', array('maxlength'=>128)));
 		
 		$message = param('message', '');
-		empty($message) AND message('message', lang('please_input_message'));
 		$doctype = intval(param('doctype', 0));
-		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
-		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
+		post_message_check($message, $doctype);
 		
 		$thread = array (
 			'fid'=>$fid,

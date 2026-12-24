@@ -24,6 +24,13 @@ function plugin_include($srcfile) {
 	return $tmpfile;
 }
 
+// 模板路径统一解析：相对路径按 APP_PATH 定位，绝对路径原样返回
+function plugin_template_path($file) {
+	$file = (string)$file;
+	if(preg_match('#^([A-Za-z]:[\\\\/]|/)#', $file)) return $file;
+	return APP_PATH.preg_replace('#^\\./#', '', $file);
+}
+
 // 模板文件及其 <template include> 依赖的最新修改时间，避免被包含模板更新后仍命中旧编译缓存
 function plugin_template_mtime($srcfile) {
 	$mtime = is_file($srcfile) ? filemtime($srcfile) : 0;
@@ -40,9 +47,7 @@ function plugin_template_mtime($srcfile) {
 			if($s === FALSE || !str_contains($s, '<template')) continue;
 			if(!preg_match_all('#<template\s+include="([^"]+)"#i', $s, $m)) continue;
 			foreach($m[1] as $inc) {
-				if(!preg_match('#^([A-Za-z]:[\\\\/]|/)#', $inc)) {
-					$inc = APP_PATH.preg_replace('#^\\./#', '', $inc);
-				}
+				$inc = plugin_template_path($inc);
 				clearstatcache(TRUE, $inc);
 				if(!is_file($inc)) continue;
 				$t = filemtime($inc);
@@ -57,10 +62,7 @@ function plugin_template_mtime($srcfile) {
 
 function plugin_include_slot($m) {
 	global $g_include_slot_kv;
-	$file = $m[1];
-	if(!preg_match('#^([A-Za-z]:[\\\\/]|/)#', $file)) {
-		$file = APP_PATH.preg_replace('#^\\./#', '', $file);
-	}
+	$file = plugin_template_path($m[1]);
 	$r = is_file($file) ? (string)file_get_contents($file) : '';
 	preg_match_all('#<slot\sname="(.*?)">(.*?)</slot>#is', $m[2], $m2);
 	if(!empty($m2[1])) {

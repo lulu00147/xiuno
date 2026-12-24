@@ -357,6 +357,18 @@ $page_notop = thread_find_by_fid(1, 1, 2, 'lastpid', FALSE);
 ck('thread_find_by_fid 可选跳过置顶注入供后台扫描', count($page_withtop) === 3 && count($page_notop) === 2
 	&& isset($page_withtop[$t1]) && !isset($page_notop[$t1]));
 thread_top_change($t1, 0);
+// 事务收尾封装回归
+$snap = runtime_snapshot();
+$threads_before = runtime_get('threads');
+db_begin();
+runtime_set('threads+', 1);
+$rb = model_tx_rollback($snap, TRUE);
+ck('model_tx_rollback 回滚事务并恢复请求级统计', $rb === FALSE && runtime_get('threads') === $threads_before && $db->tx_depth === 0);
+db_begin();
+db_update('thread', array('tid'=>$t1), array('views'=>7));
+$cm = model_tx_commit();
+$row_v = db_find_one('thread', array('tid'=>$t1));
+ck('model_tx_commit 成功提交事务', $cm === TRUE && (int)$row_v['views'] === 7 && $db->tx_depth === 0);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

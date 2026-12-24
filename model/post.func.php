@@ -53,6 +53,13 @@ function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 
 
 // ------------> 关联 CURD，主要是强相关的数据，比如缓存。弱相关的大量数据需要另外处理。
 
+// 帖子正文与格式校验：空内容、doctype 范围、最大长度
+function post_message_check($message, $doctype) {
+	empty($message) AND message('message', lang('please_input_message'));
+	($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
+	xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
+}
+
 // 回帖
 function post_create($arr, $fid, $gid) {
 	global $time;
@@ -62,11 +69,7 @@ function post_create($arr, $fid, $gid) {
 	if(db_begin() === FALSE) return FALSE;
 	$snapshot = runtime_snapshot();
 	$pid = post__create($arr, $gid);
-	if(!$pid) {
-		db_rollback();
-		runtime_restore($snapshot);
-		return $pid;
-	}
+	if(!$pid) return model_tx_rollback($snapshot);
 	
 	$tid = $arr['tid'];
 	$uid = $arr['uid'];
@@ -92,19 +95,8 @@ function post_create($arr, $fid, $gid) {
 	// 更新用户的用户组
 	if($ok && $uid) user_update_group($uid);
 	
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
-	
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	
 	// 更新板块信息。
 	forum_list_cache_delete();
@@ -131,16 +123,8 @@ function post_update($pid, $arr) {
 	
 	if(db_begin() === FALSE) return FALSE;
 	$r = post__update($pid, $arr);
-	if($r === FALSE || attach_assoc_post($pid) === FALSE) {
-		db_rollback();
-		attach_cache_clear();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		attach_cache_clear();
-		return FALSE;
-	}
+	if($r === FALSE || attach_assoc_post($pid) === FALSE) return model_tx_rollback(NULL, TRUE);
+	if(model_tx_commit(NULL, TRUE) === FALSE) return FALSE;
 	
 	// hook model_post_update_end.php
 	return $r;
@@ -210,18 +194,8 @@ function post_delete($pid) {
 		if(thread_update_last($tid) === FALSE) $ok = FALSE;
 	}
 	
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	forum_list_cache_delete();
 	runtime_save();
 	

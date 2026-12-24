@@ -46,11 +46,8 @@ if($action == 'create') {
 		// hook post_post_start.php
 		
 		$message = param('message', '');
-		empty($message) AND message('message', lang('please_input_message'));
-		
 		$doctype = intval(param('doctype', 0));
-		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
-		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
+		post_message_check($message, $doctype);
 		
 		$quotepid = intval(param('quotepid', 0));
 		$quotepost = post__read($quotepid);
@@ -148,13 +145,11 @@ if($action == 'create') {
 		
 		$subject = param('subject', '');
 		$message = param('message', '');
-		$doctype = intval(param('doctype', 0));
-		($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
 		
 		// hook post_update_post_start.php
 		
-		empty($message) AND message('message', lang('please_input_message'));
-		xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
+		$doctype = intval(param('doctype', 0));
+		post_message_check($message, $doctype);
 		
 		$arr = array();
 		if($isfirst) {

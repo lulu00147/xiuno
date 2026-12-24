@@ -66,11 +66,7 @@ function param_word($key, $len = 32) {
 }
 
 function param_base64($key, $len = 0) {
-	$s = param($key, '');
-	if(empty($s)) return '';
-	$pos = strpos($s, ',');
-	$pos !== FALSE AND $s = substr($s, $pos + 1);
-	$s = base64_decode(preg_replace('#\s+#', '', $s), TRUE);
+	$s = base64_decode_file_data(param($key, ''));
 	if($s === FALSE) return '';
 	$len AND $s = substr($s, 0, $len);
 	return $s;
@@ -450,7 +446,8 @@ function xn_debug_info() {
 
 // 解码客户端提交的 base64 数据
 function base64_decode_file_data($data) {
-	if(substr($data, 0, 5) == 'data:') {
+	$data = (string)$data;
+	if(str_starts_with($data, 'data:')) {
 		$pos = strpos($data, ',');
 		if($pos === FALSE) return FALSE;
 		$data = substr($data, $pos + 1);	// 去掉 data:image/png;base64,

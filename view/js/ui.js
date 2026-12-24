@@ -496,13 +496,6 @@ $.fn.trigger = function(type) {
 $.fn.focus = function() {
 	return this.each(function() { if(this.focus) this.focus(); });
 };
-$.fn.blur = function() {
-	return this.each(function() { if(this.blur) this.blur(); });
-};
-$.fn.click = function(handler) {
-	if(typeof handler === 'function') return this.on('click', handler);
-	return this.trigger('click');
-};
 $.fn.keyup = function(handler) { return this.on('keyup', handler); };
 
 /* ---------------- 队列 ---------------- */

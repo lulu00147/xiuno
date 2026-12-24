@@ -111,9 +111,6 @@ function forum_access_user($fid, $gid, $access) {
 function forum_access_mod($fid, $gid, $access) {
 	// hook model_forum_access_mod_start.php
 	global $uid, $grouplist, $forumlist;
-	static $result = array();
-	$k = "$fid-$gid-$uid-$access";
-	if(isset($result[$k])) return $result[$k];
 	if($gid == 1 || $gid == 2) {
 		$r = TRUE;
 	} elseif($gid == 3 || $gid == 4 || $gid == 5) {
@@ -123,7 +120,6 @@ function forum_access_mod($fid, $gid, $access) {
 	} else {
 		$r = FALSE;
 	}
-	$result[$k] = $r;
 	// hook model_forum_access_mod_end.php
 	return $r;
 }

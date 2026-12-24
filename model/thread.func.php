@@ -90,11 +90,7 @@ function thread_create($arr, &$pid) {
 	// hook model_thread__create_before.php
 	
 	$tid = thread__create($thread);
-	if(!$tid) {
-		db_rollback();
-		runtime_restore($snapshot);
-		return FALSE;
-	}
+	if(!$tid) return model_tx_rollback($snapshot);
 	// 板块总数+1, 用户发帖+1
 	$ok = TRUE;
 	
@@ -112,23 +108,13 @@ function thread_create($arr, &$pid) {
 	// 关联附件
 	if($ok && attach_assoc_post($pid) === FALSE) $ok = FALSE;
 	
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
 	
 	// 全站发帖数
 	runtime_set('threads+', 1);
 	runtime_set('todaythreads+', 1);
 	
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	
 	// 更新板块信息。
 	forum_list_cache_delete();
@@ -277,18 +263,8 @@ function thread_delete($tid) {
 		if($ok) runtime_set('threads-', 1);
 	}
 	
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	
 	// 清除相关缓存
 	forum_list_cache_delete();

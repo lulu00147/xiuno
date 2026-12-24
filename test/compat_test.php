@@ -180,8 +180,9 @@ ck('后台编辑用户邮箱必填', str_contains($adminUserRoute, "empty(\$emai
 $postRoute = file_get_contents($root.'/route/post.php');
 ck('编辑首帖保留当前版块选项', str_contains($postRoute, "\$forumlist_allowthread = array(\$fid => \$forum) + \$forumlist_allowthread;")
 	&& str_contains($postRoute, "\$newfid OR \$newfid = \$fid;"));
-ck('doctype 参数整数化并限制范围', str_contains($postRoute, "(\$doctype < 0 || \$doctype > 10)")
-	&& str_contains(file_get_contents($root.'/route/thread.php'), "(\$doctype < 0 || \$doctype > 10)"));
+ck('doctype 参数整数化并统一校验范围', substr_count($postRoute, 'post_message_check($message, $doctype);') === 2
+	&& str_contains(file_get_contents($root.'/route/thread.php'), 'post_message_check($message, $doctype);')
+	&& str_contains($postModel, "(\$doctype < 0 || \$doctype > 10)"));
 ck('表格响应式包裹幂等', str_contains(file_get_contents($root.'/view/htm/thread.htm'), "jtable.parent().hasClass('table-responsive')"));
 ck('点击代理忽略空链接', str_contains(file_get_contents($root.'/view/js/bbs.js'), "if(!href || $(window).width() > 992) return;")
 	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), 'if(href) window.open(href);'));
@@ -533,5 +534,31 @@ foreach(array('lang/zh-cn/bbs.php', 'lang/en-us/bbs.php', 'lang/zh-cn/bbs_admin.
 }
 ck('中文移动主题文案正确且版块列表复用通用编辑键', str_contains(file_get_contents($root.'/lang/zh-cn/bbs.php'), "'move_thread' => '移动主题'")
 	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), "lang('edit')"));
+
+// ---- 本轮收敛断言（第三轮） ----
+$postModelSrc = file_get_contents($root.'/model/post.func.php');
+$pluginCompileSrc = file_get_contents($root.'/model/plugin_compile.func.php');
+$forumAccessSrc = file_get_contents($root.'/model/forum_access.func.php');
+$xiunophpMiscSrc = file_get_contents($root.'/xiunophp/misc.func.php');
+$modelMiscSrc = file_get_contents($root.'/model/misc.func.php');
+$uiSrc = file_get_contents($root.'/view/js/ui.js');
+ck('事务收尾统一由 model_tx_rollback/model_tx_commit 封装', str_contains($modelMiscSrc, 'function model_tx_rollback($snapshot = NULL, $clear_attach = FALSE)')
+	&& str_contains($modelMiscSrc, 'function model_tx_commit($snapshot = NULL, $clear_attach = FALSE)')
+	&& substr_count($postModelSrc, 'model_tx_') >= 6
+	&& substr_count($threadModelSrc, 'model_tx_') >= 4
+	&& !preg_match('/db_rollback\(\);\s*runtime_restore\(\$snapshot\);\s*attach_cache_clear\(\);/', $postModelSrc.$threadModelSrc.$userModelSrc.$forumModelSrc));
+ck('帖子正文与格式校验收敛到 post_message_check', str_contains($postModelSrc, 'function post_message_check($message, $doctype)')
+	&& str_contains($postModelSrc, "xn_strlen(\$message) > 2028000"));
+ck('模板路径解析统一由 plugin_template_path 提供', substr_count($pluginCompileSrc, 'plugin_template_path(') >= 3
+	&& !str_contains($pluginCompileSrc, '$file = APP_PATH.preg_replace'));
+ck('版主权限判定不保留无失效静态缓存', !str_contains($forumAccessSrc, 'static $result = array();'));
+ck('Base64 解码统一复用 base64_decode_file_data', str_contains($xiunophpMiscSrc, '$s = base64_decode_file_data(param($key, \'\'));')
+	&& substr_count($xiunophpMiscSrc, "base64_decode(preg_replace('#\\s+#', '', \$data), TRUE)") === 1);
+ck('前端库移除未调用的 blur/click 包装方法', !str_contains($uiSrc, '$.fn.blur =') && !str_contains($uiSrc, '$.fn.click ='));
+$modelIncSrc = file_get_contents($root.'/model.inc.php');
+preg_match_all("/include plugin_include\(APP_PATH\.'([^']+)'\);/", $modelIncSrc, $mInc);
+$listPart = substr($modelIncSrc, 0, strpos($modelIncSrc, '$model_load_files = TRUE;'));
+preg_match_all("/APP_PATH\.'([^']+)',/", $listPart, $mList);
+ck('模型合并清单与静态包含语句一致', $mInc[1] === $mList[1] && count($mInc[1]) === 17);
 
 test_finish();

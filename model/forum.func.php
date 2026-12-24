@@ -101,18 +101,8 @@ function forum_delete($fid) {
 			$ok = FALSE;
 		}
 	}
-	if(!$ok) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		runtime_restore($snapshot);
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(!$ok) return model_tx_rollback($snapshot, TRUE);
+	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	if(!empty($conf['upload_path'])) {
 		$iconfile = $conf['upload_path'].'forum/'.intval($fid).'.png';
 		is_file($iconfile) AND xn_unlink($iconfile);
