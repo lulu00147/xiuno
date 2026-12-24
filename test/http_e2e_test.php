@@ -13,17 +13,6 @@ include $root.'/xiunophp/array.func.php';
 include $root.'/xiunophp/misc.func.php';
 include $root.'/xiunophp/http.func.php';
 
-function e2e_copy_tree(string $src, string $dst): void {
-	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
-	foreach(scandir($src) as $item) {
-		if($item === '.' || $item === '..') continue;
-		$s = $src.'/'.$item;
-		$d = $dst.'/'.$item;
-		if(is_dir($s)) e2e_copy_tree($s, $d);
-		else copy($s, $d);
-	}
-}
-
 function e2e_rmdir(string $dir): void {
 	if(!is_dir($dir)) return;
 	foreach(scandir($dir) as $item) {
@@ -59,14 +48,6 @@ function e2e_req(string $method, string $url, ?array $data = null, bool $ajax = 
 	return array($code, (string)$body, $err);
 }
 
-function e2e_token(string $html, string $name = 'token'): string {
-	if($name === 'token') {
-		if(preg_match('/name="_token" value="([a-f0-9]{64})"/', $html, $m)) return $m[1];
-	}
-	if(preg_match('/var csrf_token = "([a-f0-9]{64})"/', $html, $m)) return $m[1];
-	return '';
-}
-
 function e2e_cli(array $phpcmd, array $args): array {
 	$proc = proc_open(array_merge($phpcmd, $args), array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
 	if(!is_resource($proc)) return array(255, '', 'proc_open failed');
@@ -81,9 +62,9 @@ $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_e2e_'.getmypid().DIRECTORY_
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 // 复制运行所需目录（不含测试、运行时与本地配置）
 foreach(array('admin', 'install', 'lang', 'model', 'route', 'tool', 'xiunophp') as $dir) {
-	e2e_copy_tree($root.'/'.$dir, $tmp.$dir);
+	test_copy_tree($root.'/'.$dir, $tmp.$dir);
 }
-e2e_copy_tree($root.'/view/htm', $tmp.'view/htm');
+test_copy_tree($root.'/view/htm', $tmp.'view/htm');
 foreach(array('conf', 'db', 'upload', 'log', 'tmp', 'plugin') as $dir) {
 	is_dir($tmp.$dir) || mkdir($tmp.$dir, 0777, TRUE);
 }
@@ -177,7 +158,7 @@ ck('首页 200', $code === 200 && str_contains($body, 'Xiuno BBS'));
 
 // 3. 登录：无 CSRF 拒绝，有 CSRF 成功并重建 session
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
-$token = e2e_token($loginhtml);
+$token = test_csrf_token($loginhtml);
 $sid_before = '';
 foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
 	$cols = explode("\t", trim($line));
@@ -203,7 +184,7 @@ $pdo = NULL;
 
 // 4. 发主题：原始入库、输出转义、HTML 过滤
 list($code, $formhtml) = e2e_req('GET', $base.'/index.php?thread-create.htm');
-$token2 = e2e_token($formhtml);
+$token2 = test_csrf_token($formhtml);
 ck('登录态可访问发帖页', $code === 200 && strlen($token2) === 64);
 list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array(
 	'fid' => 1, 'subject' => '<b>XSS?</b>', 'message' => 'Hello <script>alert(1)</script>', 'doctype' => 0, '_token' => $token2,
@@ -245,18 +226,18 @@ ck('游客不显示引用/回复入口', $code === 200 && str_contains($body, 'r
 $confsrc = preg_replace("/'runlevel'\s*=>\s*4/", "'runlevel' => 3", $confsrc, 1);
 file_put_contents($conffile, $confsrc);
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
-$token = e2e_token($loginhtml);
+$token = test_csrf_token($loginhtml);
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);
 $j = json_decode($body, TRUE);
 ck('管理员前台登录成功', is_array($j) && ($j['code'] ?? '') === '0');
 list($code, $adminhtml) = e2e_req('GET', $base.'/admin/index.php');
-$atoken = e2e_token($adminhtml);
+$atoken = test_csrf_token($adminhtml);
 ck('后台二次登录页输出 CSRF token', $code === 200 && str_contains($adminhtml, 'name="password"') && strlen($atoken) === 64);
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?index-login.htm', array('password' => 'Passw0rd!2026', '_token' => $atoken), TRUE);
 $j = json_decode($body, TRUE);
 ck('后台二次登录成功', is_array($j) && ($j['code'] ?? '') === '0');
 list($code, $formhtml) = e2e_req('GET', $base.'/admin/index.php?forum-update-1.htm');
-$itoken = e2e_token($formhtml);
+$itoken = test_csrf_token($formhtml);
 ck('后台版块编辑页可访问', $code === 200 && strlen($itoken) === 64);
 $forum_name = 'A&B "quote" <x>';
 $forum_brief = '<script>alert(1)</script>';

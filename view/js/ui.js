@@ -112,24 +112,17 @@ $.fn.find = function(selector) {
 	});
 	return new Collection(r);
 };
-$.fn.filter = function(fn) {
+function filterCollection(collection, fn, invert) {
 	var r = [];
-	for(var i = 0; i < this.length; i++) {
-		var el = this[i];
+	for(var i = 0; i < collection.length; i++) {
+		var el = collection[i];
 		var ok = typeof fn === 'function' ? fn.call(el, i, el) : (typeof fn === 'string' ? isElement(el) && matches(el, fn) : false);
-		if(ok) r.push(el);
+		if(invert ? !ok : ok) r.push(el);
 	}
 	return new Collection(r);
-};
-$.fn.not = function(fn) {
-	var r = [];
-	for(var i = 0; i < this.length; i++) {
-		var el = this[i];
-		var ok = typeof fn === 'function' ? fn.call(el, i, el) : (typeof fn === 'string' ? isElement(el) && matches(el, fn) : false);
-		if(!ok) r.push(el);
-	}
-	return new Collection(r);
-};
+}
+$.fn.filter = function(fn) { return filterCollection(this, fn, false); };
+$.fn.not = function(fn) { return filterCollection(this, fn, true); };
 $.fn.closest = function(selector) {
 	var r = [];
 	this.each(function() {
@@ -430,6 +423,10 @@ $.fn.clone = function() {
 function normalizeEvent(e) {
 	if(e.which === undefined) e.which = e.keyCode || 0;
 }
+function cancelEvent(e) {
+	e.preventDefault();
+	e.stopPropagation();
+}
 function addEvent(el, type, selector, handler) {
 	if(!el.addEventListener) return;
 	if(!el._uiEvents) el._uiEvents = [];
@@ -439,21 +436,13 @@ function addEvent(el, type, selector, handler) {
 			var cur = e.target;
 			while(cur && cur !== el) {
 				if(isElement(cur) && matches(cur, selector)) {
-					var res = handler.call(cur, e);
-					if(res === false) {
-						e.preventDefault();
-						e.stopPropagation();
-					}
+					if(handler.call(cur, e) === false) cancelEvent(e);
 					break;
 				}
 				cur = cur.parentNode;
 			}
 		} else {
-			var res = handler.call(el, e);
-			if(res === false) {
-				e.preventDefault();
-				e.stopPropagation();
-			}
+			if(handler.call(el, e) === false) cancelEvent(e);
 		}
 	};
 	el.addEventListener(type, wrapper, false);
@@ -535,13 +524,9 @@ $.fn.serializeArray = function() {
 			var type = (el.type || '').toLowerCase();
 			if(type === 'submit' || type === 'button' || type === 'image' || type === 'reset' || type === 'file') continue;
 			if((type === 'checkbox' || type === 'radio') && !el.checked) continue;
-			if(el.tagName === 'SELECT') {
-				if(el.multiple) {
-					for(var j = 0; j < el.options.length; j++) {
-						if(el.options[j].selected) r.push({name: el.name, value: el.options[j].value});
-					}
-				} else {
-					r.push({name: el.name, value: el.value});
+			if(el.tagName === 'SELECT' && el.multiple) {
+				for(var j = 0; j < el.options.length; j++) {
+					if(el.options[j].selected) r.push({name: el.name, value: el.options[j].value});
 				}
 			} else {
 				r.push({name: el.name, value: el.value});
@@ -658,7 +643,7 @@ $.fn.button = function(status) {
 			} else if(status === 'reset') {
 				jthis.prop('disabled', false).removeClass('disabled');
 				var default_text = jthis.attr('default-text');
-				if(default_text !== null) jthis.text(default_text);
+				if(default_text !== null && default_text !== undefined) jthis.text(default_text);
 			} else {
 				jthis.text(status);
 			}
@@ -709,9 +694,7 @@ $.fn.reset = function() {
 		var jform = $(this);
 		jform.find('button[type="submit"], input[type="submit"]').button('reset');
 		jform.find('input,textarea,select').tooltip('dispose');
-		jform.find('.is-invalid').removeClass('is-invalid');
-		jform.find('.has-danger').removeClass('has-danger');
-		jform.find('.form-control-danger').removeClass('form-control-danger');
+		jform.find('.is-invalid, .has-danger, .form-control-danger').removeClass('is-invalid has-danger form-control-danger');
 		jform.find('.invalid-feedback').text('');
 	});
 };

@@ -94,16 +94,6 @@ function stress_rmdir(string $dir): void {
 	rmdir($dir);
 }
 
-function stress_copy_tree(string $src, string $dst): void {
-	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
-	foreach(scandir($src) as $item) {
-		if($item === '.' || $item === '..') continue;
-		$s = $src.'/'.$item;
-		$d = $dst.'/'.$item;
-		is_dir($s) ? stress_copy_tree($s, $d) : copy($s, $d);
-	}
-}
-
 function stress_pdo(string $dbfile): PDO {
 	$pdo = new PDO('sqlite:'.$dbfile, '', '', array(
 		PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -684,12 +674,6 @@ function stress_curl_reset(): void {
 	$GLOBALS['stress_curl_handles'] = array();
 }
 
-function stress_csrf(string $html): string {
-	if(preg_match('/name="_token" value="([a-f0-9]{64})"/', $html, $m)) return $m[1];
-	if(preg_match('/var csrf_token = "([a-f0-9]{64})"/', $html, $m)) return $m[1];
-	return '';
-}
-
 function stress_http_case(string $name, int $iters, callable $request, callable $verify): array {
 	$request(-1); // 预热
 	$times = array();
@@ -720,9 +704,9 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	if(is_dir($site)) stress_rmdir($site);
 	mkdir($site, 0777, TRUE);
 	foreach(array('admin', 'lang', 'model', 'route', 'xiunophp') as $dir) {
-		stress_copy_tree($root.'/'.$dir, $site.$dir);
+		test_copy_tree($root.'/'.$dir, $site.$dir);
 	}
-	stress_copy_tree($root.'/view/htm', $site.'view/htm');
+	test_copy_tree($root.'/view/htm', $site.'view/htm');
 	foreach(array('conf', 'db', 'upload', 'log', 'tmp', 'plugin') as $dir) {
 		is_dir($site.$dir) || mkdir($site.$dir, 0777, TRUE);
 	}
@@ -830,14 +814,14 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	$loginJar = $workdir.'http_login.txt';
 	is_file($loginJar) AND unlink($loginJar);
 	list($code, $html) = stress_curl('GET', $base.'/?user-login.htm', NULL, $loginJar);
-	$token = stress_csrf($html);
+	$token = test_csrf_token($html);
 	list($code, $body) = stress_curl('POST', $base.'/?user-login.htm', array(
 		'email' => 'member@example.com', 'password' => 'StressPass!2026', '_token' => $token,
 	), $loginJar, TRUE);
 	$j = json_decode($body, TRUE);
 	ck('HTTP 会员登录成功', is_array($j) && ($j['code'] ?? '') === '0');
 	list($code, $html) = stress_curl('GET', $base.'/?thread-'.$writeTid.'.htm', NULL, $loginJar);
-	$csrf = stress_csrf($html);
+	$csrf = test_csrf_token($html);
 	ck('HTTP 登录后获取 CSRF token', strlen($csrf) === 64);
 	$rows[] = stress_http_case('POST 回帖（登录会员，含会话/CSRF）', $httpWriteIters, function($i) use ($base, $loginJar, $writeTid, $csrf) {
 		return stress_curl('POST', $base.'/?post-create-'.$writeTid.'.htm', array(

@@ -719,4 +719,35 @@ ck('类名增删收敛为单一遍历函数', str_contains($uiJsSrc11, 'function
 	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, true);')
 	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, false);'));
 
+// ---- 本轮收敛断言（第十二轮） ----
+$uiJsSrc12 = file_get_contents($root.'/view/js/ui.js');
+ck('集合筛选与事件取消收敛为单一入口', str_contains($uiJsSrc12, 'function filterCollection(collection, fn, invert)')
+	&& str_contains($uiJsSrc12, 'return filterCollection(this, fn, false);')
+	&& str_contains($uiJsSrc12, 'return filterCollection(this, fn, true);')
+	&& str_contains($uiJsSrc12, 'function cancelEvent(e)')
+	&& substr_count($uiJsSrc12, 'cancelEvent(e);') === 2
+	&& str_contains($uiJsSrc12, "if(el.tagName === 'SELECT' && el.multiple)"));
+
+// ---- 本轮收敛断言（第十三轮） ----
+ck('按钮复位不误清空未记录默认文案且校验样式一次清理',
+	str_contains(file_get_contents($root.'/view/js/ui.js'), 'if(default_text !== null && default_text !== undefined) jthis.text(default_text);')
+	&& str_contains(file_get_contents($root.'/view/js/ui.js'), "jform.find('.is-invalid, .has-danger, .form-control-danger').removeClass('is-invalid has-danger form-control-danger');"));
+
+// ---- 本轮收敛断言（第十四轮） ----
+ck('后台主题开关分支合并且调试输出无空语句',
+	str_contains(file_get_contents($root.'/admin/route/thread.php'), "thread_update(\$tid, array('closed'=>\$op == 'close' ? 1 : 0))")
+	&& !str_contains(file_get_contents($root.'/xiunophp/misc.func.php'), "\$s .= '';"));
+
+// ---- 本轮收敛断言（第十五轮） ----
+$bootstrapSrc = file_get_contents($root.'/test/bootstrap.php');
+$e2eSrc = file_get_contents($root.'/test/http_e2e_test.php');
+$stressSrc = file_get_contents($root.'/test/stress_test.php');
+ck('测试辅助函数目录复制与 Token 提取单一来源',
+	str_contains($bootstrapSrc, 'function test_copy_tree(')
+	&& str_contains($bootstrapSrc, 'function test_csrf_token(')
+	&& str_contains($e2eSrc, 'test_copy_tree(') && str_contains($stressSrc, 'test_copy_tree(')
+	&& str_contains($e2eSrc, 'test_csrf_token(') && str_contains($stressSrc, 'test_csrf_token(')
+	&& !str_contains($e2eSrc.$stressSrc, 'function test_copy_tree(')
+	&& !str_contains($e2eSrc.$stressSrc, 'function test_csrf_token('));
+
 test_finish();

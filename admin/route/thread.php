@@ -119,16 +119,9 @@ if(empty($action) || $action == 'list') {
 				$failed = TRUE;
 				continue;
 			}
-		} elseif($op == 'close') {
-			if(thread_update($tid, array('closed'=>1)) === FALSE) {
-				$failed = TRUE;
-				continue;
-			}
-		} elseif($op == 'open') {
-			if(thread_update($tid, array('closed'=>0)) === FALSE) {
-				$failed = TRUE;
-				continue;
-			}
+		} elseif(thread_update($tid, array('closed'=>$op == 'close' ? 1 : 0)) === FALSE) {
+			$failed = TRUE;
+			continue;
 		}
 		// hook admin_thread_operation_for.php
 		$tids[] = $tid;

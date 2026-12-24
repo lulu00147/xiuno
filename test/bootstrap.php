@@ -20,3 +20,20 @@ function test_finish(): void {
 	echo $failed ? "\n$failed 项失败\n" : "\n全部通过\n";
 	exit($failed ? 1 : 0);
 }
+
+// 测试公共工具：递归复制目录与提取 CSRF Token
+function test_copy_tree(string $src, string $dst): void {
+	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
+	foreach(scandir($src) as $item) {
+		if($item === '.' || $item === '..') continue;
+		$s = $src.'/'.$item;
+		$d = $dst.'/'.$item;
+		if(is_dir($s)) test_copy_tree($s, $d);
+		else copy($s, $d);
+	}
+}
+function test_csrf_token(string $html, string $name = 'token'): string {
+	if($name === 'token' && preg_match('/name="_token" value="([a-f0-9]{64})"/', $html, $m)) return $m[1];
+	if(preg_match('/var csrf_token = "([a-f0-9]{64})"/', $html, $m)) return $m[1];
+	return '';
+}

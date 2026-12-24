@@ -439,11 +439,10 @@ function xn_debug_info() {
 			$s .= '_REQUEST:<br>';
 			$s .= xn_txt_to_html(print_r($_REQUEST, 1));
 			if(!empty($_SESSION)) {
-				$s .= '_SESSION:<br>';
-				$s .= xn_txt_to_html(print_r($_SESSION, 1));
-			}
-			$s .= '';
+			$s .= '_SESSION:<br>';
+			$s .= xn_txt_to_html(print_r($_SESSION, 1));
 		}
+	}
 		$s .= '</fieldset>';
 	}
 	return $s;
