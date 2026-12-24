@@ -69,11 +69,7 @@ function thread_create($arr, &$pid) {
 	if(db_begin() === FALSE) return FALSE;
 	$snapshot = runtime_snapshot();
 	$pid = post__create($post, $gid);
-	if(!$pid) {
-		db_rollback();
-		runtime_restore($snapshot);
-		return FALSE;
-	}
+	if(!$pid) return model_tx_rollback($snapshot);
 	
 	// 创建主题
 	$thread = array (
@@ -141,41 +137,25 @@ function thread_update($tid, $arr) {
 	if($move) {
 		$newfid = $arr['fid'];
 		if(forum__update($newfid, array('threads+'=>1)) === FALSE ||
-			forum__update($thread['fid'], array('threads-'=>1)) === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
+			forum__update($thread['fid'], array('threads-'=>1)) === FALSE) return model_tx_rollback();
 		// 移动当天主题时同步当天统计
 		if($thread['create_date'] >= strtotime('today', $time)) {
-			if(forum__update($newfid, array('todaythreads+'=>1)) === FALSE) {
-				db_rollback();
-				return FALSE;
-			}
+			if(forum__update($newfid, array('todaythreads+'=>1)) === FALSE) return model_tx_rollback();
 			$forum = forum__read($thread['fid']);
-			if(!empty($forum) && !empty($forum['todaythreads'])) {
-				if(forum__update($thread['fid'], array('todaythreads-'=>1)) === FALSE) {
-					db_rollback();
-					return FALSE;
-				}
-			}
+			if(!empty($forum) && !empty($forum['todaythreads'])
+				&& forum__update($thread['fid'], array('todaythreads-'=>1)) === FALSE) return model_tx_rollback();
 		}
-		if(thread_top_update_by_tid($tid, $newfid) === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
+		if(thread_top_update_by_tid($tid, $newfid) === FALSE) return model_tx_rollback();
 	}
 	
 	$r = $arr ? thread__update($tid, $arr) : TRUE;
 	if($r === FALSE) {
-		$move AND db_rollback();
+		$move AND model_tx_rollback();
 		return FALSE;
 	}
 	
 	if($move) {
-		if(db_commit() === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
+		if(model_tx_commit() === FALSE) return FALSE;
 		forum_list_cache_delete();
 	}
 	

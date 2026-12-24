@@ -47,15 +47,10 @@ function group_create($arr) {
 	$r = group__create($arr);
 	if($r !== FALSE) {
 		$gid = isset($arr['gid']) ? $arr['gid'] : $r;
-		if(forum_access_padding($gid, TRUE) === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
+		if(forum_access_padding($gid, TRUE) === FALSE) return model_tx_rollback();
 	}
-	if($r === FALSE || db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
+	if($r === FALSE) return model_tx_rollback();
+	if(model_tx_commit() === FALSE) return FALSE;
 	group_list_cache_delete();
 	// hook model_group_create_end.php
 	return $r;
@@ -86,28 +81,20 @@ function group_delete($gid) {
 		while(TRUE) {
 			$userlist = user_find(array('gid'=>$gid), array(), 1, 1000);
 			if($userlist === FALSE) {
-				db_rollback();
-				return FALSE;
+				return model_tx_rollback();
 			}
 			if(empty($userlist)) break;
 			foreach($userlist as $user) {
 				if(user_update($user['uid'], array('gid'=>101)) === FALSE) {
-					db_rollback();
-					return FALSE;
+					return model_tx_rollback();
 				}
 			}
 			if(count($userlist) < 1000) break;
 		}
 	}
 	$r = group__delete($gid);
-	if($r === FALSE || forum_access_padding($gid, FALSE) === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
+	if($r === FALSE || forum_access_padding($gid, FALSE) === FALSE) return model_tx_rollback();
+	if(model_tx_commit() === FALSE) return FALSE;
 	group_list_cache_delete();
 	// hook model_group_delete_end.php
 	return $r;

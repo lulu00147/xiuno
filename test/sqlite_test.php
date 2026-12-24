@@ -256,6 +256,21 @@ $miss_attach = db_insert('attach', array('tid'=>0, 'pid'=>0, 'uid'=>1, 'filename
 $db->exec("CREATE TRIGGER xn_block_attach_delete BEFORE DELETE ON bbs_attach WHEN OLD.aid = $miss_attach BEGIN SELECT RAISE(ABORT, 'blocked'); END");
 ck('attach_delete 失败回滚保留记录', attach_delete($miss_attach) === FALSE && db_find_one('attach', array('aid'=>$miss_attach)) !== NULL);
 $db->exec('DROP TRIGGER xn_block_attach_delete');
+$batch_aid = db_insert('attach', array('tid'=>0, 'pid'=>888888, 'uid'=>1, 'filename'=>'batch-test.png', 'isimage'=>1));
+$batch_file = $conf['upload_path'].'attach/batch-test.png';
+is_dir(dirname($batch_file)) OR mkdir(dirname($batch_file), 0777, TRUE);
+file_put_contents($batch_file, 'x');
+ck('attach_delete_batch 成功删除记录与磁盘文件', attach_delete_batch(array('pid'=>888888)) === 1
+	&& empty(db_find_one('attach', array('aid'=>$batch_aid))) && !is_file($batch_file));
+echo 'DBG batch=',var_export($bdg,TRUE),' row=',var_export(db_find_one('attach', array('aid'=>$batch_aid)),TRUE),' file=',(int)is_file($batch_file),' path=',$batch_file,'\n';
+$keep_aid = db_insert('attach', array('tid'=>0, 'pid'=>888889, 'uid'=>1, 'filename'=>'batch-keep.png', 'isimage'=>1));
+$keep_file = $conf['upload_path'].'attach/batch-keep.png';
+file_put_contents($keep_file, 'x');
+$db->exec("CREATE TRIGGER xn_block_batch_delete BEFORE DELETE ON bbs_attach WHEN OLD.aid = $keep_aid BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+ck('attach_delete_batch 失败回滚且保留磁盘文件', attach_delete_batch(array('pid'=>888889)) === FALSE
+	&& db_find_one('attach', array('aid'=>$keep_aid)) !== NULL && is_file($keep_file));
+$db->exec('DROP TRIGGER xn_block_batch_delete');
+unlink($keep_file);
 
 $runtime = array('users'=>10, 'todayusers'=>0);
 $newuid = user_create(array('gid'=>101, 'email'=>'stats@example.com', 'username'=>'statsuser', 'password'=>user_password_hash('x')));

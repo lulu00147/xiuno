@@ -100,6 +100,34 @@ $('body').on('click', '.post_delete', function() {
 	return false;
 });
 
+// 版主批量操作弹窗表单的统一提交：收集选中 tid、成功提示与回跳刷新
+xn.mod_submit = function(form, tidarr, args, collect) {
+	var jform = $(form);
+	var jsubmit = jform.find('button[type="submit"]');
+	jform.find('span.total').text(tidarr.length);
+	jform.on('submit', function() {
+		var postdata = jform.serializeObject();
+		postdata.tidarr = tidarr;
+		if(collect) $.each(collect(jform), function(k, v) { postdata[k] = v; });
+		jform.reset();
+		jsubmit.button('loading');
+		$.xpost(jform.attr('action'), postdata, function(code, message) {
+			if(code == 0) {
+				jsubmit.button(message);
+				setTimeout(function() {
+					if(args && args.jmodal) args.jmodal.modal('dispose');
+					if(args && args.callback) args.callback(message);
+					window.location.reload();
+				}, 1000);
+			} else {
+				alert(message);
+				jsubmit.button('reset');
+			}
+		});
+		return false;
+	});
+};
+
 // 引用 / Quote
 $('body').on('click', '.post_reply', function() {
 	var jthis = $(this);

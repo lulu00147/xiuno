@@ -204,11 +204,10 @@ function post_delete($pid) {
 }
 
 // 分批删除，避免一次性拉取全部数据导致超时
-function post_delete_by_tid($tid) {
-	// hook model_post_delete_by_tid_start.php
+function post_delete_batch($cond, $orderby = array()) {
 	$n = 0;
 	while(TRUE) {
-		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), 1, 500);
+		$postlist = post__find($cond, $orderby, 1, 500);
 		if($postlist === FALSE) return FALSE;
 		if(empty($postlist)) break;
 		foreach($postlist as $pid=>$post) {
@@ -216,25 +215,21 @@ function post_delete_by_tid($tid) {
 			$n++;
 		}
 	}
-	// hook model_post_delete_by_tid_end.php
 	return $n;
 }
 
-// 分批删除，避免一次性拉取全部数据导致超时
+function post_delete_by_tid($tid) {
+	// hook model_post_delete_by_tid_start.php
+	$r = post_delete_batch(array('tid'=>$tid), array('pid'=>1));
+	// hook model_post_delete_by_tid_end.php
+	return $r;
+}
+
 function post_delete_by_uid($uid) {
 	// hook model_post_delete_by_uid_start.php
-	$n = 0;
-	while(TRUE) {
-		$postlist = post__find(array('uid'=>$uid), array(), 1, 500);
-		if($postlist === FALSE) return FALSE;
-		if(empty($postlist)) break;
-		foreach($postlist as $pid=>$post) {
-			if(post_delete($pid) === FALSE) return FALSE;
-			$n++;
-		}
-	}
+	$r = post_delete_batch(array('uid'=>$uid));
 	// hook model_post_delete_by_uid_end.php
-	return $n;
+	return $r;
 }
 
 function post_find_by_tid($tid, $page = 1, $pagesize = 50) {

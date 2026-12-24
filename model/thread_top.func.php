@@ -14,18 +14,9 @@ function thread_top_change($tid, $top = 0) {
 	} else {
 		$r = db_replace('thread_top', array('fid'=>$thread['fid'], 'tid'=>$thread['tid'], 'top'=>$top));
 	}
-	if($r === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
-	if($top != $thread['top'] && thread__update($tid, array('top'=>$top)) === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
+	if($r === FALSE) return model_tx_rollback();
+	if($top != $thread['top'] && thread__update($tid, array('top'=>$top)) === FALSE) return model_tx_rollback();
+	if(model_tx_commit() === FALSE) return FALSE;
 	// hook model_thread_top_change_end.php
 	return $r;
 }

@@ -561,4 +561,30 @@ $listPart = substr($modelIncSrc, 0, strpos($modelIncSrc, '$model_load_files = TR
 preg_match_all("/APP_PATH\.'([^']+)',/", $listPart, $mList);
 ck('模型合并清单与静态包含语句一致', $mInc[1] === $mList[1] && count($mInc[1]) === 17);
 
+// ---- 本轮收敛断言（第四轮） ----
+$bbsSrc = file_get_contents($root.'/view/js/bbs.js');
+$modScripts = array();
+foreach(array('mod_close', 'mod_delete', 'mod_move', 'mod_top') as $mod) {
+	$modScripts[$mod] = file_get_contents($root.'/view/htm/'.$mod.'.htm');
+}
+$modOk = str_contains($bbsSrc, 'xn.mod_submit = function(form, tidarr, args, collect)');
+foreach($modScripts as $mod => $src) {
+	$modOk = $modOk && substr_count($src, "xn.mod_submit('#{$mod}_form'") === 1
+		&& !str_contains($src, '$.xpost(') && !str_contains($src, 'window.location.reload()');
+}
+ck('版主弹窗提交脚本统一收敛到 xn.mod_submit', $modOk);
+$attachModelSrc = file_get_contents($root.'/model/attach.func.php');
+$postModelSrc4 = file_get_contents($root.'/model/post.func.php');
+ck('附件与帖子批量删除收敛为通用分批函数', str_contains($attachModelSrc, 'function attach_delete_batch($cond)')
+	&& str_contains($attachModelSrc, 'function attach_delete_list($attachlist, &$unlink_paths = NULL)')
+	&& str_contains($attachModelSrc, '$r = attach_delete_batch(array(\'pid\'=>$pid));')
+	&& str_contains($attachModelSrc, '$r = attach_delete_batch(array(\'uid\'=>$uid));')
+	&& str_contains($postModelSrc4, 'function post_delete_batch($cond, $orderby = array())')
+	&& str_contains($postModelSrc4, '$r = post_delete_batch(array(\'tid\'=>$tid), array(\'pid\'=>1));')
+	&& str_contains($postModelSrc4, '$r = post_delete_batch(array(\'uid\'=>$uid));'));
+ck('附件磁盘文件在事务提交后删除', strpos($attachModelSrc, 'if(model_tx_commit() === FALSE) return FALSE;') < strpos($attachModelSrc, 'foreach($unlink_paths as $path)'));
+ck('事务收尾封装覆盖置顶与用户组模型', str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'model_tx_commit()')
+	&& str_contains(file_get_contents($root.'/model/group.func.php'), 'model_tx_rollback()')
+	&& str_contains($attachModelSrc, 'model_tx_rollback(NULL, TRUE)'));
+
 test_finish();

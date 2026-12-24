@@ -88,36 +88,21 @@ function attach_delete($aid) {
 	
 	if(db_begin() === FALSE) return FALSE;
 	$r = attach__delete($aid);
-	if($r === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
+	if($r === FALSE) return model_tx_rollback();
 
 	// 删除后重新统计所在帖子的附件数量，首帖同步更新主题
 	if(!empty($attach['pid'])) {
 		$attachinfo = attach_find_by_pid($attach['pid']);
-		if($attachinfo === FALSE) {
-			db_rollback();
-			attach_cache_clear();
-			return FALSE;
-		}
+		if($attachinfo === FALSE) return model_tx_rollback(NULL, TRUE);
 		list($attachlist, $imagelist, $filelist) = $attachinfo;
 		$arr = array('images'=>count($imagelist), 'files'=>count($filelist));
 		$post = post__read($attach['pid']);
-		if($post) {
-			if(post__update($attach['pid'], $arr) === FALSE ||
-				($post['isfirst'] && thread__update($attach['tid'], $arr) === FALSE)) {
-				db_rollback();
-				attach_cache_clear();
-				return FALSE;
-			}
+		if($post && (post__update($attach['pid'], $arr) === FALSE ||
+			($post['isfirst'] && thread__update($attach['tid'], $arr) === FALSE))) {
+			return model_tx_rollback(NULL, TRUE);
 		}
 	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		attach_cache_clear();
-		return FALSE;
-	}
+	if(model_tx_commit() === FALSE) return FALSE;
 	
 	$path = attach_path($attach['filename']);
 	is_file($path) AND xn_unlink($path);
@@ -125,72 +110,50 @@ function attach_delete($aid) {
 	return $r;
 }
 
-// 删除一批附件记录与磁盘文件，返回成功删除条数
-function attach_delete_list($attachlist) {
+// 删除一批附件记录，返回成功删除条数；磁盘文件在提交后再删除，避免回滚留下无文件记录
+function attach_delete_list($attachlist, &$unlink_paths = NULL) {
 	$deleted = 0;
 	foreach($attachlist as $attach) {
-		$r = attach__delete($attach['aid']);
-		if($r === FALSE) return FALSE;
+		if(attach__delete($attach['aid']) === FALSE) return FALSE;
 		$path = attach_path($attach['filename']);
-		is_file($path) AND xn_unlink($path);
+		if($unlink_paths === NULL) is_file($path) AND xn_unlink($path);
+		else $unlink_paths[] = $path;
 		$deleted++;
 	}
 	return $deleted;
 }
 
-function attach_delete_by_pid($pid) {
+// 按条件分批删除附件记录与磁盘文件
+function attach_delete_batch($cond) {
 	$n = 0;
-	// hook model_attach_delete_by_pid_start.php
+	$unlink_paths = array();
 	if(db_begin() === FALSE) return FALSE;
 	while(TRUE) {
-		$attachinfo = attach_find_by_pid($pid);
-		if($attachinfo === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
-		list($attachlist) = $attachinfo;
+		$attachlist = attach__find($cond, array(), 1, 1000);
+		if($attachlist === FALSE) return model_tx_rollback();
 		if(empty($attachlist)) break;
-		$deleted = attach_delete_list($attachlist);
-		if($deleted === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
+		$deleted = attach_delete_list($attachlist, $unlink_paths);
+		if($deleted === FALSE) return model_tx_rollback();
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
 	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
-	// hook model_attach_delete_by_pid_end.php
+	if(model_tx_commit() === FALSE) return FALSE;
+	foreach($unlink_paths as $path) is_file($path) AND xn_unlink($path);
 	return $n;
 }
 
+function attach_delete_by_pid($pid) {
+	// hook model_attach_delete_by_pid_start.php
+	$r = attach_delete_batch(array('pid'=>$pid));
+	// hook model_attach_delete_by_pid_end.php
+	return $r;
+}
+
 function attach_delete_by_uid($uid) {
-	$n = 0;
 	// hook model_attach_delete_by_uid_start.php
-	if(db_begin() === FALSE) return FALSE;
-	while(TRUE) {
-		$attachlist = attach__find(array('uid'=>$uid), array(), 1, 1000);
-		if($attachlist === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
-		if(empty($attachlist)) break;
-		$deleted = attach_delete_list($attachlist);
-		if($deleted === FALSE) {
-			db_rollback();
-			return FALSE;
-		}
-		$n += $deleted;
-		if($deleted == 0 || count($attachlist) < 1000) break;
-	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		return FALSE;
-	}
+	$r = attach_delete_batch(array('uid'=>$uid));
 	// hook model_attach_delete_by_uid_end.php
-	return $n;
+	return $r;
 }
 
 // 获取 $filelist $imagelist
@@ -353,24 +316,15 @@ function attach_assoc_post($pid) {
 		}
 	}
 	
-	if(!$ok) {
-		db_rollback();
-		attach_cache_clear();
-		foreach($created_files as $f) is_file($f) AND xn_unlink($f);
-		return FALSE;
+	if($ok && db_commit() !== FALSE) {
+		foreach($unlink_paths as $src) is_file($src) AND xn_unlink($src);
+		$_SESSION['tmp_files'] = array();
+		// hook attach_assoc_post_end.php
+		return TRUE;
 	}
-	if(db_commit() === FALSE) {
-		db_rollback();
-		attach_cache_clear();
-		foreach($created_files as $f) is_file($f) AND xn_unlink($f);
-		return FALSE;
-	}
-	
-	foreach($unlink_paths as $src) is_file($src) AND xn_unlink($src);
-	$_SESSION['tmp_files'] = array();
-	
-	// hook attach_assoc_post_end.php
-	return TRUE;
+	model_tx_rollback(NULL, TRUE);
+	foreach($created_files as $f) is_file($f) AND xn_unlink($f);
+	return FALSE;
 }
 
 
