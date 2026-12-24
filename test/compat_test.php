@@ -754,4 +754,9 @@ ck('测试辅助函数目录复制与 Token 提取单一来源',
 ck('文件重试读取末次失败不再空等',
 	str_contains(file_get_contents($root.'/xiunophp/file.func.php'), "\$times > 0 AND usleep(100000);"));
 
+// ---- 本轮收敛断言（第十七轮） ----
+ck('安装消息模板与前后台一致处理数组消息',
+	str_contains(file_get_contents($root.'/install/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;')
+	&& str_contains(file_get_contents($root.'/admin/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;'));
+
 test_finish();

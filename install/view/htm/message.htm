@@ -6,7 +6,7 @@
 			<div class="card-body">
 				<h4 class="card-title text-center">
 					<i class="icon-<?php echo $code == 0 ? 'ok' : 'warning-sign'; ?>" aria-hidden="true"></i> 
-					<?php echo $message;?>
+					<?php echo is_array($message) ? form_esc(print_r($message, 1)) : $message;?>
 				</h4>
 			</div>
 		</div>
