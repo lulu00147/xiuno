@@ -95,7 +95,7 @@ class db_pdo_sqlite {
 		return $arrlist;
 	}
 	
-	public function find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array()) {
+	public function find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $index = '') {
 		$page = max(1, intval($page));
 		$pagesize = max(1, intval($pagesize));
 		$params = array();
@@ -103,7 +103,10 @@ class db_pdo_sqlite {
 		$orderby = db_orderby_to_sqladd($orderby);
 		$offset = ($page - 1) * $pagesize;
 		$cols = $col ? implode(',', array_map('db_ident', $col)) : '*';
-		return $this->sql_find('SELECT '.$cols.' FROM '.db_ident($this->tablepre.$table)." $cond$orderby LIMIT $offset,$pagesize", $key, $params);
+		$from = db_ident($this->tablepre.$table);
+		// 显式索引提示：避免 IN 条件 + ORDER BY 走临时 B 树全量排序
+		$index !== '' AND $from .= ' INDEXED BY '.db_ident($index);
+		return $this->sql_find('SELECT '.$cols.' FROM '.$from." $cond$orderby LIMIT $offset,$pagesize", $key, $params);
 	}
 	
 	public function find_one($table, $cond = array(), $orderby = array(), $col = array()) {

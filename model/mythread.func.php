@@ -4,10 +4,11 @@
 
 // hook model_mythread_start.php
 
-function mythread_create($uid, $tid) {
+// $check 为 FALSE 时跳过已存在查询（新主题 tid 必不存在，省一次 SELECT）
+function mythread_create($uid, $tid, $check = TRUE) {
 	// hook model_mythread_create_start.php
 	if($uid == 0) return TRUE; // 匿名发帖
-	if(mythread_read($uid, $tid)) return TRUE;
+	if($check && mythread_read($uid, $tid)) return TRUE;
 	$r = db_insert('mythread', array('uid'=>$uid, 'tid'=>$tid));
 	// hook model_mythread_create_end.php
 	return $r;

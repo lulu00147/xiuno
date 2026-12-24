@@ -770,4 +770,18 @@ ck('改密/重置密码后失效该用户其他会话', str_contains($sessModelS
 	&& str_contains($adminUserRouteSec, "isset(\$update['password']) AND sess_delete_by_uid(\$_uid);")
 	&& str_contains($resetpwSrcSec, "sess_delete_by_uid(\$user['uid']);"));
 
+// ---- 性能优化断言（第十四轮） ----
+$threadModelPerf = file_get_contents($root.'/model/thread.func.php');
+$dbSqlitePerf = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
+$dbFuncPerf = file_get_contents($root.'/xiunophp/db.func.php');
+$mythreadModelPerf = file_get_contents($root.'/model/mythread.func.php');
+ck('多版块列表避免 IN 临时排序并支持深尾页反向', str_contains($dbSqlitePerf, "\$from .= ' INDEXED BY '.db_ident(\$index);")
+	&& str_contains($dbFuncPerf, "function db_find(\$table, \$cond = array(), \$orderby = array(), \$page = 1, \$pagesize = 10, \$key = '', \$col = array(), \$d = NULL, \$index = '')")
+	&& str_contains($threadModelPerf, 'function thread_find_fids_index($fids, $order, $page, $pagesize)')
+	&& str_contains($threadModelPerf, "\$db->tablepre.'thread_lastpid'")
+	&& str_contains($threadModelPerf, 'if($page > 100 && $page > $totalpage / 2) {')
+	&& str_contains($threadModelPerf, '$threadlist = array_reverse($threadlist, TRUE);'));
+ck('发主题跳过新主题我的主题查重', str_contains($threadModelPerf, 'mythread_create($uid, $tid, FALSE)')
+	&& str_contains($mythreadModelPerf, 'function mythread_create($uid, $tid, $check = TRUE)'));
+
 test_finish();

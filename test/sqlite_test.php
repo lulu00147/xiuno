@@ -394,6 +394,10 @@ $n_sess = sess_delete_by_uid(7);
 ck('改密后删除该用户其他会话且保留当前与其它用户会话', $n_sess === 1
 	&& db_count('session', array('uid'=>7)) === 1 && db_count('session', array('uid'=>8)) === 1
 	&& db_count('session', array('sid'=>'keep-7')) === 1 && db_count('session', array('sid'=>'drop-7')) === 0);
+$idx_rows = db_find('thread', array('fid'=>1), array('lastpid'=>-1), 1, 5, 'tid', array(), NULL, 'bbs_thread_lastpid');
+ck('db_find 支持显式索引并返回结果', is_array($idx_rows) && count($idx_rows) === 5);
+db_delete('mythread', array('uid'=>1, 'tid'=>$t1));
+ck('mythread_create 跳过已存在查询', mythread_create(1, $t1, FALSE) !== FALSE && db_count('mythread', array('uid'=>1, 'tid'=>$t1)) === 1);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

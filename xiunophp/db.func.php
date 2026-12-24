@@ -142,10 +142,10 @@ function db_truncate($table, $d = NULL) {
 	return $d ? $d->truncate($table) : FALSE;
 }
 
-function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL) {
+function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL, $index = '') {
 	$d = db_instance($d);
 	if(!$d) return FALSE;
-	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col);
+	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col, $index);
 }
 
 function db_find_one($table, $cond = array(), $orderby = array(), $col = array(), $d = NULL) {

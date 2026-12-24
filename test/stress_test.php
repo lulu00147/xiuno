@@ -30,6 +30,9 @@
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 if(!extension_loaded('pdo_sqlite')) exit("需要 pdo_sqlite 扩展。\n");
 
+// 千万级数据需要保存每主题的汇总数组，CLI 压测脚本放宽内存上限
+ini_set('memory_limit', '2048M');
+
 include __DIR__.'/bootstrap.php';
 
 // 生产模式：DEBUG=0 不启用 SQL 日志（DEBUG=1 会把每条 SQL 写入日志，严重拖慢写操作基准）
@@ -141,6 +144,9 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		is_file($dbfile.$suffix) AND unlink($dbfile.$suffix);
 	}
 	$pdo = stress_pdo($dbfile);
+	// 造数阶段是一次性批量写入：关闭每次提交的 fsync 并放大页缓存，缩短千万级数据准备时间
+	$pdo->exec('PRAGMA synchronous = OFF');
+	$pdo->exec('PRAGMA cache_size = -65536');
 	$pdo->exec(file_get_contents(APP_PATH.'install/install_sqlite.sql'));
 
 	mt_srand($seed);
@@ -211,7 +217,6 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	$lastuid = new SplFixedArray($T + 1);
 	$lastdate = new SplFixedArray($T + 1);
 	$thread_fid = new SplFixedArray($T + 1);
-	$thread_subject = array();
 	$fThreads = array_fill(0, $F + 1, 0);
 	$uThreads = new SplFixedArray($U + 1);
 	$uPosts = new SplFixedArray($U + 1);
@@ -238,7 +243,6 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$insPost->execute(array($i, $i, $uid, 1, $date, $ip, $msg, $fmt));
 		$insThread->execute(array($fid, $i, $uid, $ip, $subject, $date, $date, $views, $i, $i));
 		$thread_fid[$i] = $fid;
-		$thread_subject[$i] = $subject;
 		$fThreads[$fid]++;
 		if($uid > 0) { $uThreads[$uid] = $uThreads[$uid] + 1; $uPosts[$uid] = $uPosts[$uid] + 1; }
 		if(($i % 20000) === 0) { $pdo->commit(); $pdo->beginTransaction(); }
@@ -338,6 +342,16 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	ck('user 行数 = '.number_format($U), $cntUser === $U);
 	ck('mythread 行数只含有效用户', $cntMy > 0 && $cntMy <= $T);
 
+	// 只回读三个基准主题的标题，避免在内存中保存全部主题标题
+	$subjects = array();
+	$st = $pdo->prepare('SELECT subject FROM bbs_thread WHERE tid=?');
+	foreach(array($hotTid, $normalTid, $writeTid) as $_tid) {
+		$st->execute(array($_tid));
+		$subjects[$_tid] = (string)$st->fetchColumn();
+	}
+	unset($st);
+
+	$pdo->exec('PRAGMA synchronous = NORMAL');
 	$pdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
 	$pdo = NULL;
 	clearstatcache(TRUE, $dbfile);
@@ -346,9 +360,9 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 
 	return array(
 		'posts' => $N, 'threads' => $T, 'users' => $U, 'forums' => $F, 'seed' => $seed,
-		'hot_tid' => $hotTid, 'hot_fid' => intval($thread_fid[$hotTid]), 'hot_replies' => $hotReplies, 'hot_subject' => $thread_subject[$hotTid],
-		'normal_tid' => $normalTid, 'normal_fid' => intval($thread_fid[$normalTid]), 'normal_replies' => $normalReplies, 'normal_subject' => $thread_subject[$normalTid],
-		'write_tid' => $writeTid, 'write_fid' => intval($thread_fid[$writeTid]), 'write_replies' => $writeReplies, 'write_subject' => $thread_subject[$writeTid],
+		'hot_tid' => $hotTid, 'hot_fid' => intval($thread_fid[$hotTid]), 'hot_replies' => $hotReplies, 'hot_subject' => $subjects[$hotTid],
+		'normal_tid' => $normalTid, 'normal_fid' => intval($thread_fid[$normalTid]), 'normal_replies' => $normalReplies, 'normal_subject' => $subjects[$normalTid],
+		'write_tid' => $writeTid, 'write_fid' => intval($thread_fid[$writeTid]), 'write_replies' => $writeReplies, 'write_subject' => $subjects[$writeTid],
 		'top_uid' => $topUid, 'top_threads' => $topThreads, 'top_username' => 'user'.$topUid,
 		'seed_seconds' => round(microtime(TRUE) - $t0, 2), 'db_bytes' => $dbBytes,
 		'created_at' => time(),
@@ -473,6 +487,7 @@ $hotDeepPage = min(3, $hotPages);
 
 $homePages = max(1, (int)ceil($meta['threads'] / 20));
 $homeMidPage = max(2, (int)floor($homePages / 2));
+$homeLastPage = $homePages;
 $f1Threads = (int)($forumlist[1]['threads'] ?? 1);
 $f1Pages = max(1, (int)ceil($f1Threads / 20));
 $f1MidPage = min($f1Pages, (int)floor($f1Pages / 2) + 1);
@@ -487,6 +502,17 @@ $rows[] = stress_bench("首页列表 page={$homeMidPage}（深翻页）", $readI
 	$threadlist = thread_find_by_fids($fids, $homeMidPage, 20, 'lastpid');
 	thread_list_access_filter($threadlist, 0);
 });
+$rows[] = stress_bench("首页列表 page={$homeLastPage}（末页）", $readIters, function() use ($fids, $homeLastPage) {
+	$threadlist = thread_find_by_fids($fids, $homeLastPage, 20, 'lastpid');
+	thread_list_access_filter($threadlist, 0);
+});
+$fidsPartial = count($fids) > 2 ? array_slice($fids, 0, intval(ceil(count($fids) / 2))) : array();
+if(count($fidsPartial) >= 2 && count($fidsPartial) < count($fids)) {
+	$rows[] = stress_bench('首页列表 部分版块('.count($fidsPartial).'个) page=1', $readIters, function() use ($fidsPartial) {
+		$threadlist = thread_find_by_fids($fidsPartial, 1, 20, 'lastpid');
+		thread_list_access_filter($threadlist, 0);
+	});
+}
 $rows[] = stress_bench('版块列表 fid=1 page=1', $readIters, function() {
 	$threadlist = thread_find_by_fid(1, 1, 20, 'lastpid');
 	thread_list_access_filter($threadlist, 0);

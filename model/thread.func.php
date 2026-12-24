@@ -36,9 +36,9 @@ function thread__delete($tid) {
 	return $r;
 }
 
-function thread__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
+function thread__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20, $index = '') {
 	// hook model_thread__find_start.php
-	$threadlist = db_find('thread', $cond, $orderby, $page, $pagesize, 'tid');
+	$threadlist = db_find('thread', $cond, $orderby, $page, $pagesize, 'tid', array(), NULL, $index);
 	// hook model_thread__find_end.php
 	return $threadlist;
 }
@@ -98,8 +98,8 @@ function thread_create($arr, &$pid) {
 	// 关联
 	if($ok && post__update($pid, array('tid'=>$tid)) === FALSE) $ok = FALSE;
 
-	// 我参与的发帖
-	if($ok && $uid && mythread_create($uid, $tid) === FALSE) $ok = FALSE;
+	// 我参与的发帖（新主题 tid 必不存在，无需先查重）
+	if($ok && $uid && mythread_create($uid, $tid, FALSE) === FALSE) $ok = FALSE;
 	
 	// 关联附件
 	if($ok && attach_assoc_post($pid) === FALSE) $ok = FALSE;
@@ -252,9 +252,9 @@ function thread_delete($tid) {
 	return $r;
 }
 
-function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
+function thread_find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20, $index = '') {
 	// hook model_thread_find_start.php
-	$threadlist = thread__find($cond, $orderby, $page, $pagesize);
+	$threadlist = thread__find($cond, $orderby, $page, $pagesize, $index);
 	!is_array($threadlist) AND $threadlist = array();
 	thread_format_list($threadlist);
 	// hook model_thread_find_end.php
@@ -341,15 +341,54 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	
 	global $forumlist;
 	$fids = array_map('intval', (array)$fids);
+	$page = max(1, intval($page));
+	$pagesize = max(1, intval($pagesize));
 	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
 	// 可见版块覆盖全部版块时去掉 fid 条件，直接走 lastpid/tid 索引，避免 IN 触发临时排序使深翻页退化
 	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
 	$cond = $showall ? array() : array('fid'=>$fids);
-	$threadlist = thread_find($cond, array($order=>-1), $page, $pagesize);
+	$threads = 0;
+	foreach((array)$forumlist as $_fid=>$_forum) {
+		($showall OR in_array(intval($_fid), $fids, TRUE)) AND $threads += intval($_forum['threads'] ?? 0);
+	}
+	$totalpage = max(1, (int)ceil($threads / $pagesize));
+	if($threads > 0 && $page > $totalpage) return array();
+	// 超过半数的深页从末尾反向查询，避免 OFFSET 线性扫过全索引，与单版块列表一致
+	$desc = TRUE;
+	if($page > 100 && $page > $totalpage / 2) {
+		$page = $totalpage - $page + 1;
+		$desc = FALSE;
+	}
+	$index = $showall ? '' : thread_find_fids_index($fids, $order, $page, $pagesize);
+	$threadlist = thread_find($cond, array($order => $desc ? -1 : 1), $page, $pagesize, $index);
+	$desc OR $threadlist = array_reverse($threadlist, TRUE);
 	
 	// hook model_thread_find_by_fids_end.php
 	
 	return $threadlist;
+}
+
+// 部分版块可见时，若顺序扫描 lastpid 索引的预计行数少于 IN 全量排序量，返回显式索引名，避免临时 B 树排序
+function thread_find_fids_index($fids, $order, $page, $pagesize) {
+	global $forumlist, $db;
+	static $has_index = NULL;
+	if($order !== 'lastpid' || count($fids) < 2 || !$db) return '';
+	$total = $visible = 0;
+	foreach((array)$forumlist as $_fid=>$_forum) {
+		$n = intval($_forum['threads'] ?? 0);
+		$total += $n;
+		in_array(intval($_fid), $fids, TRUE) AND $visible += $n;
+	}
+	if($total <= 0 || $visible <= 0) return '';
+	$offset = (max(1, intval($page)) - 1) * max(1, intval($pagesize));
+	// 顺序扫描成本约 (offset+limit)/p 行；默认 IN+排序需扫描并回表排序 visible 行（按 4 倍放大估算）
+	if(($offset + $pagesize) * $total >= $visible * $visible * 4) return '';
+	$index = $db->tablepre.'thread_lastpid';
+	if($has_index === NULL) {
+		$r = $db->sql_find_one('SELECT name FROM sqlite_master WHERE type=? AND name=?', array('index', $index));
+		$has_index = !empty($r);
+	}
+	return $has_index ? $index : '';
 }
 
 function thread_format(&$thread) {
