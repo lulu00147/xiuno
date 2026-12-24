@@ -750,4 +750,8 @@ ck('测试辅助函数目录复制与 Token 提取单一来源',
 	&& !str_contains($e2eSrc.$stressSrc, 'function test_copy_tree(')
 	&& !str_contains($e2eSrc.$stressSrc, 'function test_csrf_token('));
 
+// ---- 本轮收敛断言（第十六轮） ----
+ck('文件重试读取末次失败不再空等',
+	str_contains(file_get_contents($root.'/xiunophp/file.func.php'), "\$times > 0 AND usleep(100000);"));
+
 test_finish();

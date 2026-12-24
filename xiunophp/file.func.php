@@ -76,7 +76,7 @@ function file_get_contents_try($file, $times = 3) {
 			$s = file_get_contents($file);
 			if($s !== FALSE) return $s;
 		}
-		usleep(100000);
+		$times > 0 AND usleep(100000); // 末次失败后不再空等
 	}
 	return FALSE;
 }
