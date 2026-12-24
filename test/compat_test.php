@@ -759,4 +759,15 @@ ck('安装消息模板与前后台一致处理数组消息',
 	str_contains(file_get_contents($root.'/install/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;')
 	&& str_contains(file_get_contents($root.'/admin/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;'));
 
+// ---- 安全专项：改密后旧会话失效 ----
+$myRouteSec = file_get_contents($root.'/route/my.php');
+$adminUserRouteSec = file_get_contents($root.'/admin/route/user.php');
+$resetpwSrcSec = file_get_contents($root.'/tool/resetpw.php');
+ck('改密/重置密码后失效该用户其他会话', str_contains($sessModelSrc, 'function sess_delete_by_uid($uid, $keep_sid = \'\')')
+	&& str_contains($sessModelSrc, "\$cond['sid'] = array('<>'=>\$keep_sid);")
+	&& str_contains($myRouteSec, 'sess_delete_by_uid($uid);')
+	&& strpos($myRouteSec, 'sess_delete_by_uid($uid);') < strpos($myRouteSec, 'user_token_set($uid);')
+	&& str_contains($adminUserRouteSec, "isset(\$update['password']) AND sess_delete_by_uid(\$_uid);")
+	&& str_contains($resetpwSrcSec, "sess_delete_by_uid(\$user['uid']);"));
+
 test_finish();

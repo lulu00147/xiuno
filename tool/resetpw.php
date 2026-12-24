@@ -19,5 +19,6 @@ $r = user_update($user['uid'], array(
 	'password' => user_password_hash($password),
 ));
 if($r === FALSE) exit("密码重置失败：$username\n");
+sess_delete_by_uid($user['uid']);
 
 echo "$username 密码已重设为：$password\n";

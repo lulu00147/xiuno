@@ -43,6 +43,7 @@ if(empty($action)) {
 		!user_password_verify($password_old, $user) AND message('password_old', lang('old_password_incorrect'));
 		$r = user_update($uid, array('password'=>user_password_hash($password_new)));
 		$r === FALSE AND message(-1, lang('password_modify_failed'));
+		sess_delete_by_uid($uid);
 		user_token_set($uid);
 		
 		// hook my_password_post_end.php

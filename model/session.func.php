@@ -139,6 +139,17 @@ function sess_destroy($sid) {
 	return TRUE;
 }
 
+// 使指定用户的其他会话失效（改密/重置密码后强制其他设备重新登录）
+function sess_delete_by_uid($uid, $keep_sid = '') {
+	global $sid;
+	$uid = intval($uid);
+	if($uid <= 0) return FALSE;
+	$keep_sid === '' AND $keep_sid = (string)$sid;
+	$cond = array('uid'=>$uid);
+	$keep_sid !== '' AND $cond['sid'] = array('<>'=>$keep_sid);
+	return db_delete('session', $cond);
+}
+
 function sess_gc($maxlifetime) {
 	global $time;
 	$expiry = $time - $maxlifetime;

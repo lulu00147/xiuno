@@ -170,6 +170,7 @@ if(empty($action) || $action == 'list') {
 
 		$r = user_update($_uid, $update);
 		$r === FALSE AND message(-1, lang('update_failed'));
+		isset($update['password']) AND sess_delete_by_uid($_uid);
 		
 		// hook admin_user_update_post_end.php
 		

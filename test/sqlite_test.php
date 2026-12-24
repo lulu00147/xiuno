@@ -386,6 +386,14 @@ ck('model_tx_commit 成功提交事务', $cm === TRUE && (int)$row_v['views'] ==
 $srow = sess_row('probe-sid', 7, 3, 2);
 ck('sess_row 统一构造会话行', $srow['sid'] === 'probe-sid' && $srow['uid'] === 7 && $srow['fid'] === 3
 	&& $srow['version'] === 2 && $srow['data'] === '' && $srow['last_date'] === $time);
+foreach(array('keep-7' => 7, 'drop-7' => 7, 'keep-8' => 8) as $_sid => $_uid) {
+	db_insert('session', array('sid'=>$_sid, 'uid'=>$_uid, 'fid'=>0, 'url'=>'', 'last_date'=>$time, 'data'=>'', 'ip'=>0, 'useragent'=>'', 'version'=>0));
+}
+$sid = 'keep-7';
+$n_sess = sess_delete_by_uid(7);
+ck('改密后删除该用户其他会话且保留当前与其它用户会话', $n_sess === 1
+	&& db_count('session', array('uid'=>7)) === 1 && db_count('session', array('uid'=>8)) === 1
+	&& db_count('session', array('sid'=>'keep-7')) === 1 && db_count('session', array('sid'=>'drop-7')) === 0);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();
