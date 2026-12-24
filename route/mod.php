@@ -26,20 +26,23 @@ if($action == 'top') {
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
+		empty($threadlist) AND message(-1, lang('thread_not_exists'));
 			
 		// hook mod_top_start.php
 		
 		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
-			if(forum_access_mod($fid, $gid, 'allowtop')) {
-				if(thread_top_change($tid, $top) === FALSE) {
-					$failed = TRUE;
-					continue;
-				}
-				// hook mod_top_log_create_before.php
-				modlog_create_thread('top', $thread);
+			if(!forum_access_mod($fid, $gid, 'allowtop')) {
+				$failed = TRUE;
+				continue;
 			}
+			if(thread_top_change($tid, $top) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
+			// hook mod_top_log_create_before.php
+			modlog_create_thread('top', $thread);
 		}
 		
 		// hook mod_top_end.php
@@ -65,6 +68,7 @@ if($action == 'top') {
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
+		empty($threadlist) AND message(-1, lang('thread_not_exists'));
 			
 		// hook mod_close_start.php
 		
@@ -72,14 +76,16 @@ if($action == 'top') {
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
 			// 关闭权限统一由 forum_access_close() 定义（当前沿用 allowtop）
-			if(forum_access_close($fid, $gid)) {
-				if(thread_update($tid, array('closed'=>$close)) === FALSE) {
-					$failed = TRUE;
-					continue;
-				}
-				// hook mod_close_log_create_before.php
-				modlog_create_thread('close', $thread);
+			if(!forum_access_close($fid, $gid)) {
+				$failed = TRUE;
+				continue;
 			}
+			if(thread_update($tid, array('closed'=>$close)) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
+			// hook mod_close_log_create_before.php
+			modlog_create_thread('close', $thread);
 		}
 		
 		// hook mod_close_end.php
@@ -102,20 +108,23 @@ if($action == 'top') {
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		
 		$threadlist = thread_find_by_tids($tidarr);
+		empty($threadlist) AND message(-1, lang('thread_not_exists'));
 		
 		// hook mod_delete_start.php
 		
 		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
-			if(forum_access_mod($fid, $gid, 'allowdelete')) {
-				if(thread_delete($tid) === FALSE) {
-					$failed = TRUE;
-					continue;
-				}
-				// hook mod_delete_log_create_before.php
-				modlog_create_thread('delete', $thread);
+			if(!forum_access_mod($fid, $gid, 'allowdelete')) {
+				$failed = TRUE;
+				continue;
 			}
+			if(thread_delete($tid) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
+			// hook mod_delete_log_create_before.php
+			modlog_create_thread('delete', $thread);
 		}
 		
 		// hook mod_delete_end.php
@@ -138,6 +147,7 @@ if($action == 'top') {
 		$tidarr = param('tidarr', array());
 		empty($tidarr) AND message(-1, lang('please_choose_thread'));
 		$threadlist = thread_find_by_tids($tidarr);
+		empty($threadlist) AND message(-1, lang('thread_not_exists'));
 			
 		$newfid = intval(param('newfid', 0));
 		!forum_read($newfid) AND message(-1, lang('forum_not_exists'));
@@ -147,15 +157,17 @@ if($action == 'top') {
 		$failed = FALSE;
 		foreach($threadlist as $tid=>$thread) {
 			$fid = $thread['fid'];
-			if(forum_access_mod($fid, $gid, 'allowmove')) {
-				if($fid == $newfid) continue;
-				if(thread_update($tid, array('fid'=>$newfid)) === FALSE) {
-					$failed = TRUE;
-					continue;
-				}
-				// hook mod_move_log_create_before.php
-				modlog_create_thread('move', $thread);
+			if(!forum_access_mod($fid, $gid, 'allowmove')) {
+				$failed = TRUE;
+				continue;
 			}
+			if($fid == $newfid) continue;
+			if(thread_update($tid, array('fid'=>$newfid)) === FALSE) {
+				$failed = TRUE;
+				continue;
+			}
+			// hook mod_move_log_create_before.php
+			modlog_create_thread('move', $thread);
 		}
 		
 		// 清理下缓存

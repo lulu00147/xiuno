@@ -62,14 +62,15 @@ function plugin_enable($dir) {
 	return TRUE;
 }
 
-// 清空插件编译缓存；仅删除 tmp 下的 .php 编译产物，保留 lock_*.lock 等运行期文件
+// 清空编译缓存：删除 tmp 下的全部编译产物（模板 .htm 与源码 .php），保留 .lock 等运行期文件
 function plugin_clear_tmp_dir() {
 	global $conf;
 	$ok = TRUE;
-	$files = glob($conf['tmp_path'].'*.php');
+	$files = glob($conf['tmp_path'].'*');
 	if(is_array($files)) {
 		foreach($files as $file) {
-			is_file($file) AND xn_unlink($file) === FALSE AND $ok = FALSE;
+			if(!is_file($file) || str_ends_with($file, '.lock')) continue;
+			xn_unlink($file) === FALSE AND $ok = FALSE;
 		}
 	}
 	return $ok;

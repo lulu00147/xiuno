@@ -14,6 +14,8 @@ if($action == 'cache') {
 		
 		// hook admin_other_cache_get_end.php
 		
+		$header['title'] = lang('admin_clear_cache');
+		$header['mobile_title'] = lang('admin_clear_cache');
 		$input = array();
 		$input['clear_tmp'] = form_checkbox('clear_tmp', 1);
 		$input['clear_cache'] = form_checkbox('clear_cache', 1);

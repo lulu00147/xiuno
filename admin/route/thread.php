@@ -143,6 +143,8 @@ if(empty($action) || $action == 'list') {
 	$queueid = _SESSION('thread_find_queueid');
 	empty($queueid) AND message(-1, lang('thread_queue_not_exists'));
 	
+	$header['title'] = lang('thread_admin');
+	$header['mobile_title'] = lang('thread_admin');
 	$page = max(1, intval(param(2, 1)));
 	$total = queue_count($queueid);
 	$pagination = pagination(url('thread-found-{page}'), $total, $page, $pagesize);

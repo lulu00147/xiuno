@@ -28,7 +28,7 @@
 	<script src="<?php echo form_esc($conf['view_url']);?>js/xiuno.js"></script>
 	<script>
 	var debug = DEBUG = <?php echo DEBUG; ?>;
-	var url_rewrite_on = <?php echo $conf['url_rewrite_on'];?>;
+	var url_rewrite_on = <?php echo intval($conf['url_rewrite_on'] ?? 0);?>;
 	var forumarr = <?php echo xn_json_encode($forumarr);?>;
 	var fid = <?php echo intval($fid);?>;
 	var uid = <?php echo intval($uid);?>;

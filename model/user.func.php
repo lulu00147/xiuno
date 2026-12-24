@@ -459,6 +459,21 @@ function user_return_url_check($url) {
 	return TRUE;
 }
 
+// 同步登录回跳地址：附加当前用户信息加密令牌
+function user_synlogin_url($user, $return_url) {
+	$arr = array(
+		'uid'=>$user['uid'],
+		'gid'=>$user['gid'],
+		'username'=>$user['username'],
+		'avatar_url'=>$user['avatar_url'],
+		'email'=>$user['email'],
+		'mobile'=>$user['mobile'] ?? '',
+	);
+	$s = xn_encrypt(xn_json_encode($arr));
+	$sep = strpos($return_url, '?') === FALSE ? '?' : '&';
+	return $return_url.$sep.'token='.$s;
+}
+
 // 前台登录验证
 function user_login_check() {
 	global $user, $ajax;

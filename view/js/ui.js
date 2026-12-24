@@ -404,7 +404,7 @@ function copyFormState(src, dst) {
 	if(src.nodeType !== 1 || dst.nodeType !== 1) return;
 	var tag = src.tagName;
 	if(tag === 'INPUT') {
-		dst.value = src.value;
+		if(src.type !== 'file') dst.value = src.value;
 		dst.checked = src.checked;
 	} else if(tag === 'TEXTAREA') {
 		dst.value = src.value;

@@ -122,6 +122,16 @@ foreach($bad_return_urls as $bad_url) {
 	ck('同步登录拒绝非法返回地址: '.str_replace(array("\r", "\n"), '', $bad_url), !user_return_url_check($bad_url));
 }
 
+$syn_user = array('uid'=>2, 'gid'=>101, 'username'=>'syn', 'avatar_url'=>'view/img/avatar.png', 'email'=>'syn@example.com');
+$syn_url1 = user_synlogin_url($syn_user, 'http://other.example.com/cb');
+$syn_url2 = user_synlogin_url($syn_user, 'http://other.example.com/cb?x=1');
+parse_str((string)parse_url($syn_url1, PHP_URL_QUERY), $syn_q1);
+parse_str((string)parse_url($syn_url2, PHP_URL_QUERY), $syn_q2);
+$syn_data1 = isset($syn_q1['token']) ? xn_json_decode(xn_decrypt($syn_q1['token'])) : array();
+ck('同步登录回跳地址按有无查询串拼接 token', str_starts_with($syn_url1, 'http://other.example.com/cb?token=')
+	&& str_starts_with($syn_url2, 'http://other.example.com/cb?x=1&token=')
+	&& is_array($syn_data1) && ($syn_data1['uid'] ?? 0) === 2 && ($syn_data1['username'] ?? '') === 'syn');
+
 // 7. Zip Slip 防护
 $zipfile = $tmp.'evil.zip';
 $z = new ZipArchive();
@@ -187,9 +197,10 @@ if($bad) echo '  '.implode(', ', $bad)."\n";
 // 9. 插件清缓存不影响运行期锁文件
 include $root.'/model/plugin.func.php';
 file_put_contents($tmp.'model_user.func.php', '<?php // compiled');
+file_put_contents($tmp.'view_htm_index.htm', '<?php // compiled template');
 xn_lock_start('plugin_install');
 plugin_clear_tmp_dir();
-ck('plugin_clear_tmp_dir 清理编译缓存但保留锁', !is_file($tmp.'model_user.func.php') && is_file($tmp.'lock_plugin_install.lock'));
+ck('plugin_clear_tmp_dir 清理编译缓存但保留锁', !is_file($tmp.'model_user.func.php') && !is_file($tmp.'view_htm_index.htm') && is_file($tmp.'lock_plugin_install.lock'));
 xn_lock_end('plugin_install');
 ck('plugin_dir_suffix 提取类型后缀', plugin_dir_suffix('foo_bar') === '_bar' && plugin_dir_suffix('foo') === '' && plugin_dir_suffix('a_b_c') === '_b_c');
 

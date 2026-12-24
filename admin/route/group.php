@@ -27,7 +27,7 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {
 		
-		$gidarr = param('_gid', array(0));
+		$gidarr = param('_gid', array());
 		$namearr = param('name', array(''));
 		$creditsfromarr = param('creditsfrom', array(0));
 		$creditstoarr = param('creditsto', array(0));

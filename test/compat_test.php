@@ -452,4 +452,28 @@ ck('帖子与附件 ID 参数整数化', str_contains($postRouteSrc, "\$tid = in
 ck('核心工具对未初始化超级全局安全兜底', str_contains(file_get_contents($root.'/xiunophp/misc.func.php'), "_SERVER('lang', array())")
 	&& str_contains(file_get_contents($root.'/xiunophp/xn_html_safe.func.php'), "\$child = \$first ? \$first : \$next;"));
 
+// ---- 本轮收敛断言 ----
+ck('插件清缓存同时清理模板编译产物并保留锁', str_contains(file_get_contents($root.'/model/plugin.func.php'), "glob(\$conf['tmp_path'].'*')")
+	&& str_contains(file_get_contents($root.'/model/plugin.func.php'), "!is_file(\$file) || str_ends_with(\$file, '.lock')"));
+$adminGroupRoute = file_get_contents($root.'/admin/route/group.php');
+ck('后台用户组提交缺失 _gid 不再默认游客组', str_contains($adminGroupRoute, "param('_gid', array())")
+	&& !str_contains($adminGroupRoute, "param('_gid', array(0))"));
+$modRoute = file_get_contents($root.'/route/mod.php');
+ck('版主批量操作无权限/无主题不返回成功', substr_count($modRoute, "empty(\$threadlist) AND message(-1, lang('thread_not_exists'));") === 4
+	&& substr_count($modRoute, "\t\t\tif(!forum_access_mod(") + substr_count($modRoute, "\t\t\tif(!forum_access_close(") === 4
+	&& !str_contains($modRoute, "if(forum_access_mod(\$fid, \$gid, 'allowtop')) {"));
+$userRouteSrc = file_get_contents($root.'/route/user.php');
+$userModelSrc = file_get_contents($root.'/model/user.func.php');
+ck('同步登录未登录先登录后补发令牌', str_contains($userRouteSrc, "param('synlogin') && !empty(\$_SESSION['return_url'])")
+	&& str_contains($userRouteSrc, "url('user-login', array('synlogin'=>1))")
+	&& str_contains($userRouteSrc, 'http_location(user_synlogin_url($user, $return_url));')
+	&& str_contains($userModelSrc, 'function user_synlogin_url($user, $return_url)'));
+$messageTpl = file_get_contents($root.'/view/htm/message.htm');
+ck('消息页数组内容转义输出', str_contains($messageTpl, 'form_esc(print_r($message, 1))') && !str_contains($messageTpl, 'print_r($message, 1) :'));
+ck('后端克隆不复制 file input 值', str_contains($uiSrc, "if(src.type !== 'file') dst.value = src.value;"));
+ck('后台查找页与缓存页补齐页面标题', str_contains(file_get_contents($root.'/admin/route/thread.php'), "\$header['title'] = lang('thread_admin');")
+	&& str_contains(file_get_contents($root.'/admin/route/other.php'), "\$header['title'] = lang('admin_clear_cache');"));
+ck('头部 BASE_HREF 与页脚配置值转义', str_contains(file_get_contents($root.'/view/htm/header.inc.htm'), 'form_esc(BASE_HREF)')
+	&& str_contains(file_get_contents($root.'/view/htm/footer.inc.htm'), "intval(\$conf['url_rewrite_on'] ?? 0)"));
+
 test_finish();

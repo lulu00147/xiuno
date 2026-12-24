@@ -58,7 +58,7 @@ if(empty($action)) {
 
 		// hook user_login_get_start.php
 
-		$referer = http_referer();
+		$referer = (param('synlogin') && !empty($_SESSION['return_url'])) ? url('user-synlogin') : http_referer();
 		$header['title'] = lang('user_login');
 
 		// hook user_login_get_end.php
@@ -210,6 +210,14 @@ if(empty($action)) {
 	$token = param('token', '');
 	$return_url = param('return_url', '');
 
+	if($token === '' && $uid && !empty($_SESSION['return_url'])) {
+		// 未登录用户完成登录后继续同步登录：补发令牌并跳回来源系统
+		$return_url = (string)_SESSION('return_url');
+		unset($_SESSION['return_url']);
+		!user_return_url_check($return_url) AND message(-1, lang('unauthorized_access'));
+		http_location(user_synlogin_url($user, $return_url));
+	}
+
 	$s = xn_decrypt($token);
 	$s === '' AND message(-1, lang('unauthorized_access'));
 	$arr = explode("\t", $s);
@@ -222,28 +230,15 @@ if(empty($action)) {
 
 	$_SESSION['return_url'] = $return_url;
 	if(!$uid) {
-		http_location(url('user-login'));
+		http_location(url('user-login', array('synlogin'=>1)));
 	} else {
 		$return_url = _SESSION('return_url');
 
 		empty($return_url) AND message(-1, lang('request_synlogin_again'));
 		unset($_SESSION['return_url']);
 
-		$arr = array(
-			'uid'=>$user['uid'],
-			'gid'=>$user['gid'],
-			'username'=>$user['username'],
-			'avatar_url'=>$user['avatar_url'],
-			'email'=>$user['email'],
-			'mobile'=>$user['mobile'],
-		);
-		$s = xn_json_encode($arr);
-		$s = xn_encrypt($s);
-
 		// 将 token 附加到 URL，跳转回去 | add token into URL, jump back
-		$sep = strpos($return_url, '?') === FALSE ? '?' : '&';
-		$url = $return_url.$sep.'token='.$s;
-		http_location($url);
+		http_location(user_synlogin_url($user, $return_url));
 	}
 
 }
