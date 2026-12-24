@@ -76,7 +76,6 @@ return array(
 	'forum_icon'=>'Icon',
 	'forum_name'=>'Name',
 	'forum_rank'=>'Rank',
-	'forum_edit'=>'Edit',
 	'forum_delete'=>'Delete',
 	'forum_brief'=>'Brief',
 	'forum_announcement'=>'Announcement',

@@ -226,6 +226,8 @@ if(empty($action) || $action == 'list') {
 	
 	message(0, lang('forum_delete_successfully'));
 	
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_forum_end.php

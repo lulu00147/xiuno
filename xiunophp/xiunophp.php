@@ -76,7 +76,8 @@ date_default_timezone_set($conf['timezone']);
 !empty($_SERVER['HTTP_X_REWRITE_URL']) AND $_SERVER['REQUEST_URI'] = $_SERVER['HTTP_X_REWRITE_URL'];
 !isset($_SERVER['REQUEST_URI']) AND $_SERVER['REQUEST_URI'] = '';
 $_SERVER['REQUEST_URI'] = request_uri_normalize($_SERVER['REQUEST_URI']); // 兼容 iis6
-$_REQUEST = array_merge($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER['REQUEST_URI']));
+// 使用 array_replace 保留数字键：array_merge 会重排数字键，导致查询串中的 0/1 等键篡改路由参数
+$_REQUEST = array_replace($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER['REQUEST_URI']));
 
 // IP 地址
 !isset($_SERVER['REMOTE_ADDR']) AND $_SERVER['REMOTE_ADDR'] = '';

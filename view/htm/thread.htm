@@ -218,7 +218,9 @@ jform.on('submit', function() {
 		if(code == 0) {
 			var s = '<ul>'+message+'</ul>';
 			var jli = $(s).find('li');
-			jli.insertBefore($('.postlist > .post').last());
+			var jnewpost = $('.postlist > .newpost');
+			if(jnewpost.length) jli.insertBefore(jnewpost);
+			else jli.appendTo('.postlist');
 			resize_image();
 			resize_table();
 			jsubmit.button('reset');

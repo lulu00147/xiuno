@@ -203,6 +203,8 @@ if($action == 'top') {
 	// hook mod_delete_user_end.php
 	
 	message(0, lang('delete_successfully'));
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook mod_end.php

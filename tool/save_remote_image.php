@@ -43,7 +43,9 @@ while($processed < $limit) {
 		$raw = $post['message'];
 		preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $s, $m);
 		$n = 0;
+		$done = array();
 		foreach($m[1] as $url) {
+			if(isset($done[$url])) continue;
 			foreach($localurls as $localurl) {
 				if(str_starts_with($url, $localurl)) continue 2;
 			}
@@ -76,6 +78,7 @@ while($processed < $limit) {
 			}
 			$s = str_replace($url, $attach_url.$filename, $s);
 			$raw = str_replace($url, $attach_url.$filename, $raw);
+			$done[$url] = TRUE;
 			$n++;
 		}
 

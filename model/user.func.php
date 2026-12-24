@@ -421,6 +421,7 @@ function user_token_set($uid) {
 	global $time;
 	if(empty($uid)) return '';
 	$token = user_token_gen($uid);
+	if($token === '') return '';
 	cookie_set('bbs_token', $token, $time + 8640000);
 	
 	// hook model_user_token_set_end.php
@@ -470,8 +471,15 @@ function user_synlogin_url($user, $return_url) {
 		'mobile'=>$user['mobile'] ?? '',
 	);
 	$s = xn_encrypt(xn_json_encode($arr));
+	$frag = '';
+	$pos = strpos($return_url, '#');
+	if($pos !== FALSE) {
+		$frag = substr($return_url, $pos);
+		$return_url = substr($return_url, 0, $pos);
+	}
+	$return_url = rtrim($return_url, '?&');
 	$sep = strpos($return_url, '?') === FALSE ? '?' : '&';
-	return $return_url.$sep.'token='.$s;
+	return $return_url.$sep.'token='.$s.$frag;
 }
 
 // 前台登录验证

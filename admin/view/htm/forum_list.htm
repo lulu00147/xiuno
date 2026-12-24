@@ -17,7 +17,7 @@
 									<th width="130"></th>
 									<th><?php echo lang('forum_name');?></th>
 									<th width="100"><?php echo lang('forum_rank');?></th>
-									<th width="100" class="text-center"><?php echo lang('forum_edit');?></th>
+									<th width="100" class="text-center"><?php echo lang('edit');?></th>
 									<th width="100" class="text-center"><?php echo lang('forum_delete');?></th>
 								</tr>
 							</thead>
@@ -33,7 +33,7 @@
 									</td>
 									<td><input type="text" class="form-control" name="name[<?php echo intval($_fid);?>]" value="<?php echo form_esc($_forum['name']); ?>" placeholder="<?php echo lang('forum_name');?>" /></td>
 									<td><input type="text" class="form-control" name="rank[<?php echo intval($_fid);?>]" value="<?php echo intval($_forum['rank']); ?>" placeholder="<?php echo lang('forum_rank');?>" /></td>
-									<td><a class="btn row_edit" role="button" tabindex="0"><?php echo lang('forum_edit');?></a></td>
+									<td><a class="btn row_edit" role="button" tabindex="0"><?php echo lang('edit');?></a></td>
 									<td><a class="btn row_delete" role="button" tabindex="0"><?php echo lang('forum_delete');?></a></td>
 								</tr>
 								<?php } ?>

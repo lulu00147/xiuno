@@ -165,7 +165,6 @@ if($action == 'create') {
 			
 			if($fid != $newfid) {
 				!forum_access_user($newfid, $gid, 'allowthread') AND message(-1, lang('user_group_insufficient_privilege'));
-				!($uid > 0 && $post['uid'] == $uid) AND !forum_access_mod($newfid, $gid, 'allowupdate') AND message(-1, lang('user_group_insufficient_privilege'));
 				$arr['fid'] = $newfid;
 			}
 			if($subject != $thread['subject']) {
@@ -233,6 +232,8 @@ if($action == 'create') {
 	
 	message(0, lang('delete_successfully'));
 
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook post_end.php

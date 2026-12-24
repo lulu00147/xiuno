@@ -11,7 +11,6 @@ return array(
 	'download'=>'下载',
 	'install'=>'安装',
 	'unstall'=>'卸载',
-	'update'=>'更新',
 	'checkall'=>'全选',
 	'back'=>'返回',
 	'username'=>'用户名',
@@ -45,7 +44,6 @@ return array(
 	'guest_group'=>'游客组',
 	'create_date'=>'创建时间',
 	'tips'=>'注',
-	'keyword'=>'关键词',
 	'my'=>'我的',
 	
 	'month_ago'=>'月前',
@@ -85,8 +83,6 @@ return array(
 	'default_forum_brief'=>'默认版块介绍',
 	
 	'password_old'=>'旧密码',
-	'password_new'=>'新密码',
-	'password_new_repeat'=>'重复新密码',
 	'update_password'=>'修改密码',
 	
 	'user_login_successfully'=>'登录成功',
@@ -121,7 +117,6 @@ return array(
 	'request_synlogin_again'=>'请重新发起同步登录请求',
 	'delete_user'=>'删除用户',
 	'confirm_delete_user'=>'确定删除用户？',
-	'confirm_delete'=>'确定删除？',
 	'user_create_not_on'=>'未开启用户注册',
 	
 	// 个人中心
@@ -196,7 +191,6 @@ return array(
 	
 	
 	// 版主管理
-	'please_choose_thread' => '请选择主题',
 	'set_completely' => '设置完成',
 	'delete_completely' => '删除完成',
 	'move_completely' => '移动完成',
@@ -217,7 +211,7 @@ return array(
 	'top_thread' => '置顶主题',
 	'top_range' => '置顶范围',
 	'delete_thread' => '删除主题',
-	'move_thread' => '删除主题',
+	'move_thread' => '移动主题',
 	'confirm_delete' => '确定删除吗？',
 	'close_thread' => '关闭主题',
 	'close_status' => '状态',

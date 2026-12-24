@@ -10,7 +10,7 @@ function plugin_include($srcfile) {
 	$tmpfile = $conf['tmp_path'].substr(str_replace(array('/', '\\'), '_', $srcfile), $len);
 	clearstatcache(TRUE, $srcfile);
 	clearstatcache(TRUE, $tmpfile);
-	$stale = !is_file($tmpfile) || DEBUG > 1 || filemtime($srcfile) > filemtime($tmpfile);
+	$stale = !is_file($tmpfile) || DEBUG > 1 || plugin_template_mtime($srcfile) > filemtime($tmpfile);
 	if($stale) {
 		$s = plugin_compile_srcfile($srcfile);
 		$g_include_slot_kv = array();
@@ -22,6 +22,37 @@ function plugin_include($srcfile) {
 		if(file_put_contents_atomic($tmpfile, $s) === FALSE) return $srcfile;
 	}
 	return $tmpfile;
+}
+
+// 模板文件及其 <template include> 依赖的最新修改时间，避免被包含模板更新后仍命中旧编译缓存
+function plugin_template_mtime($srcfile) {
+	$mtime = is_file($srcfile) ? filemtime($srcfile) : 0;
+	if(!str_ends_with((string)$srcfile, '.htm')) return $mtime;
+	$pending = array($srcfile);
+	$seen = array();
+	for($i = 0; $i < 10 && $pending; $i++) {
+		$next = array();
+		foreach($pending as $file) {
+			$filekey = (string)$file;
+			if(isset($seen[$filekey]) || !is_file($filekey)) continue;
+			$seen[$filekey] = TRUE;
+			$s = file_get_contents($filekey);
+			if($s === FALSE || !str_contains($s, '<template')) continue;
+			if(!preg_match_all('#<template\s+include="([^"]+)"#i', $s, $m)) continue;
+			foreach($m[1] as $inc) {
+				if(!preg_match('#^([A-Za-z]:[\\\\/]|/)#', $inc)) {
+					$inc = APP_PATH.preg_replace('#^\\./#', '', $inc);
+				}
+				clearstatcache(TRUE, $inc);
+				if(!is_file($inc)) continue;
+				$t = filemtime($inc);
+				if($t > $mtime) $mtime = $t;
+				$next[] = $inc;
+			}
+		}
+		$pending = $next;
+	}
+	return $mtime;
 }
 
 function plugin_include_slot($m) {

@@ -131,6 +131,10 @@ $syn_data1 = isset($syn_q1['token']) ? xn_json_decode(xn_decrypt($syn_q1['token'
 ck('同步登录回跳地址按有无查询串拼接 token', str_starts_with($syn_url1, 'http://other.example.com/cb?token=')
 	&& str_starts_with($syn_url2, 'http://other.example.com/cb?x=1&token=')
 	&& is_array($syn_data1) && ($syn_data1['uid'] ?? 0) === 2 && ($syn_data1['username'] ?? '') === 'syn');
+$syn_url3 = user_synlogin_url($syn_user, 'http://other.example.com/cb?x=1#frag');
+$syn_url4 = user_synlogin_url($syn_user, 'http://other.example.com/cb?');
+ck('同步登录 token 位于锚点前且不重复分隔符', str_starts_with($syn_url3, 'http://other.example.com/cb?x=1&token=') && str_ends_with($syn_url3, '#frag')
+	&& str_starts_with($syn_url4, 'http://other.example.com/cb?token=') && !str_contains($syn_url4, '?&'));
 
 // 7. Zip Slip 防护
 $zipfile = $tmp.'evil.zip';
@@ -144,6 +148,7 @@ $safe_attr = xn_html_safe('<custom><img src="/a.png" onerror="alert(1)">hi</cust
 ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($safe_nested, '<script') && str_contains($safe_nested, 'ok')
 	&& !str_contains($safe_attr, 'onerror') && str_contains($safe_attr, 'src="/a.png"'));
 ck('xn_html_safe 允许 background-image 的 URL 值', str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png);color:red">x</p>'), 'background-image:url(https://a/b.png)'));
+ck('xn_html_safe 保留泰文内容', str_contains(xn_html_safe('<p>สวัสดี</p>'), 'สวัสดี'));
 $zipfile2 = $tmp.'good.zip';
 $z = new ZipArchive();
 $z->open($zipfile2, ZipArchive::CREATE);

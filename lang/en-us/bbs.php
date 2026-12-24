@@ -11,7 +11,6 @@ return array(
 	'download'=>'Download',
 	'install'=>'Install',
 	'unstall'=>'Unstall',
-	'update'=>'Update',
 	'checkall'=>'Check All',
 	'back'=>'Back',
 	'username'=>'User Name',
@@ -45,7 +44,6 @@ return array(
 	'guest_group'=>'Guest Group',
 	'create_date'=>'Create Date',
 	'tips'=>'Tips',
-	'keyword'=>'Keyword',
 	'my'=>'My',
 
 	'month_ago'=>' Months+',
@@ -85,8 +83,6 @@ return array(
 	'default_forum_brief'=>'Default Forum Brief',
 	
 	'password_old'=>'Old Password',
-	'password_new'=>'New Password',
-	'password_new_repeat'=>'Repeat Password',
 	'update_password'=>'Update Password',
 	
 	'user_login_successfully'=>'Login Sucessfully',
@@ -121,7 +117,6 @@ return array(
 	'request_synlogin_again'=>'Please re launch synchronous login request',
 	'delete_user'=>'Delete User',
 	'confirm_delete_user'=>'Sure to delete user ?',
-	'confirm_delete'=>'Sure to delete ?',
 	'user_create_not_on'=>'User create disabed',
 	
 	// my profile
@@ -195,7 +190,6 @@ return array(
 	'thread_has_already_closed' => 'Thread has already closed',
 	
 	// moderator
-	'please_choose_thread' => 'Please choose thread',
 	'set_completely' => 'Set completely',
 	'delete_completely' => 'Delete completely',
 	'move_completely' => 'Move completely',
@@ -216,7 +210,7 @@ return array(
 	'top_thread' => 'Top Thread',
 	'top_range' => 'Top Range',
 	'delete_thread' => 'Delete thread',
-	'move_thread' => 'move thread',
+	'move_thread' => 'Move Thread',
 	'confirm_delete' => 'Confirm to delete ?',
 	'close_thread' => 'Close thread',
 	'close_status' => 'State',

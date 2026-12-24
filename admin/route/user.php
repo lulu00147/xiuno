@@ -197,6 +197,8 @@ if(empty($action) || $action == 'list') {
 	
 	message(0, lang('delete_successfully'));
 	
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_user_end.php

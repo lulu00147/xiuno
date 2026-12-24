@@ -40,6 +40,8 @@ if($action == 'cache') {
 	} else {
 		message(-1, lang('method_error'));
 	}
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_other_end.php

@@ -300,9 +300,9 @@ ck('安装初始化写入失败返回错误', str_contains($installSrc, "group_u
 	&& str_contains($installSrc, "(!is_dir(\$dir) && !xn_mkdir(\$dir, 0777)) AND message(-1, lang('directory_create_failed'));")
 	&& !str_contains(file_get_contents($root.'/install/install.func.php'), 'htmlspecialchars('));
 ck('安装与后台路由拒绝未知方法', substr_count($installSrc, "message(-1, lang('method_error'))") === 4
-	&& substr_count(file_get_contents($root.'/admin/route/user.php'), "message(-1, lang('method_error'))") === 3
+	&& substr_count(file_get_contents($root.'/admin/route/user.php'), "message(-1, lang('method_error'))") === 4
 	&& substr_count(file_get_contents($root.'/admin/route/index.php'), "message(-1, lang('method_error'))") === 2
-	&& substr_count(file_get_contents($root.'/route/user.php'), "message(-1, lang('method_error'))") === 3);
+	&& substr_count(file_get_contents($root.'/route/user.php'), "message(-1, lang('method_error'))") === 4);
 ck('同步登录返回地址校验并覆盖会话', str_contains(file_get_contents($root.'/route/user.php'), "!user_return_url_check(\$return_url) AND message(-1, lang('unauthorized_access'));")
 	&& str_contains(file_get_contents($root.'/route/user.php'), "\$_SESSION['return_url'] = \$return_url;")
 	&& str_contains(file_get_contents($root.'/model/user.func.php'), 'function user_return_url_check($url)'));
@@ -475,5 +475,63 @@ ck('后台查找页与缓存页补齐页面标题', str_contains(file_get_conten
 	&& str_contains(file_get_contents($root.'/admin/route/other.php'), "\$header['title'] = lang('admin_clear_cache');"));
 ck('头部 BASE_HREF 与页脚配置值转义', str_contains(file_get_contents($root.'/view/htm/header.inc.htm'), 'form_esc(BASE_HREF)')
 	&& str_contains(file_get_contents($root.'/view/htm/footer.inc.htm'), "intval(\$conf['url_rewrite_on'] ?? 0)"));
+
+// ---- 本轮收敛断言（第二轮） ----
+$xiunophpSrc = file_get_contents($root.'/xiunophp/xiunophp.php');
+ck('请求参数合并保留数字键', str_contains($xiunophpSrc, 'array_replace($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER[\'REQUEST_URI\']));')
+	&& !str_contains($xiunophpSrc, 'array_merge($_COOKIE, $_POST, $_GET'));
+$pluginCompileSrc = file_get_contents($root.'/model/plugin_compile.func.php');
+ck('模板编译缓存校验被包含模板修改时间', str_contains($pluginCompileSrc, 'function plugin_template_mtime($srcfile)')
+	&& str_contains($pluginCompileSrc, 'plugin_template_mtime($srcfile) > filemtime($tmpfile)'));
+$tplInner = $tmp.'tpl_inner.htm';
+$tplOuter = $tmp.'tpl_outer.htm';
+file_put_contents($tplInner, 'ONE');
+file_put_contents($tplOuter, '<template include="'.$tplInner.'"><slot name="x">X</slot></template>');
+touch($tplInner, time() - 20);
+clearstatcache();
+$tpl_mtime1 = plugin_template_mtime($tplOuter);
+touch($tplInner, time() + 5);
+clearstatcache();
+$tpl_mtime2 = plugin_template_mtime($tplOuter);
+ck('模板依赖文件更新会刷新编译判断时间', $tpl_mtime2 > $tpl_mtime1 && $tpl_mtime2 >= time() + 4);
+unlink($tplInner);
+unlink($tplOuter);
+$threadModelSrc = file_get_contents($root.'/model/thread.func.php');
+ck('主题列表权限过滤与扫描不注入置顶帖', str_contains($threadModelSrc, "if(!forum_access_user(\$thread['fid'], \$gid, 'allowread')) {")
+	&& !str_contains($threadModelSrc, "if(empty(\$forumlist[\$thread['fid']]['accesson'])) continue;")
+	&& str_contains($threadModelSrc, "function thread_find_by_fid(\$fid, \$page = 1, \$pagesize = 20, \$order = 'lastpid', \$withtop = TRUE)")
+	&& str_contains($threadModelSrc, "if(\$move && empty(forum__read(\$arr['fid']))) return FALSE;")
+	&& str_contains(file_get_contents($root.'/admin/route/thread.php'), "thread_find_by_fid(\$fid, \$page, \$pagesize, 'lastpid', FALSE)"));
+ck('令牌生成失败不写空 Cookie 且同步登录保留锚点', str_contains($userModelSrc, "if(\$token === '') return '';")
+	&& str_contains($userModelSrc, "\$pos = strpos(\$return_url, '#');")
+	&& str_contains($userModelSrc, "rtrim(\$return_url, '?&')"));
+ck('游客不获得回帖与引用入口', str_contains(file_get_contents($root.'/route/thread.php'), "\$allowpost = \$uid > 0 && forum_access_user(\$fid, \$gid, 'allowpost')"));
+ck('编辑首帖移动版块不再误判目标版块版主权限', !str_contains($postRouteSrc, "forum_access_mod(\$newfid, \$gid, 'allowupdate')"));
+$fallbackRoutes = array('route/my.php', 'route/user.php', 'route/attach.php', 'route/mod.php', 'route/post.php',
+	'admin/route/forum.php', 'admin/route/group.php', 'admin/route/user.php', 'admin/route/thread.php', 'admin/route/setting.php', 'admin/route/other.php');
+$fallbackOk = TRUE;
+foreach($fallbackRoutes as $rf) {
+	$fallbackOk = $fallbackOk && preg_match('/else\s*\{\s*message\(-1, lang\(\'method_error\'\)\);\s*\}\s*\/\/ hook/s', file_get_contents($root.'/'.$rf)) === 1;
+}
+ck('未知路由动作统一返回方法错误', $fallbackOk);
+ck('发帖表单字段错误定位到输入框', str_contains($postTpl, "jform.find('[name=\"'+code+'\"]').alert(message).focus();"));
+ck('注册表单提交前清理校验状态', preg_match('/jform\.on\(\'submit\', function\(\) \{\s*jform\.reset\(\);/', file_get_contents($root.'/view/htm/user_create.htm')) === 1);
+ck('快速回复优先插入回复框前', str_contains($threadTpl, "var jnewpost = $('.postlist > .newpost');")
+	&& str_contains($threadTpl, "else jli.appendTo('.postlist');"));
+ck('HTML 过滤保留泰文文本', !str_contains(file_get_contents($root.'/xiunophp/xn_html_safe.func.php'), '\\p{Thai}'));
+ck('远程图片工具按帖子内 URL 去重', str_contains($remoteSrc, '$done = array();')
+	&& str_contains($remoteSrc, 'if(isset($done[$url])) continue;')
+	&& str_contains($remoteSrc, '$done[$url] = TRUE;'));
+$dbTpl = file_get_contents($root.'/install/view/htm/db.htm');
+ck('安装模板脚本位于页脚之前且页脚结构闭合', strpos($dbTpl, '<script>') < strpos($dbTpl, 'footer.inc.htm')
+	&& !str_contains(file_get_contents($root.'/install/view/htm/footer.inc.htm'), "</div></body>")
+	&& str_contains(file_get_contents($root.'/install/view/htm/header.inc.htm'), "form_esc(\$conf['version'])"));
+foreach(array('lang/zh-cn/bbs.php', 'lang/en-us/bbs.php', 'lang/zh-cn/bbs_admin.php', 'lang/en-us/bbs_admin.php') as $lf) {
+	preg_match_all("/^\s*'([^']+)'\s*=>/m", file_get_contents($root.'/'.$lf), $lm);
+	$dups = array_filter(array_count_values($lm[1]), function($n) { return $n > 1; });
+	ck('语言包无重复键: '.$lf, empty($dups));
+}
+ck('中文移动主题文案正确且版块列表复用通用编辑键', str_contains(file_get_contents($root.'/lang/zh-cn/bbs.php'), "'move_thread' => '移动主题'")
+	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), "lang('edit')"));
 
 test_finish();

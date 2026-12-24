@@ -324,6 +324,39 @@ $qup = post_update($rpid, array('doctype'=>0, 'message'=>'reply-new'));
 $qrow = db_find_one('post', array('pid'=>$rpid));
 ck('编辑回复保留引用并重建引用块', $qup !== FALSE && str_contains($qrow['message_fmt'], '<blockquote') && str_contains($qrow['message_fmt'], 'reply-new') && (int)$qrow['quotepid'] === $qpid);
 $gid = 0;
+
+// 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
+$f1_before = db_find_one('forum', array('fid'=>1));
+$t1_before = db_find_one('thread', array('tid'=>$t1));
+$r_mv = thread_update($t1, array('fid'=>999999));
+$f1_after = db_find_one('forum', array('fid'=>1));
+$t1_after = db_find_one('thread', array('tid'=>$t1));
+ck('thread_update 移动目标版块不存在拒绝且不改统计', $r_mv === FALSE
+	&& (int)$f1_after['threads'] === (int)$f1_before['threads'] && (int)$t1_after['fid'] === (int)$t1_before['fid']);
+$saved_forumlist = $GLOBALS['forumlist'];
+$saved_grouplist = isset($GLOBALS['grouplist']) ? $GLOBALS['grouplist'] : NULL;
+$GLOBALS['forumlist'] = array(1=>array('fid'=>1,'accesson'=>0,'accesslist'=>array()), 2=>array('fid'=>2,'accesson'=>0,'accesslist'=>array()));
+$GLOBALS['grouplist'] = array(0=>array('allowread'=>0), 101=>array('allowread'=>1));
+$tl_deny = array(101=>array('tid'=>101,'fid'=>1));
+thread_list_access_filter($tl_deny, 0);
+$tl_allow = array(101=>array('tid'=>101,'fid'=>1));
+thread_list_access_filter($tl_allow, 101);
+ck('thread_list_access_filter 未开启 accesson 版块也按组读权限过滤', $tl_deny === array() && isset($tl_allow[101]));
+$GLOBALS['forumlist'] = $saved_forumlist;
+if($saved_grouplist === NULL) unset($GLOBALS['grouplist']); else $GLOBALS['grouplist'] = $saved_grouplist;
+$conf['order_default'] = 'lastpid';
+db_update('thread', array('tid'=>$t1), array('lastpid'=>10));
+db_update('thread', array('tid'=>$t2), array('lastpid'=>20));
+db_update('thread', array('tid'=>$t3), array('lastpid'=>30));
+db_update('thread', array('tid'=>$t4), array('lastpid'=>40));
+$GLOBALS['forumlist'][1]['threads'] = 10;
+$GLOBALS['forumlist'][2]['threads'] = 10;
+thread_top_change($t1, 3);
+$page_withtop = thread_find_by_fid(1, 1, 2, 'lastpid', TRUE);
+$page_notop = thread_find_by_fid(1, 1, 2, 'lastpid', FALSE);
+ck('thread_find_by_fid 可选跳过置顶注入供后台扫描', count($page_withtop) === 3 && count($page_notop) === 2
+	&& isset($page_withtop[$t1]) && !isset($page_notop[$t1]));
+thread_top_change($t1, 0);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

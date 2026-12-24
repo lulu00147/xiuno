@@ -70,6 +70,8 @@ if($action == 'base') {
 		message(-1, lang('method_error'));
 	}
 
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_setting_end.php

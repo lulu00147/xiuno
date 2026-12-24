@@ -241,6 +241,8 @@ if(empty($action)) {
 		http_location(user_synlogin_url($user, $return_url));
 	}
 
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook user_end.php

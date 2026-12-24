@@ -165,6 +165,8 @@ if(empty($action) || $action == 'list') {
 		message(-1, lang('method_error'));
 	}
 	
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_group_end.php

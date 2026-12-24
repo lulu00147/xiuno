@@ -74,7 +74,7 @@ if(empty($action) || $action == 'list') {
 	$page == 1 AND queue_destroy($queueid);
 	
 	// hook admin_thread_scan_start.php
-	$threadlist = thread_find_by_fid($fid, $page, $pagesize);
+	$threadlist = thread_find_by_fid($fid, $page, $pagesize, 'lastpid', FALSE);
 	
 	$tids = array();
 	$seen = array();
@@ -154,6 +154,8 @@ if(empty($action) || $action == 'list') {
 	
 	// hook admin_thread_found_end.php
 	include plugin_include(ADMIN_PATH."view/htm/thread_found.htm");
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook admin_thread_end.php

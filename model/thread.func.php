@@ -148,6 +148,7 @@ function thread_update($tid, $arr) {
 	// hook model_thread_update_start.php
 	
 	$move = isset($arr['fid']) && $arr['fid'] != $thread['fid'];
+	if($move && empty(forum__read($arr['fid']))) return FALSE;
 	if($move && db_begin() === FALSE) return FALSE;
 	
 	// 更改 fid, 移动主题，相关资源也需要更新
@@ -360,7 +361,7 @@ function thread__find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid'
 
 // $order: tid/lastpid
 // 按照: 发帖时间/最后回复时间 倒序，包含置顶帖
-function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid') {
+function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid', $withtop = TRUE) {
 	global $conf;
 
 	// hook model_thread_find_by_fid_start.php
@@ -370,7 +371,7 @@ function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid')
 	// hook model_thread_find_by_fid_middle.php
 	
 	// 查找置顶帖
-	if($order == $conf['order_default'] && $page == 1) {
+	if($withtop && $order == $conf['order_default'] && $page == 1) {
 		$toplist3 = thread_top_find(0);
 		$toplist1 = $fid ? thread_top_find($fid) : array();
 		$threadlist = $toplist3 + $toplist1 + $threadlist;
@@ -435,13 +436,11 @@ function thread_count($cond = array()) {
 
 // 对 $threadlist 权限过滤
 function thread_list_access_filter(&$threadlist, $gid) {
-	global $forumlist;
 	if(empty($threadlist)) return;
 	
 	// hook model_thread_list_access_filter_start.php
 	
 	foreach($threadlist as $tid=>$thread) {
-		if(empty($forumlist[$thread['fid']]['accesson'])) continue;
 		if(!forum_access_user($thread['fid'], $gid, 'allowread')) {
 			unset($threadlist[$tid]);
 		}

@@ -5,7 +5,6 @@ function xn_html_safe($doc, $arg = array()) {
 	$doc = (string)$doc;
 	if($doc === '') return '';
 	$doc = str_replace("\x00", '', $doc);
-	$doc = preg_replace('/\p{Thai}+/u', '', $doc);
 
 	$white_tag = array('a', 'b', 'i', 'u', 'font', 'strong', 'em', 'span',
 		'table', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'caption',

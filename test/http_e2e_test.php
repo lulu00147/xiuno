@@ -219,6 +219,13 @@ list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 ck('主题页输出转义不出现原始标签', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;') && !str_contains($body, '<b>XSS?</b>'));
 ck('主题页不执行脚本标签', !str_contains($body, '<script>alert(1)</script>'));
 ck('主题页 footer forumarr 仍为对象', str_contains($body, 'var forumarr = {"1"'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm&0=home');
+ck('查询串数字键不篡改路由参数', $code === 200 && str_contains($body, 'class="card card-thread"') && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array(
+	'message' => 'reply-body', 'doctype' => 1, 'return_html' => 1, 'quotepid' => 0, '_token' => $token2,
+), TRUE);
+$j = json_decode($body, TRUE);
+ck('回帖成功返回楼层 HTML', is_array($j) && ($j['code'] ?? '') === '0' && str_contains((string)($j['message'] ?? ''), 'reply-body'));
 
 // 5. 后台：退出后以管理员登录，二次密码登录 + 版块编辑原始入库/输出转义无二次转义
 list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm', null, TRUE);
@@ -227,6 +234,16 @@ ck('GET 退出被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-logout.htm', array('_token' => $token2), TRUE);
 $j = json_decode($body, TRUE);
 ck('POST 退出成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('默认 runlevel 游客不可读主题', $code === 200 && !str_contains($body, 'reply-body') && str_contains($body, '会员可读写'));
+$conffile = $tmp.'conf/conf.php';
+$confsrc = file_get_contents($conffile);
+$confsrc = preg_replace("/'runlevel'\s*=>\s*3/", "'runlevel' => 4", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('游客不显示引用/回复入口', $code === 200 && str_contains($body, 'reply-body') && !str_contains($body, 'post_reply'));
+$confsrc = preg_replace("/'runlevel'\s*=>\s*4/", "'runlevel' => 3", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
 $token = e2e_token($loginhtml);
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);

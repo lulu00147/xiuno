@@ -78,6 +78,7 @@ var jsubmit = $('#submit');
 var referer = <?php echo xn_json_encode(http_referer());?>;
 
 jform.on('submit', function() {
+	jform.reset();
 	var postdata = jform.serializeObject();
 	jsubmit.button('loading');
 	$.xpost(jform.attr('action'), postdata, function(code, message) {

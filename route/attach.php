@@ -151,6 +151,8 @@ if(empty($action) || $action == 'create') {
 	
 	readfile($attachpath);
 	exit;
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook attach_end.php

@@ -123,6 +123,8 @@ if(empty($action)) {
 	} else {
 		message(-1, lang('method_error'));
 	}
+} else {
+	message(-1, lang('method_error'));
 }
 
 // hook my_end.php
