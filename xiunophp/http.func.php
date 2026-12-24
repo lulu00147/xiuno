@@ -227,7 +227,9 @@ function xn_url_parse_path_format($s) {
 	if(strpos($last, '?') !== FALSE) {
 		[$last, $query] = explode('?', $last, 2);
 		xn_parse_str($query, $params);
-		$get = array_merge($get, array($last), $params);
+		// 用 + 保留位置路由的数字键，避免 array_merge 重排后查询串数字键篡改路由参数
+		$get[] = $last;
+		$get = $get + $params;
 	} else {
 		$get[] = $last;
 	}

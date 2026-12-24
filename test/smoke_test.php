@@ -21,6 +21,8 @@ $route = xn_url_parse('/admin/index.php');
 ck('xn_url_parse 剥离入口脚本后缀', ($route[0] ?? '') === 'index');
 $route = xn_url_parse_path_format('/user/login?a=1&b=2');
 ck('path 格式 URL 路由段不混入查询串', ($route[0] ?? '') === 'user' && ($route[1] ?? '') === 'login' && ($route['a'] ?? '') === '1');
+$route = xn_url_parse_path_format('/user/login?0=evil&a=1');
+ck('path 格式 URL 查询串数字键不篡改路由段', ($route[0] ?? '') === 'user' && ($route[1] ?? '') === 'login' && ($route['a'] ?? '') === '1');
 $_SERVER['REQUEST_URI'] = '/bbs/thread-1.htm?x=/a/b';
 xn_url_parse('/bbs/thread-1.htm?x=/a/b');
 ck('REQUEST_URI_NO_PATH 不被查询串斜杠截断', ($_SERVER['REQUEST_URI_NO_PATH'] ?? '') === 'thread-1.htm?x=/a/b');

@@ -3,7 +3,6 @@
 // 中断流程很危险！可能会导致数据问题，线上模式不允许中断流程！
 function error_handle($errno, $errstr, $errfile, $errline) {
 	
-	$time = _SERVER('time', time());
 	$ajax = (bool)_SERVER('ajax', FALSE);
 	IN_CMD AND $errstr = str_replace('<br>', "\n", $errstr);
 	
@@ -287,7 +286,7 @@ function pagination($url, $totalnum, $page, $pagesize = 20) {
 }
 
 function humandate($timestamp, $lan = array()) {
-	$seconds = _SERVER('time') - $timestamp;
+	$seconds = (int)_SERVER('time', time()) - (int)$timestamp;
 	$lan = _SERVER('lang') ?: $lan;
 	if(!$lan) $lan = array(
 		'month_ago'=>'月前',

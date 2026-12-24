@@ -137,7 +137,7 @@ function user_read_cache_multi($uids) {
 		if($use_cache) {
 			$r = cache_get("user-$uid");
 			if($r !== NULL && $r !== FALSE) {
-				$g_static_users[$uid] = $r;
+				$g_static_users[$uid] = $r ? $r : user_guest();
 				continue;
 			}
 		}

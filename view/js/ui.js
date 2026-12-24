@@ -268,9 +268,10 @@ function sizeGetter(el, dimension) {
 	var val = dimension === 'width' ? rect.width : rect.height;
 	if(el && window.getComputedStyle) {
 		var st = window.getComputedStyle(el);
-		val -= parseFloat(st.paddingLeft || 0) + parseFloat(st.paddingRight || 0);
-		if(dimension === 'width') val -= parseFloat(st.borderLeftWidth || 0) + parseFloat(st.borderRightWidth || 0);
-		else val -= parseFloat(st.borderTopWidth || 0) + parseFloat(st.borderBottomWidth || 0);
+		var side1 = dimension === 'width' ? 'Left' : 'Top';
+		var side2 = dimension === 'width' ? 'Right' : 'Bottom';
+		val -= parseFloat(st['padding' + side1] || 0) + parseFloat(st['padding' + side2] || 0);
+		val -= parseFloat(st['border' + side1 + 'Width'] || 0) + parseFloat(st['border' + side2 + 'Width'] || 0);
 	}
 	return Math.round(val || 0);
 }
@@ -289,20 +290,15 @@ $.fn.height = function(value) {
 	return sizeSetter(this, 'height', value);
 };
 
-$.fn.addClass = function(names) {
+function eachClassName(collection, names, add) {
 	var list = String(names || '').split(/\s+/).filter(Boolean);
-	return this.each(function() {
+	return collection.each(function() {
 		if(!this.classList) return;
-		for(var i = 0; i < list.length; i++) this.classList.add(list[i]);
+		for(var i = 0; i < list.length; i++) add ? this.classList.add(list[i]) : this.classList.remove(list[i]);
 	});
-};
-$.fn.removeClass = function(names) {
-	var list = String(names || '').split(/\s+/).filter(Boolean);
-	return this.each(function() {
-		if(!this.classList) return;
-		for(var i = 0; i < list.length; i++) this.classList.remove(list[i]);
-	});
-};
+}
+$.fn.addClass = function(names) { return eachClassName(this, names, true); };
+$.fn.removeClass = function(names) { return eachClassName(this, names, false); };
 $.fn.hasClass = function(name) {
 	return !!(this[0] && this[0].classList && this[0].classList.contains(name));
 };
@@ -883,9 +879,8 @@ function httpRequest(method, url, data, callback, opts) {
 		callback(err, xhr.responseText || '', xhr, type);
 	}
 	xhr.onload = function() {
-		if(done) return;
-		done = true;
-		callback(xhr.status >= 200 && xhr.status < 300 ? 0 : -1, xhr.responseText || '', xhr, xhr.status >= 200 && xhr.status < 300 ? 'success' : 'error');
+		var ok = xhr.status >= 200 && xhr.status < 300;
+		finish(ok ? 0 : -1, ok ? 'success' : 'error');
 	};
 	xhr.onerror = function() { finish(-1, 'error'); };
 	xhr.ontimeout = function() { finish(-1, 'timeout'); };
@@ -1205,23 +1200,26 @@ $.ajax_modal = function(url, title, size, callback, arg) {
 		}
 		xn.eval_stylesheet(r.stylesheet_links);
 		jmodal.script_sections = r.script_sections;
+		var eval_args = {jmodal: jmodal, callback: callback, arg: arg};
 		if(r.script_srcs.length > 0) {
-			$.require(r.script_srcs, function() {
-				xn.eval_script(r.script_sections, {jmodal: jmodal, callback: callback, arg: arg});
-			});
+			$.require(r.script_srcs, function() { xn.eval_script(r.script_sections, eval_args); });
 		} else {
-			xn.eval_script(r.script_sections, {jmodal: jmodal, callback: callback, arg: arg});
+			xn.eval_script(r.script_sections, eval_args);
 		}
 	});
 	return jmodal;
 };
 
+function closeDropdowns() {
+	var opened = document.querySelectorAll('.dropdown.show');
+	for(var i = 0; i < opened.length; i++) opened[i].classList.remove('show');
+}
+
 // 点击空白处关闭下拉
 document.addEventListener('click', function(e) {
 	var toggle = e.target.closest ? e.target.closest('[data-toggle]') : null;
 	if(!toggle) {
-		var opened = document.querySelectorAll('.dropdown.show');
-		for(var i = 0; i < opened.length; i++) opened[i].classList.remove('show');
+		closeDropdowns();
 		return;
 	}
 	var type = toggle.getAttribute('data-toggle');
@@ -1229,8 +1227,7 @@ document.addEventListener('click', function(e) {
 		e.preventDefault();
 		var parent = toggle.closest('.dropdown');
 		var isOpen = parent && parent.classList.contains('show');
-		var list = document.querySelectorAll('.dropdown.show');
-		for(var j = 0; j < list.length; j++) list[j].classList.remove('show');
+		closeDropdowns();
 		if(parent && !isOpen) parent.classList.add('show');
 	} else if(type === 'collapse') {
 		e.preventDefault();

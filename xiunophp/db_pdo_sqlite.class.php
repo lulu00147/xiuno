@@ -122,13 +122,7 @@ class db_pdo_sqlite {
 			try {
 				$query = $link->query($sql);
 			} catch (PDOException $e) {
-				$this->fail($e);
-				if($attempt < 2 && $this->is_transient()) {
-					$attempt++;
-					$this->close();
-					usleep(2000 * $attempt);
-					continue;
-				}
+				if($this->retry_transient($e, $attempt)) continue;
 				return FALSE;
 			}
 			$this->errno = 0;
@@ -154,13 +148,7 @@ class db_pdo_sqlite {
 					$n = $link->exec($sql);
 				}
 			} catch (PDOException $e) {
-				$this->fail($e);
-				if($attempt < 2 && $this->is_transient()) {
-					$attempt++;
-					$this->close();
-					usleep(2000 * $attempt);
-					continue;
-				}
+				if($this->retry_transient($e, $attempt)) continue;
 				return FALSE;
 			}
 			$this->errno = 0;
@@ -284,13 +272,7 @@ class db_pdo_sqlite {
 				$this->bind($st, $params);
 				$st->execute();
 			} catch (PDOException $e) {
-				$this->fail($e);
-				if($attempt < 2 && $this->is_transient()) {
-					$attempt++;
-					$this->close();
-					usleep(2000 * $attempt);
-					continue;
-				}
+				if($this->retry_transient($e, $attempt)) continue;
 				return NULL;
 			}
 			$this->errno = 0;
@@ -333,6 +315,16 @@ class db_pdo_sqlite {
 	// 多进程短连接在 WAL 最后一个连接清理 -wal/-shm 时可能瞬时出现；非事务语句重连后重试即可恢复
 	private function is_transient() {
 		return $this->tx_depth === 0 && in_array((int)$this->errno, array(5, 6, 8), TRUE);
+	}
+
+	// 瞬时错误统一记录、关闭连接并退避，最多重试 2 次
+	private function retry_transient(PDOException $e, &$attempt) {
+		$this->fail($e);
+		if($attempt >= 2 || !$this->is_transient()) return FALSE;
+		$attempt++;
+		$this->close();
+		usleep(2000 * $attempt);
+		return TRUE;
 	}
 	
 	public function error($errno = 0, $errstr = '') {

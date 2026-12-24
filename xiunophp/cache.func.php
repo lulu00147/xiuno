@@ -20,6 +20,11 @@ function cache_instance($c = NULL) {
 	return $c ?: ($_SERVER['cache'] ?? NULL);
 }
 
+// 缓存驱动错误日志统一出口
+function cache_error_log($errstr) {
+	DEBUG AND error_log('Cache Error:'.$errstr);
+}
+
 function cache_key($k, $c) {
 	return $c->cachepre.xn_key_normalize($k);
 }

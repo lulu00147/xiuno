@@ -9,7 +9,9 @@ window.xn = window.xn || {};
 var xn = window.xn;
 
 xn.options = {
-	water_image_url: 'view/img/water-small.png'
+	water_image_url: 'view/img/water-small.png',
+	max_width: 2560,
+	max_height: 4960
 };
 
 xn.htmlspecialchars = function(s) {
@@ -134,8 +136,8 @@ function load_image(src, callback) {
  */
 xn.image_resize = function(base64_data, callback, options) {
 	options = options || {};
-	var thumb_width = options.width || 2560;
-	var thumb_height = options.height || 4960;
+	var thumb_width = options.width || xn.options.max_width;
+	var thumb_height = options.height || xn.options.max_height;
 	var action = options.action || 'thumb';
 	if(thumb_width < 1) return callback(-1, '缩略图宽度不能小于 1');
 	if(typeof base64_data !== 'string' || base64_data.indexOf('data:image') !== 0) {
@@ -199,8 +201,8 @@ xn.image_resize = function(base64_data, callback, options) {
  */
 xn.upload_file = function(file, upload_url, postdata, complete_callback, progress_callback, thumb_callback) {
 	postdata = postdata || {};
-	postdata.width = postdata.width || 2560;
-	postdata.height = postdata.height || 4960;
+	postdata.width = postdata.width || xn.options.max_width;
+	postdata.height = postdata.height || xn.options.max_height;
 
 	var upload = function(base64_data) {
 		if(thumb_callback) thumb_callback(base64_data);

@@ -551,7 +551,7 @@ ck('事务收尾统一由 model_tx_rollback/model_tx_commit 封装', str_contain
 	&& substr_count($threadModelSrc, 'model_tx_') >= 4
 	&& !preg_match('/db_rollback\(\);\s*runtime_restore\(\$snapshot\);\s*attach_cache_clear\(\);/', $postModelSrc.$threadModelSrc.$userModelSrc.$forumModel));
 ck('帖子正文与格式校验收敛到 post_message_check', str_contains($postModelSrc, 'function post_message_check($message, $doctype)')
-	&& str_contains($postModelSrc, 'xn_strlen((string)$message) > 2028000')
+	&& str_contains($postModelSrc, 'xn_strlen((string)$message) > post_message_maxlen()')
 	&& str_contains($postModelSrc, "((string)\$message === '')"));
 ck('模板路径解析统一由 plugin_template_path 提供', substr_count($pluginCompileSrc, 'plugin_template_path(') >= 3
 	&& !str_contains($pluginCompileSrc, '$file = APP_PATH.preg_replace'));
@@ -677,5 +677,46 @@ ck('后台权限字段清单渲染与提交共用',
 ck('快速回复错误分支统一由 xn.form_error 处理',
 	!str_contains($threadTplSrc8, 'xn.is_number(code)')
 	&& str_contains($threadTplSrc8, 'xn.form_error(jform, jsubmit, code, message);'));
+
+// ---- 本轮收敛断言（第九轮） ----
+$httpFuncSrc9 = file_get_contents($root.'/xiunophp/http.func.php');
+$dbSqliteSrc9 = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
+$cacheFuncSrc9 = file_get_contents($root.'/xiunophp/cache.func.php');
+$userModelSrc9 = file_get_contents($root.'/model/user.func.php');
+$xiunophpMiscSrc9 = file_get_contents($root.'/xiunophp/misc.func.php');
+ck('路径式 URL 查询串数字键不重排位置参数', str_contains($httpFuncSrc9, '$get = $get + $params;')
+	&& !str_contains($httpFuncSrc9, 'array_merge($get, array($last), $params)'));
+ck('用户缓存命中的空记录回退游客对象', str_contains($userModelSrc9, '$g_static_users[$uid] = $r ? $r : user_guest();'));
+ck('瞬时错误重试与缓存错误日志统一入口', substr_count($dbSqliteSrc9, 'retry_transient($e, $attempt)') === 3
+	&& str_contains($dbSqliteSrc9, 'private function retry_transient(PDOException $e, &$attempt)')
+	&& str_contains($cacheFuncSrc9, 'function cache_error_log($errstr)')
+	&& str_contains($cacheRedis, 'cache_error_log($this->errstr);')
+	&& str_contains(file_get_contents($root.'/xiunophp/cache_memcached.class.php'), 'cache_error_log($this->errstr);')
+	&& str_contains($xiunophpMiscSrc9, "\$seconds = (int)_SERVER('time', time()) - (int)\$timestamp;"));
+
+// ---- 本轮收敛断言（第十轮） ----
+$xiunoJsSrc10 = file_get_contents($root.'/view/js/xiuno.js');
+$uiJsSrc10 = file_get_contents($root.'/view/js/ui.js');
+ck('正文上限与图片默认尺寸单一来源', substr_count($postModelSrc, '2028000') === 1
+	&& str_contains($postModelSrc, 'function post_message_maxlen()')
+	&& str_contains($postModelSrc, "xn_substr(\$arr['message'], 0, post_message_maxlen())")
+	&& substr_count($xiunoJsSrc10, 'xn.options.max_width') === 2
+	&& substr_count($xiunoJsSrc10, 'xn.options.max_height') === 2
+	&& !str_contains($xiunoJsSrc10, 'options.width || 2560'));
+ck('前端状态机与下拉关闭收敛', str_contains($uiJsSrc10, 'function closeDropdowns()')
+	&& substr_count($uiJsSrc10, 'closeDropdowns();') === 2
+	&& str_contains($uiJsSrc10, 'var ok = xhr.status >= 200 && xhr.status < 300;')
+	&& str_contains($uiJsSrc10, "finish(ok ? 0 : -1, ok ? 'success' : 'error');")
+	&& substr_count($uiJsSrc10, 'xn.eval_script(r.script_sections, eval_args);') === 2);
+
+// ---- 本轮收敛断言（第十一轮） ----
+$uiJsSrc11 = file_get_contents($root.'/view/js/ui.js');
+ck('尺寸计算按方向扣除内边距与边框', str_contains($uiJsSrc11, "var side1 = dimension === 'width' ? 'Left' : 'Top';")
+	&& str_contains($uiJsSrc11, "var side2 = dimension === 'width' ? 'Right' : 'Bottom';")
+	&& str_contains($uiJsSrc11, "st['padding' + side1]")
+	&& !str_contains($uiJsSrc11, 'st.paddingLeft || 0') && !str_contains($uiJsSrc11, 'st.borderLeftWidth || 0'));
+ck('类名增删收敛为单一遍历函数', str_contains($uiJsSrc11, 'function eachClassName(collection, names, add)')
+	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, true);')
+	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, false);'));
 
 test_finish();

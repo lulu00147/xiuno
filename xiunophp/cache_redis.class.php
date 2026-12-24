@@ -52,6 +52,6 @@ class cache_redis {
 	public function error($errno = 0, $errstr = '') {
 		$this->errno = $errno;
 		$this->errstr = $errstr;
-		DEBUG AND error_log('Cache Error:'.$this->errstr);
+		cache_error_log($this->errstr);
 	}
 }

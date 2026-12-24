@@ -64,11 +64,16 @@ function post_route_thread($tid, $gid) {
 	return array($thread, $forum);
 }
 
+// 正文最大长度，写入截断与提交校验共用同一上限
+function post_message_maxlen() {
+	return 2028000;
+}
+
 // 帖子正文与格式校验：空内容、doctype 范围、最大长度
 function post_message_check($message, $doctype) {
 	((string)$message === '') AND message('message', lang('please_input_message'));
 	($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
-	xn_strlen((string)$message) > 2028000 AND message('message', lang('message_too_long'));
+	xn_strlen((string)$message) > post_message_maxlen() AND message('message', lang('message_too_long'));
 }
 
 // 回帖
@@ -361,7 +366,7 @@ function post_message_fmt(&$arr, $gid) {
 	// hook post_message_fmt_start.php
 
 	// 超长内容截取
-	$arr['message'] = xn_substr($arr['message'], 0, 2028000);
+	$arr['message'] = xn_substr($arr['message'], 0, post_message_maxlen());
 	$doctype = intval($arr['doctype'] ?? 0);
 	
 	// 格式转换: 类型，0: html, 1: txt; 2: markdown; 3: ubb
