@@ -22,23 +22,13 @@ function admin_token_check() {
 		$_REQUEST[1] = 'login';
 	} else {
 		$s = xn_decrypt($admin_token, $key);
-		if($s === '') {
-			cookie_clear('bbs_admin_token');
-			message(-1, lang('admin_token_expiry'));
-		}
-		$arr = explode("\t", $s);
-		if(count($arr) != 2) {
-			cookie_clear('bbs_admin_token');
-			message(-1, lang('admin_token_expiry'));
-		}
+		$arr = $s === '' ? array() : explode("\t", $s);
+		if(count($arr) != 2) admin_token_expire();
 		list($_ip, $_time) = $arr;
 		$_time = intval($_time);
 		
 		// 后台超过 3600 自动退出。
-		if((XN_ADMIN_BIND_IP && $_ip != $longip) || $time - $_time > 3600) {
-			cookie_clear('bbs_admin_token');
-			message(-1, lang('admin_token_expiry'));
-		}
+		if((XN_ADMIN_BIND_IP && $_ip != $longip) || $time - $_time > 3600) admin_token_expire();
 		
 		// 超过半小时，重新发新令牌，防止过期
 		if($time - $_time > 1800) {
@@ -65,6 +55,12 @@ function admin_token_clean() {
 	cookie_clear('bbs_admin_token');
 	
 	// hook admin_token_clean_start.php
+}
+
+// 后台令牌失效统一清理并提示
+function admin_token_expire() {
+	cookie_clear('bbs_admin_token');
+	message(-1, lang('admin_token_expiry'));
 }
 
 // 后台模板引用资源时补全上一级目录；绝对地址/协议相对地址保持不变

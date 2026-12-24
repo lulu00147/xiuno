@@ -6,17 +6,6 @@ function xn_html_safe($doc, $arg = array()) {
 	if($doc === '') return '';
 	$doc = str_replace("\x00", '', $doc);
 
-	$white_tag = array('a', 'b', 'i', 'u', 'font', 'strong', 'em', 'span',
-		'table', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'caption',
-		'ol', 'ul', 'li', 'dl', 'dt', 'dd', 'menu', 'multicol',
-		'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'p', 'div', 'pre',
-		'br', 'img', 'code', 'blockquote', 'section', 'fieldset', 'legend');
-	$drop_tag = array('script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet',
-		'form', 'input', 'button', 'textarea', 'select', 'option', 'link', 'meta', 'base', 'svg', 'math');
-	$white_attr = array('href', 'src', 'width', 'height', 'size', 'border', 'family', 'class', 'face', 'color',
-		'alt', 'label', 'title', 'target', 'type', 'value', 'cellspacing', 'cellpadding', 'frameborder',
-		'align', 'valign', 'name', 'style');
-
 	libxml_use_internal_errors(TRUE);
 	$dom = new DOMDocument('1.0', 'UTF-8');
 	$html = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div id="xn-root">'.$doc.'</div></body></html>';
@@ -28,53 +17,66 @@ function xn_html_safe($doc, $arg = array()) {
 	$root = $dom->getElementById('xn-root');
 	if(!$root) return '';
 
-	$sanitize_children = function(DOMNode $parent) use (&$sanitize_children, $white_tag, $drop_tag, $white_attr) {
-		$child = $parent->firstChild;
-		while($child) {
-			$next = $child->nextSibling;
-			if($child instanceof DOMElement) {
-				$tag = strtolower($child->tagName);
-				if(in_array($tag, $drop_tag, TRUE)) {
-					$parent->removeChild($child);
-				} elseif(!in_array($tag, $white_tag, TRUE)) {
-					// 未知标签：保留子节点内容，去掉标签本身；被提升的子节点要继续过滤
-					$first = $child->firstChild;
-					while($child->firstChild) {
-						$parent->insertBefore($child->firstChild, $child);
-					}
-					$parent->removeChild($child);
-					$child = $first ? $first : $next;
-					continue;
-				} else {
-					foreach(iterator_to_array($child->attributes) as $attr) {
-						$name = strtolower($attr->name);
-						if(!in_array($name, $white_attr, TRUE)) {
-							$child->removeAttribute($attr->name);
-							continue;
-						}
-						$value = xn_html_safe_attr($tag, $name, $attr->value);
-						if($value === FALSE) {
-							$child->removeAttribute($attr->name);
-						} elseif($value !== $attr->value) {
-							$child->setAttribute($attr->name, $value);
-						}
-					}
-					$sanitize_children($child);
-				}
-			} elseif(!($child instanceof DOMText)) {
-				// 注释、处理指令、CDATA 等一律丢弃
-				$parent->removeChild($child);
-			}
-			$child = $next;
-		}
-	};
-	$sanitize_children($root);
+	xn_html_safe_node($root);
 
 	$out = '';
 	foreach($root->childNodes as $node) {
 		$out .= $dom->saveHTML($node);
 	}
 	return $out;
+}
+
+// 递归清洗 DOM 子树：白名单标签与属性，未知标签保留内容后继续过滤子节点
+function xn_html_safe_node(DOMNode $parent) {
+	static $white_tag = array('a', 'b', 'i', 'u', 'font', 'strong', 'em', 'span',
+		'table', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'caption',
+		'ol', 'ul', 'li', 'dl', 'dt', 'dd', 'menu', 'multicol',
+		'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'p', 'div', 'pre',
+		'br', 'img', 'code', 'blockquote', 'section', 'fieldset', 'legend');
+	static $drop_tag = array('script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet',
+		'form', 'input', 'button', 'textarea', 'select', 'option', 'link', 'meta', 'base', 'svg', 'math');
+	static $white_attr = array('href', 'src', 'width', 'height', 'size', 'border', 'family', 'class', 'face', 'color',
+		'alt', 'label', 'title', 'target', 'type', 'value', 'cellspacing', 'cellpadding', 'frameborder',
+		'align', 'valign', 'name', 'style');
+
+	$child = $parent->firstChild;
+	while($child) {
+		$next = $child->nextSibling;
+		if($child instanceof DOMElement) {
+			$tag = strtolower($child->tagName);
+			if(in_array($tag, $drop_tag, TRUE)) {
+				$parent->removeChild($child);
+			} elseif(!in_array($tag, $white_tag, TRUE)) {
+				// 未知标签：保留子节点内容，去掉标签本身；被提升的子节点要继续过滤
+				$first = $child->firstChild;
+				while($child->firstChild) {
+					$parent->insertBefore($child->firstChild, $child);
+				}
+				$parent->removeChild($child);
+				$child = $first ? $first : $next;
+				continue;
+			} else {
+				foreach(iterator_to_array($child->attributes) as $attr) {
+					$name = strtolower($attr->name);
+					if(!in_array($name, $white_attr, TRUE)) {
+						$child->removeAttribute($attr->name);
+						continue;
+					}
+					$value = xn_html_safe_attr($tag, $name, $attr->value);
+					if($value === FALSE) {
+						$child->removeAttribute($attr->name);
+					} elseif($value !== $attr->value) {
+						$child->setAttribute($attr->name, $value);
+					}
+				}
+				xn_html_safe_node($child);
+			}
+		} elseif(!($child instanceof DOMText)) {
+			// 注释、处理指令、CDATA 等一律丢弃
+			$parent->removeChild($child);
+		}
+		$child = $next;
+	}
 }
 
 // 校验并规范化单个属性值；非法返回 FALSE
@@ -98,7 +100,7 @@ function xn_html_safe_attr(string $tag, string $name, string $value) {
 			$k = strtolower($k);
 			if(!in_array($k, $white_css, TRUE)) continue;
 			if($k === 'background-image') {
-				if(!preg_match('#^url\((https?://|/)[^\'"<>]+\)$#i', $v)) continue;
+				if(!preg_match('#^url\((https?://|/)[^\s\'"<>();]+\)$#i', $v)) continue;
 			} else {
 				if(preg_match('#expression|javascript|url\s*\(|@import|behavior|-moz-binding#i', $v)) continue;
 				if(!preg_match('~^[\w\s#(),.%+\-]+$~u', $v)) continue;

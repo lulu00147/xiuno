@@ -30,21 +30,13 @@ class cache_db {
 		$time = time();
 		$expiry = $life ? $time + $life : 0;
 		$r = db_upsert($this->table, array('k'=>$k, 'v'=>xn_json_encode($v), 'expiry'=>$expiry), $this->db);
-		if($r === FALSE) {
-			$this->errno = $this->db->errno;
-			$this->errstr = $this->db->errstr;
-			return FALSE;
-		}
+		if($r === FALSE) return $this->fail();
 		return TRUE;
 	}
 	public function get($k) {
 		$time = time();
 		$arr = db_find_one($this->table, array('k'=>$k), array(), array(), $this->db);
-		if($arr === FALSE) {
-			$this->errno = $this->db->errno;
-			$this->errstr = $this->db->errstr;
-			return FALSE;
-		}
+		if($arr === FALSE) return $this->fail();
 		if(!$arr) return NULL;
 		if($arr['expiry'] && $time >= $arr['expiry']) {
 			db_delete($this->table, array('k'=>$k), $this->db);
@@ -54,21 +46,21 @@ class cache_db {
 	}
 	public function delete($k) {
 		$r = db_delete($this->table, array('k'=>$k), $this->db);
-		if($r === FALSE) {
-			$this->errno = $this->db->errno;
-			$this->errstr = $this->db->errstr;
-			return FALSE;
-		}
+		if($r === FALSE) return $this->fail();
 		return empty($r) ? FALSE : TRUE;
 	}
 	public function truncate() {
 		$r = db_truncate($this->table, $this->db);
-		if($r === FALSE) {
+		if($r === FALSE) return $this->fail();
+		return TRUE;
+	}
+	// 同步底层数据库错误并统一返回失败
+	public function fail() {
+		if($this->db) {
 			$this->errno = $this->db->errno;
 			$this->errstr = $this->db->errstr;
-			return FALSE;
 		}
-		return TRUE;
+		return FALSE;
 	}
 }
 

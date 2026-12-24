@@ -68,9 +68,7 @@ function plugin_include_slot($m) {
 	if(!empty($m2[1])) {
 		$g_include_slot_kv += array_combine($m2[1], $m2[2]);
 		foreach($g_include_slot_kv as $slot=>$content) {
-			$r = preg_replace_callback('#<slot\sname="'.preg_quote($slot, '#').'"\s*/>#is', function() use ($content) {
-				return $content;
-			}, $r);
+			$r = str_replace('<slot name="'.$slot.'" />', $content, $r);
 		}
 	}
 	return $r;

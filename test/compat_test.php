@@ -284,7 +284,7 @@ ck('版主路由需登录且版块不存在走全局错误码',
 	str_contains($modRoute, "user_login_check();") && !str_contains($modRoute, "message(1, lang('forum_not_exists'))"));
 ck('用户令牌单次生成并返回', !str_contains(file_get_contents($root.'/route/user.php'), 'user_token_gen(')
 	&& str_contains($userModel, "if(empty(\$uid)) return '';") && str_contains($userModel, 'return $token;'));
-ck('头像目录创建复用 xn_mkdir', str_contains(file_get_contents($root.'/route/my.php'), 'xn_mkdir($path, 0777, TRUE)'));
+ck('头像目录创建复用 xn_mkdir_force', str_contains(file_get_contents($root.'/route/my.php'), 'xn_mkdir_force($path)'));
 ck('后台标签页输出转义', str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['url'])")
 	&& str_contains(file_get_contents($root.'/admin/admin.func.php'), "form_esc(\$v['text'])"));
 $postRouteSrc = file_get_contents($root.'/route/post.php');
@@ -332,7 +332,7 @@ $pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
 ck('插件状态变更校验安装状态', str_contains($pluginRoute, "plugin_already_installed") && substr_count($pluginRoute, "plugin_not_installed") === 3);
 $attachModel = file_get_contents($root.'/model/attach.func.php');
 ck('附件关联回写同时比较原文与格式化文本', str_contains($attachModel, '$message_old != $post[\'message\'] || $message_fmt_old != $post[\'message_fmt\']'));
-ck('版块图标目录缺失时自动创建', str_contains($adminForumRoute, "!is_dir(\$icondir) AND xn_mkdir(\$icondir, 0777, TRUE)"));
+ck('版块图标目录缺失时自动创建', str_contains($adminForumRoute, 'xn_mkdir_force($icondir)'));
 ck('版块图标上传控件不带 multiple', !str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'type="file" multiple'));
 
 // ---- 静态风格六条规范回归 ----
@@ -395,7 +395,8 @@ $forumModel = file_get_contents($root.'/model/forum.func.php');
 ck('默认头像与版块图标遵循 view_url', str_contains($userModel, "'view/').'img/avatar.png'")
 	&& str_contains($userModel, "\$view_url.'img/avatar.png'")
 	&& str_contains($forumModel, "'view/').'img/forum.png'")
-	&& str_contains($userModel, "unset(\$user['avatar_path']);"));
+	&& str_contains($userModel, "'avatar_path');")
+	&& str_contains($userModel, 'foreach($private as $k) unset($user[$k]);'));
 $pluginModel = file_get_contents($root.'/model/plugin.func.php');
 ck('插件图标地址交由 admin_asset_url 统一补全', str_contains($pluginModel, "\$plugin['icon_url'] = 'plugin/'.\$dir.'/icon.png';")
 	&& str_contains(file_get_contents($root.'/admin/view/htm/plugin_list.htm'), "admin_asset_url(\$plugin['icon_url'])")
@@ -429,8 +430,8 @@ ck('清理无消费的格式化字段与分页除法', !str_contains(file_get_co
 	&& !str_contains($postModel, "\$post['user_url']")
 	&& !str_contains(file_get_contents($root.'/model/user.func.php'), "online_status"));
 $adminForumSrc = file_get_contents($root.'/admin/route/forum.php');
-ck('后台版块权限值归一为 0/1', str_contains($adminForumSrc, "array_value(\$allowread, \$_gid, 0) ? 1 : 0")
-	&& str_contains($adminForumSrc, "array_value(\$allowdown, \$_gid, 0) ? 1 : 0"));
+ck('后台版块权限值归一为 0/1', str_contains($adminForumSrc, "'allowread', 'allowthread', 'allowpost', 'allowattach', 'allowdown'")
+	&& str_contains($adminForumSrc, "array_value(\$input[\$perm], \$_gid, 0) ? 1 : 0"));
 ck('后台主题扫描非法 IP 不误匹配全部主题', str_contains($adminThreadSrc, "ip_valid(\$userip) ? intval(sprintf('%u', ip2long(\$userip))) : -1"));
 ck('后台新增版块图标沿用资源路径规则', str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), "admin_asset_url((\$conf['view_url'] ?? 'view/').'img/forum.png')"));
 ck('后台新增用户组行保留删除按钮', str_contains(file_get_contents($root.'/admin/view/htm/group_list.htm'), "jclone.find('td').last().html("));
@@ -515,7 +516,9 @@ foreach($fallbackRoutes as $rf) {
 	$fallbackOk = $fallbackOk && preg_match('/else\s*\{\s*message\(-1, lang\(\'method_error\'\)\);\s*\}\s*\/\/ hook/s', file_get_contents($root.'/'.$rf)) === 1;
 }
 ck('未知路由动作统一返回方法错误', $fallbackOk);
-ck('发帖表单字段错误定位到输入框', str_contains($postTpl, "jform.find('[name=\"'+code+'\"]').alert(message).focus();"));
+ck('发帖表单字段错误定位到输入框', str_contains($postTpl, 'xn.form_error(jform, jsubmit, code, message);')
+	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), 'xn.form_error = function(jform, jsubmit, code, message)')
+	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), 'jform.find(\'[name="\'+code+\'"]\').alert(message).focus();'));
 ck('注册表单提交前清理校验状态', preg_match('/jform\.on\(\'submit\', function\(\) \{\s*jform\.reset\(\);/', file_get_contents($root.'/view/htm/user_create.htm')) === 1);
 ck('快速回复优先插入回复框前', str_contains($threadTpl, "var jnewpost = $('.postlist > .newpost');")
 	&& str_contains($threadTpl, "else jli.appendTo('.postlist');"));
@@ -546,9 +549,10 @@ ck('事务收尾统一由 model_tx_rollback/model_tx_commit 封装', str_contain
 	&& str_contains($modelMiscSrc, 'function model_tx_commit($snapshot = NULL, $clear_attach = FALSE)')
 	&& substr_count($postModelSrc, 'model_tx_') >= 6
 	&& substr_count($threadModelSrc, 'model_tx_') >= 4
-	&& !preg_match('/db_rollback\(\);\s*runtime_restore\(\$snapshot\);\s*attach_cache_clear\(\);/', $postModelSrc.$threadModelSrc.$userModelSrc.$forumModelSrc));
+	&& !preg_match('/db_rollback\(\);\s*runtime_restore\(\$snapshot\);\s*attach_cache_clear\(\);/', $postModelSrc.$threadModelSrc.$userModelSrc.$forumModel));
 ck('帖子正文与格式校验收敛到 post_message_check', str_contains($postModelSrc, 'function post_message_check($message, $doctype)')
-	&& str_contains($postModelSrc, "xn_strlen(\$message) > 2028000"));
+	&& str_contains($postModelSrc, 'xn_strlen((string)$message) > 2028000')
+	&& str_contains($postModelSrc, "((string)\$message === '')"));
 ck('模板路径解析统一由 plugin_template_path 提供', substr_count($pluginCompileSrc, 'plugin_template_path(') >= 3
 	&& !str_contains($pluginCompileSrc, '$file = APP_PATH.preg_replace'));
 ck('版主权限判定不保留无失效静态缓存', !str_contains($forumAccessSrc, 'static $result = array();'));
@@ -601,5 +605,77 @@ ck('插件状态写入统一由 plugin_state_set 封装', str_contains($pluginMo
 	&& substr_count($pluginModelSrc, 'return plugin_state_set(') === 4);
 ck('表单尺寸样式限制合法单位', str_contains(file_get_contents($root.'/model/form.func.php'), "preg_match('#^-?\\d+(?:\\.\\d+)?(?:px|%|em|rem|vw|vh)?$#', \$val)"));
 ck('Redis 删除返回值显式比较', str_contains(file_get_contents($root.'/xiunophp/cache_redis.class.php'), '$this->link->del($k) > 0;'));
+
+// ---- 本轮收敛断言（第六轮） ----
+$fileFuncSrc = file_get_contents($root.'/xiunophp/file.func.php');
+$forumModelSrc = file_get_contents($root.'/model/forum.func.php');
+$attachModelSrc6 = file_get_contents($root.'/model/attach.func.php');
+$adminForumSrc6 = file_get_contents($root.'/admin/route/forum.php');
+$myRouteSrc6 = file_get_contents($root.'/route/my.php');
+$htmlSafeSrc6 = file_get_contents($root.'/xiunophp/xn_html_safe.func.php');
+$httpFuncSrc6 = file_get_contents($root.'/xiunophp/http.func.php');
+$adminFuncSrc6 = file_get_contents($root.'/admin/admin.func.php');
+$cacheDbSrc6 = file_get_contents($root.'/xiunophp/cache_db.class.php');
+ck('配置写入失败明确返回 FALSE', str_contains($fileFuncSrc, 'if($r !== strlen($s)) {')
+	&& str_contains($fileFuncSrc, 'return FALSE;') && str_contains($fileFuncSrc, 'file_backup_restore($filepath);'));
+ck('图片转 PNG 收敛为带透明通道的公共函数', substr_count($fileFuncSrc, 'function xn_image_to_png(') === 1
+	&& str_contains($fileFuncSrc, 'imagesavealpha($img, TRUE);')
+	&& substr_count($myRouteSrc6, 'xn_image_to_png($data)') === 1
+	&& substr_count($adminForumSrc6, 'xn_image_to_png($data)') === 1
+	&& !str_contains($myRouteSrc6, 'imagepng(') && !str_contains($adminForumSrc6, 'imagepng('));
+ck('提交出口统一由 model_tx_commit 封装', str_contains($attachModelSrc6, 'model_tx_commit(NULL, TRUE)')
+	&& str_contains($routePostSrc, 'model_tx_commit(NULL, TRUE)')
+	&& str_contains($adminForumSrc6, 'model_tx_commit()')
+	&& !str_contains($attachModelSrc6.$routePostSrc.$adminForumSrc6, 'db_commit()'));
+ck('当天统计判定收敛到 forum_today_dec', str_contains($forumModelSrc, 'function forum_today_dec(')
+	&& substr_count($postModelSrc, 'forum_today_dec(') === 1
+	&& substr_count($threadModelSrc, 'forum_today_dec(') === 1);
+ck('DOM 过滤与会话 CAS 改为具名前缀函数', str_contains($htmlSafeSrc6, 'function xn_html_safe_node(DOMNode $parent)')
+	&& str_contains($sessModelSrc, 'function sess_write_cas(')
+	&& !str_contains($htmlSafeSrc6, '$sanitize_children = function')
+	&& !str_contains($sessModelSrc, '$sess_update = function'));
+ck('令牌过期、请求重试与缓存失败路径收敛', str_contains($adminFuncSrc6, 'function admin_token_expire()')
+	&& str_contains($httpFuncSrc6, 'if($retry) continue;')
+	&& str_contains($cacheDbSrc6, 'public function fail()')
+	&& substr_count($cacheDbSrc6, 'return $this->fail();') === 4);
+
+// ---- 本轮收敛断言（第七轮） ----
+$formErrorTemplates = array('view/htm/post.htm', 'view/htm/user_create.htm', 'view/htm/user_login.htm',
+	'view/htm/my_password.htm', 'admin/view/htm/other_cache.htm', 'admin/view/htm/setting_base.htm',
+	'admin/view/htm/user_create.htm', 'admin/view/htm/user_update.htm');
+$formErrorOk = TRUE;
+foreach($formErrorTemplates as $tpl) {
+	$tplSrc = file_get_contents($root.'/'.$tpl);
+	$formErrorOk = $formErrorOk && str_contains($tplSrc, 'xn.form_error(jform, jsubmit, code, message);')
+		&& !str_contains($tplSrc, 'xn.is_number(code)');
+}
+ck('表单错误分支收敛到 xn.form_error', $formErrorOk);
+ck('递归建目录与键规范化收敛为公共函数',
+	substr_count($fileFuncSrc, 'function xn_mkdir_force(') === 1
+	&& str_contains($fileFuncSrc, 'xn_mkdir($dir, $mod, TRUE) || is_dir($dir)')
+	&& substr_count($myRouteSrc6.$adminForumSrc6.$attachModelSrc6.file_get_contents($root.'/tool/save_remote_image.php'), 'xn_mkdir_force(') === 4
+	&& substr_count($xiunophpMiscSrc, 'function xn_key_normalize(') === 1
+	&& str_contains(file_get_contents($root.'/xiunophp/cache.func.php'), 'return $c->cachepre.xn_key_normalize($k);')
+	&& str_contains(file_get_contents($root.'/model/kv.func.php'), 'return xn_key_normalize($k);'));
+ck('CSS 背景图 URL 白名单拒绝分隔符', str_contains($htmlSafeSrc6, '<>();]+\)$#i'));
+
+// ---- 本轮收敛断言（第八轮） ----
+$dbFuncSrc8 = file_get_contents($root.'/xiunophp/db.func.php');
+$cacheFuncSrc8 = file_get_contents($root.'/xiunophp/cache.func.php');
+$adminGroupSrc8 = file_get_contents($root.'/admin/route/group.php');
+$threadTplSrc8 = file_get_contents($root.'/view/htm/thread.htm');
+ck('数据库与缓存实例解析统一入口', substr_count($dbFuncSrc8, 'function db_instance($d = NULL)') === 1
+	&& substr_count($dbFuncSrc8, '$d = db_instance($d);') === 16
+	&& substr_count($cacheFuncSrc8, 'function cache_instance($c = NULL)') === 1
+	&& substr_count($cacheFuncSrc8, '$c = cache_instance($c);') === 4
+	&& !str_contains($dbFuncSrc8, '$d = $d ?:') && !str_contains($cacheFuncSrc8, '$c = $c ?:'));
+ck('后台权限字段清单渲染与提交共用',
+	str_contains($adminGroupSrc8, '$modperms = array(')
+	&& str_contains($adminGroupSrc8, 'foreach($modperms as $perm) $input[$perm] = form_checkbox($perm, $_group[$perm]);')
+	&& str_contains($adminGroupSrc8, 'foreach($modperms as $perm) $arr[$perm] = param($perm, 0) ? 1 : 0;')
+	&& str_contains($adminForumSrc, "foreach(\$perms as \$perm) \$access[\$perm] = array_value(\$input[\$perm], \$_gid, 0) ? 1 : 0;"));
+ck('快速回复错误分支统一由 xn.form_error 处理',
+	!str_contains($threadTplSrc8, 'xn.is_number(code)')
+	&& str_contains($threadTplSrc8, 'xn.form_error(jform, jsubmit, code, message);'));
 
 test_finish();

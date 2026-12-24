@@ -197,7 +197,6 @@ function thread_read_cache($tid) {
 
 // 删除主题
 function thread_delete($tid) {
-	global $time;
 	$thread = thread__read($tid);
 	if(empty($thread)) return TRUE;
 	$fid = $thread['fid'];
@@ -228,9 +227,7 @@ function thread_delete($tid) {
 	if($ok) {
 		$update = array('threads-'=>1);
 		// 删除当天主题时同步当天统计
-		if($thread['create_date'] >= strtotime('today', $time)) {
-			$todaythreads = runtime_get('todaythreads');
-			$todaythreads > 0 AND runtime_set('todaythreads-', 1);
+		if(forum_today_dec($thread['create_date'], 'todaythreads')) {
 			$forum = forum__read($fid);
 			if(!empty($forum) && !empty($forum['todaythreads'])) {
 				$update['todaythreads-'] = 1;

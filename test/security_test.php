@@ -148,6 +148,7 @@ $safe_attr = xn_html_safe('<custom><img src="/a.png" onerror="alert(1)">hi</cust
 ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($safe_nested, '<script') && str_contains($safe_nested, 'ok')
 	&& !str_contains($safe_attr, 'onerror') && str_contains($safe_attr, 'src="/a.png"'));
 ck('xn_html_safe 允许 background-image 的 URL 值', str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png);color:red">x</p>'), 'background-image:url(https://a/b.png)'));
+ck('xn_html_safe 拒绝含分隔符的 background-image URL', !str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png;evil)">x</p>'), 'background-image'));
 ck('xn_html_safe 保留泰文内容', str_contains(xn_html_safe('<p>สวัสดี</p>'), 'สวัสดี'));
 ck('Base64 解码统一入口兼容 data URL 与原始串', base64_decode_file_data('data:image/png;base64,aGVsbG8=') === 'hello'
 	&& base64_decode_file_data('aGVs bG8=') === 'hello' && base64_decode_file_data('data:image/png,') === ''

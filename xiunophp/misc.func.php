@@ -243,6 +243,12 @@ function xn_json_decode($json) {
 	return json_decode($json, TRUE);
 }
 
+// 键名超长时哈希，避免超出缓存/KV 存储的键长度限制
+function xn_key_normalize($k) {
+	$k = (string)$k;
+	return strlen($k) > 32 ? hash('sha256', $k) : $k;
+}
+
 
 function pagination_tpl($url, $text, $active = '') {
 	global $g_pagination_tpl;

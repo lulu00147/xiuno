@@ -47,7 +47,7 @@ if($action == 'create') {
 		!$r AND message(-1, lang('user_group_insufficient_privilege'));
 		
 		$subject = param('subject');
-		empty($subject) AND message('subject', lang('please_input_subject'));
+		((string)$subject === '') AND message('subject', lang('please_input_subject'));
 		xn_strlen($subject) > 128 AND message('subject', lang('subject_length_over_limit', array('maxlength'=>128)));
 		
 		$message = param('message', '');

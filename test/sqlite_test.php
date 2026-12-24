@@ -262,7 +262,6 @@ is_dir(dirname($batch_file)) OR mkdir(dirname($batch_file), 0777, TRUE);
 file_put_contents($batch_file, 'x');
 ck('attach_delete_batch 成功删除记录与磁盘文件', attach_delete_batch(array('pid'=>888888)) === 1
 	&& empty(db_find_one('attach', array('aid'=>$batch_aid))) && !is_file($batch_file));
-echo 'DBG batch=',var_export($bdg,TRUE),' row=',var_export(db_find_one('attach', array('aid'=>$batch_aid)),TRUE),' file=',(int)is_file($batch_file),' path=',$batch_file,'\n';
 $keep_aid = db_insert('attach', array('tid'=>0, 'pid'=>888889, 'uid'=>1, 'filename'=>'batch-keep.png', 'isimage'=>1));
 $keep_file = $conf['upload_path'].'attach/batch-keep.png';
 file_put_contents($keep_file, 'x');

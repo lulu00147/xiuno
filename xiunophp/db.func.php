@@ -1,5 +1,10 @@
 <?php
 
+// 统一解析当前数据库实例，允许函数显式传入以覆盖全局连接
+function db_instance($d = NULL) {
+	return $d ?: ($_SERVER['db'] ?? NULL);
+}
+
 // 创建数据库驱动实例（不建立真实连接，连接在首次查询时建立）
 function db_new($dbconf) {
 	global $errno, $errstr;
@@ -22,7 +27,7 @@ function db_shutdown() {
 }
 
 function db_connect($d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$r = $d->connect();
 	db_errno_errstr($r, $d);
@@ -31,7 +36,7 @@ function db_connect($d = NULL) {
 
 // 如果为 INSERT 或者 REPLACE，则返回自增 ID；UPDATE/DELETE 返回受影响行数；失败返回 FALSE
 function db_exec($sql, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	DEBUG AND xn_log($sql, 'db_exec');
 	$n = $d->exec($sql);
@@ -41,7 +46,7 @@ function db_exec($sql, $d = NULL) {
 
 // 预处理语句执行（参数绑定），SQL 会被驱动在连接内缓存复用
 function db_exec_params($sql, $params = array(), $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	DEBUG AND xn_log($sql.' '.xn_json_encode($params), 'db_exec_params');
 	$n = $d->exec($sql, $params);
@@ -50,7 +55,7 @@ function db_exec_params($sql, $params = array(), $d = NULL) {
 }
 
 function db_count($table, $cond = array(), $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$r = $d->count($table, $cond);
 	db_errno_errstr($r, $d);
@@ -58,7 +63,7 @@ function db_count($table, $cond = array(), $d = NULL) {
 }
 
 function db_maxid($table, $field, $cond = array(), $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$r = $d->maxid($table, $field, $cond);
 	db_errno_errstr($r, $d);
@@ -67,22 +72,22 @@ function db_maxid($table, $field, $cond = array(), $d = NULL) {
 
 // 事务：多语句写入合并为一次提交，支持嵌套（SQLite 使用 SAVEPOINT）
 function db_begin($d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	return $d ? $d->begin() : FALSE;
 }
 
 function db_commit($d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	return $d ? $d->commit() : FALSE;
 }
 
 function db_rollback($d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	return $d ? $d->rollback() : FALSE;
 }
 
 function db_insert($table, $arr, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$params = array();
 	$sqladd = db_array_to_insert_params($arr, $params);
@@ -91,7 +96,7 @@ function db_insert($table, $arr, $d = NULL) {
 }
 
 function db_replace($table, $arr, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$params = array();
 	$sqladd = db_array_to_insert_params($arr, $params);
@@ -101,7 +106,7 @@ function db_replace($table, $arr, $d = NULL) {
 
 // 按主键 k 冲突更新（表须以 k 为主键或唯一索引）：INSERT ... ON CONFLICT(k) DO UPDATE
 function db_upsert($table, $arr, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d || !$arr) return FALSE;
 	$params = array();
 	$sqladd = db_array_to_insert_params($arr, $params);
@@ -115,7 +120,7 @@ function db_upsert($table, $arr, $d = NULL) {
 }
 
 function db_update($table, $cond, $update, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$params = array();
 	$sqladd = db_array_to_update_params($update, $params);
@@ -125,7 +130,7 @@ function db_update($table, $cond, $update, $d = NULL) {
 }
 
 function db_delete($table, $cond, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	$params = array();
 	$condadd = db_cond_to_params($cond, $params);
@@ -133,18 +138,18 @@ function db_delete($table, $cond, $d = NULL) {
 }
 
 function db_truncate($table, $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	return $d ? $d->truncate($table) : FALSE;
 }
 
 function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col);
 }
 
 function db_find_one($table, $cond = array(), $orderby = array(), $col = array(), $d = NULL) {
-	$d = $d ?: ($_SERVER['db'] ?? NULL);
+	$d = db_instance($d);
 	if(!$d) return FALSE;
 	return $d->find_one($table, $cond, $orderby, $col);
 }

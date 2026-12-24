@@ -351,22 +351,10 @@ function user_find_by_uids($uids) {
 // 获取用户安全信息
 function user_safe_info($user) {
 	// hook model_user_safe_info_start.php
-	unset($user['password']);
-	unset($user['email']);
-	unset($user['password_sms']);
-	unset($user['realname']);
-	unset($user['qq']);
-	unset($user['mobile']);
-	unset($user['create_ip']);
-	unset($user['create_ip_fmt']);
-	unset($user['create_date']);
-	unset($user['create_date_fmt']);
-	unset($user['login_ip']);
-	unset($user['login_date']);
-	unset($user['login_ip_fmt']);
-	unset($user['login_date_fmt']);
-	unset($user['logins']);
-	unset($user['avatar_path']);
+	$private = array('password', 'email', 'password_sms', 'realname', 'qq', 'mobile',
+		'create_ip', 'create_ip_fmt', 'create_date', 'create_date_fmt',
+		'login_ip', 'login_date', 'login_ip_fmt', 'login_date_fmt', 'logins', 'avatar_path');
+	foreach($private as $k) unset($user[$k]);
 	// hook model_user_safe_info_end.php
 	return $user;
 }

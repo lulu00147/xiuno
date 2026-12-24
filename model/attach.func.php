@@ -254,7 +254,7 @@ function attach_assoc_post($pid) {
 			break;
 		}
 		$filename = file_name($fileurl);
-		if(!is_dir($path) && !xn_mkdir($path, 0777, TRUE) && !is_dir($path)) {
+		if(!xn_mkdir_force($path)) {
 			xn_log("mkdir($path) failed, pid:$pid, tid:$tid", 'php_error');
 			$ok = FALSE;
 			break;
@@ -316,13 +316,13 @@ function attach_assoc_post($pid) {
 		}
 	}
 	
-	if($ok && db_commit() !== FALSE) {
+	if($ok && model_tx_commit(NULL, TRUE)) {
 		foreach($unlink_paths as $src) is_file($src) AND xn_unlink($src);
 		$_SESSION['tmp_files'] = array();
 		// hook attach_assoc_post_end.php
 		return TRUE;
 	}
-	model_tx_rollback(NULL, TRUE);
+	$ok OR model_tx_rollback(NULL, TRUE);
 	foreach($created_files as $f) is_file($f) AND xn_unlink($f);
 	return FALSE;
 }

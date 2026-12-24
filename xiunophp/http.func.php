@@ -64,6 +64,7 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 		$redirects = 0;
 		$req_method = $method;
 		$req_post = $post;
+		$retry = FALSE;
 		while(TRUE) {
 			if(!preg_match('#^https?://#i', $current)) {
 				$err = 'invalid url scheme';
@@ -108,6 +109,7 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 			if($ok === FALSE) {
 				$err = curl_error($ch);
 				unset($ch);
+				$retry = TRUE; // 仅网络层失败重试，URL/公网校验等确定性错误直接返回
 				break;
 			}
 			$status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -130,6 +132,8 @@ function http_request($url, $method = 'GET', $post = '', $cookie = '', $timeout 
 			}
 			return $body;
 		}
+		if($retry) continue;
+		return xn_error(-1, 'http request failed: '.$err);
 	}
 	return xn_error(-1, 'http request failed: '.$err);
 }

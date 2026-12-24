@@ -3,8 +3,7 @@
 // 如果环境支持，可以直接改为 redis get() set() 持久存储相关 API，提高速度。
 
 function kv_key($k) {
-	$k = (string)$k;
-	return strlen($k) > 32 ? hash('sha256', $k) : $k;
+	return xn_key_normalize($k);
 }
 
 // 无缓存

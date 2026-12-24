@@ -37,7 +37,7 @@ while($processed < $limit) {
 		$day = date($attach_dir_save_rule, $time);
 		$attach_dir = $conf['upload_path']."attach/$day/";
 		$attach_url = $conf['upload_url']."attach/$day/";
-		if(!is_dir($attach_dir) && !xn_mkdir($attach_dir, 0777, TRUE) && !is_dir($attach_dir)) continue;
+		if(!xn_mkdir_force($attach_dir)) continue;
 
 		$s = $post['message_fmt'];
 		$raw = $post['message'];

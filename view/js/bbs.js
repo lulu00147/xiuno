@@ -100,6 +100,13 @@ $('body').on('click', '.post_delete', function() {
 	return false;
 });
 
+// 表单错误统一处理：数字错误码全局提示，字段错误码定位并聚焦对应输入框
+xn.form_error = function(jform, jsubmit, code, message) {
+	if(xn.is_number(code)) alert(message);
+	else jform.find('[name="'+code+'"]').alert(message).focus();
+	jsubmit.button('reset');
+};
+
 // 版主批量操作弹窗表单的统一提交：收集选中 tid、成功提示与回跳刷新
 xn.mod_submit = function(form, tidarr, args, collect) {
 	var jform = $(form);

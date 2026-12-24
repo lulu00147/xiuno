@@ -66,9 +66,9 @@ function post_route_thread($tid, $gid) {
 
 // 帖子正文与格式校验：空内容、doctype 范围、最大长度
 function post_message_check($message, $doctype) {
-	empty($message) AND message('message', lang('please_input_message'));
+	((string)$message === '') AND message('message', lang('please_input_message'));
 	($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
-	xn_strlen($message) > 2028000 AND message('message', lang('message_too_long'));
+	xn_strlen((string)$message) > 2028000 AND message('message', lang('message_too_long'));
 }
 
 // 回帖
@@ -161,7 +161,6 @@ function post_read_cache($pid) {
 
 // $tid 用来清理缓存
 function post_delete($pid) {
-	global $time;
 	$post = post_read_cache($pid);
 	if(empty($post)) return TRUE; // 已经不存在了。
 	
@@ -181,9 +180,7 @@ function post_delete($pid) {
 		if($ok) {
 			runtime_set('posts-', 1);
 			// 删除当天回帖时同步当天统计
-			if($post['create_date'] >= strtotime('today', $time)) {
-				$todayposts = runtime_get('todayposts');
-				$todayposts > 0 AND runtime_set('todayposts-', 1);
+			if(forum_today_dec($post['create_date'], 'todayposts')) {
 				$forum = forum__read($fid);
 				if(!empty($forum) && !empty($forum['todayposts'])) {
 					if(forum__update($fid, array('todayposts-'=>1)) === FALSE) $ok = FALSE;

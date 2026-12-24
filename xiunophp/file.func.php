@@ -21,8 +21,25 @@ function file_replace_var($filepath, $replace = array(), $pretty = FALSE) {
 	}
 	file_backup($filepath);
 	$r = file_put_contents_atomic($filepath, $s);
-	$r !== strlen($s) ? file_backup_restore($filepath) : file_backup_unlink($filepath);
+	if($r !== strlen($s)) {
+		file_backup_restore($filepath);
+		return FALSE;
+	}
+	file_backup_unlink($filepath);
 	return $r;
+}
+
+// 将图片数据统一转为保留透明通道的 PNG；非法图片返回 FALSE
+function xn_image_to_png($data) {
+	if(!extension_loaded('gd')) return FALSE;
+	$img = imagecreatefromstring((string)$data);
+	if($img === FALSE) return FALSE;
+	imagesavealpha($img, TRUE);
+	ob_start();
+	$ok = imagepng($img);
+	$png = ob_get_clean();
+	unset($img);
+	return $ok && $png !== '' ? $png : FALSE;
 }
 
 function file_backname($filepath) {
@@ -158,6 +175,11 @@ function xn_copy($src, $dest) {
 
 function xn_mkdir($dir, $mod = 0777, $recusive = FALSE) {
 	return !is_dir($dir) ? mkdir($dir, $mod, $recusive) : FALSE;
+}
+
+// 确保递归目录存在；并发创建失败时复查目录，避免误判
+function xn_mkdir_force($dir, $mod = 0777) {
+	return is_dir($dir) || xn_mkdir($dir, $mod, TRUE) || is_dir($dir);
 }
 
 function xn_rmdir($dir) {

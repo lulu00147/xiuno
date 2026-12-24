@@ -62,17 +62,11 @@ if(empty($action) || $action == 'list') {
 				$data = base64_decode_file_data(array_value($iconarr, $k));
 				$info = $data === FALSE ? FALSE : getimagesizefromstring($data);
 				if($info !== FALSE && $info[0] >= 1 && $info[1] >= 1 && $info[0] <= 2000 && $info[1] <= 2000) {
-					$img = imagecreatefromstring($data);
-					if($img !== FALSE) {
-						ob_start();
-						imagepng($img);
-						$png = ob_get_clean();
-						unset($img);
+					$png = xn_image_to_png($data);
+					if($png !== FALSE) {
 						$iconfile = $conf['upload_path'].'forum/'.intval($k).'.png';
 						$icondir = $conf['upload_path'].'forum/';
-						!is_dir($icondir) AND xn_mkdir($icondir, 0777, TRUE);
-						!is_dir($icondir) AND message(-1, lang('directory_create_failed'));
-						if($png === '') message(-1, lang('write_to_file_failed'));
+						xn_mkdir_force($icondir) OR message(-1, lang('directory_create_failed'));
 						file_put_contents_atomic($iconfile, $png) === FALSE AND message(-1, lang('write_to_file_failed'));
 						forum_update($k, array('icon'=>$time)) === FALSE AND message(-1, lang('update_failed'));
 					}
@@ -166,19 +160,12 @@ if(empty($action) || $action == 'list') {
 		$ok = forum_update($_fid, $arr) !== FALSE;
 		if($ok) {
 			if($accesson) {
-				$allowread = param('allowread', array(0));
-				$allowthread = param('allowthread', array(0));
-				$allowpost = param('allowpost', array(0));
-				$allowattach = param('allowattach', array(0));
-				$allowdown = param('allowdown', array(0));
+				$perms = array('allowread', 'allowthread', 'allowpost', 'allowattach', 'allowdown');
+				$input = array();
+				foreach($perms as $perm) $input[$perm] = param($perm, array(0));
 				foreach($grouplist as $_gid=>$v) {
-					$access = array (
-						'allowread'=>array_value($allowread, $_gid, 0) ? 1 : 0,
-						'allowthread'=>array_value($allowthread, $_gid, 0) ? 1 : 0,
-						'allowpost'=>array_value($allowpost, $_gid, 0) ? 1 : 0,
-						'allowattach'=>array_value($allowattach, $_gid, 0) ? 1 : 0,
-						'allowdown'=>array_value($allowdown, $_gid, 0) ? 1 : 0,
-					);
+					$access = array();
+					foreach($perms as $perm) $access[$perm] = array_value($input[$perm], $_gid, 0) ? 1 : 0;
 					if(forum_access_replace($_fid, $_gid, $access) === FALSE) {
 						$ok = FALSE;
 						break;
@@ -188,10 +175,11 @@ if(empty($action) || $action == 'list') {
 				$ok = forum_access_delete_by_fid($_fid) !== FALSE;
 			}
 		}
-		if(!$ok || db_commit() === FALSE) {
-			db_rollback();
+		if(!$ok) {
+			model_tx_rollback();
 			message(-1, lang('update_failed'));
 		}
+		model_tx_commit() === FALSE AND message(-1, lang('update_failed'));
 		
 		// hook admin_forum_update_post_end.php
 		

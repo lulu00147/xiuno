@@ -150,7 +150,7 @@ if($action == 'create') {
 				$arr['fid'] = $newfid;
 			}
 			if($subject != $thread['subject']) {
-				empty($subject) AND message('subject', lang('please_input_subject'));
+				((string)$subject === '') AND message('subject', lang('please_input_subject'));
 				xn_strlen($subject) > 128 AND message('subject', lang('subject_max_length', array('max'=>128)));
 				$arr['subject'] = $subject;
 			}
@@ -161,10 +161,11 @@ if($action == 'create') {
 			message(-1, lang('update_thread_failed'));
 		}
 		$r = post_update($pid, array('doctype'=>$doctype, 'message'=>$message));
-		if($r === FALSE || db_commit() === FALSE) {
+		if($r === FALSE) {
 			model_tx_rollback(NULL, TRUE);
 			message(-1, lang('update_post_failed'));
 		}
+		model_tx_commit(NULL, TRUE) === FALSE AND message(-1, lang('update_post_failed'));
 		
 		// hook post_update_post_end.php
 		

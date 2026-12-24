@@ -110,27 +110,28 @@ function sess_write($sid, $data) {
 		unset($arr['fid'], $arr['url'], $arr['last_date']);
 	}
 	
-	$sess_update = function(array $update) use ($sid, &$g_session) {
-		$version = intval($g_session['version'] ?? 0);
-		for($i = 0; $i < 3; $i++) {
-			$update['version'] = $version + 1;
-			$n = db_update('session', array('sid'=>$sid, 'version'=>$version), $update);
-			if($n === FALSE) return FALSE;
-			if($n > 0) {
-				$g_session['version'] = $version + 1;
-				return TRUE;
-			}
-			$latest = db_find_one('session', array('sid'=>$sid));
-			if(empty($latest)) return FALSE;
-			$version = intval($latest['version']);
-		}
-		return FALSE;
-	};
-	
 	$update = array_diff_value($arr, $g_session);
-	if($update && !$sess_update($update)) return FALSE;
+	if($update && !sess_write_cas($sid, $update, $g_session)) return FALSE;
 	$g_session = array_merge($g_session, $arr);
 	return TRUE;
+}
+
+// 使用 version CAS 更新会话行，冲突时重新读取最新版本重试
+function sess_write_cas($sid, $update, &$g_session) {
+	$version = intval($g_session['version'] ?? 0);
+	for($i = 0; $i < 3; $i++) {
+		$update['version'] = $version + 1;
+		$n = db_update('session', array('sid'=>$sid, 'version'=>$version), $update);
+		if($n === FALSE) return FALSE;
+		if($n > 0) {
+			$g_session['version'] = $version + 1;
+			return TRUE;
+		}
+		$latest = db_find_one('session', array('sid'=>$sid));
+		if(empty($latest)) return FALSE;
+		$version = intval($latest['version']);
+	}
+	return FALSE;
 }
 
 function sess_destroy($sid) {

@@ -76,6 +76,7 @@ if(empty($action) || $action == 'list') {
 
 } elseif($action == 'update') {
 	
+	$modperms = array('allowtop', 'allowupdate', 'allowdelete', 'allowmove', 'allowbanuser', 'allowdeleteuser', 'allowviewip');
 	$_gid = intval(param(2, 0));
 	$_group = group_read($_gid);
 	empty($_group) AND message(-1, lang('group_not_exists'));
@@ -98,13 +99,7 @@ if(empty($action) || $action == 'list') {
 		$input['allowpost'] = form_checkbox('allowpost', $_group['allowpost'] && $_gid != 0);
 		$input['allowattach'] = form_checkbox('allowattach', $_group['allowattach'] && $_gid != 0);
 		$input['allowdown'] = form_checkbox('allowdown', $_group['allowdown']);
-		$input['allowtop'] = form_checkbox('allowtop', $_group['allowtop']);
-		$input['allowupdate'] = form_checkbox('allowupdate', $_group['allowupdate']);
-		$input['allowdelete'] = form_checkbox('allowdelete', $_group['allowdelete']);
-		$input['allowmove'] = form_checkbox('allowmove', $_group['allowmove']);
-		$input['allowbanuser'] = form_checkbox('allowbanuser', $_group['allowbanuser']);
-		$input['allowdeleteuser'] = form_checkbox('allowdeleteuser', $_group['allowdeleteuser']);
-		$input['allowviewip'] = form_checkbox('allowviewip', $_group['allowviewip']);
+		foreach($modperms as $perm) $input[$perm] = form_checkbox($perm, $_group[$perm]);
 		
 		// hook admin_group_update_get_end.php
 		
@@ -138,23 +133,7 @@ if(empty($action) || $action == 'list') {
 			
 		);
 		if($_gid >=1 && $_gid <= 5) {
-			
-			$allowtop = param('allowtop', 0) ? 1 : 0;
-			$allowupdate = param('allowupdate', 0) ? 1 : 0;
-			$allowdelete = param('allowdelete', 0) ? 1 : 0;
-			$allowmove = param('allowmove', 0) ? 1 : 0;
-			$allowbanuser = param('allowbanuser', 0) ? 1 : 0;
-			$allowdeleteuser = param('allowdeleteuser', 0) ? 1 : 0;
-			$allowviewip = param('allowviewip', 0) ? 1 : 0;
-			$arr += array(
-				'allowtop'  => $allowtop,
-				'allowupdate'  => $allowupdate,
-				'allowdelete'  => $allowdelete,
-				'allowmove'  => $allowmove,
-				'allowbanuser'  => $allowbanuser,
-				'allowdeleteuser'  => $allowdeleteuser,
-				'allowviewip'  => $allowviewip
-			);
+			foreach($modperms as $perm) $arr[$perm] = param($perm, 0) ? 1 : 0;
 		}
 		group_update($_gid, $arr) === FALSE AND message(-1, lang('update_failed'));
 		

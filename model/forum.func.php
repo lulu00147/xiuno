@@ -165,6 +165,14 @@ function forum_list_cache_delete() {
 	// hook model_forum_list_cache_delete_end.php
 }
 
+// 删除当天内容时递减全站今日统计，返回是否需要同步递减版块今日统计
+function forum_today_dec($create_date, $key) {
+	global $time;
+	if($create_date < strtotime('today', $time)) return FALSE;
+	runtime_get($key) > 0 AND runtime_set($key.'-', 1);
+	return TRUE;
+}
+
 // 对 $forumlist 权限过滤，查看权限没有，则隐藏
 function forum_list_access_filter($forumlist, $gid, $allow = 'allowread') {
 	global $grouplist;

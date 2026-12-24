@@ -96,20 +96,14 @@ if(empty($action)) {
 		!extension_loaded('gd') AND message(-1, lang('gd_extension_required'));
 		$info = getimagesizefromstring($data);
 		($info === FALSE || $info[0] < 1 || $info[1] < 1 || $info[0] > 1000 || $info[1] > 1000) AND message(-1, lang('invalid_image_data'));
-		$img = imagecreatefromstring($data);
-		$img === FALSE AND message(-1, lang('invalid_image_data'));
-		imagesavealpha($img, TRUE);
-		ob_start();
-		$ok = imagepng($img);
-		$png = ob_get_clean();
-		unset($img);
-		(!$ok || $png === '') AND message(-1, lang('invalid_image_data'));
+		$png = xn_image_to_png($data);
+		$png === FALSE AND message(-1, lang('invalid_image_data'));
 		
 		$filename = "$uid.png";
 		$dir = substr(sprintf("%09d", $uid), 0, 3).'/';
 		$path = $conf['upload_path'].'avatar/'.$dir;
 		$url = $conf['upload_url'].'avatar/'.$dir.$filename;
-		!is_dir($path) AND !xn_mkdir($path, 0777, TRUE) AND !is_dir($path) AND message(-1, lang('directory_create_failed'));
+		xn_mkdir_force($path) OR message(-1, lang('directory_create_failed'));
 		
 		// hook my_avatar_post_save_before.php
 		file_put_contents_atomic($path.$filename, $png) === FALSE AND message(-1, lang('write_to_file_failed'));
