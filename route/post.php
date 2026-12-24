@@ -11,16 +11,8 @@ user_login_check();
 if($action == 'create') {
 	
 	$tid = intval(param(2, 0));
-		
-	$thread = thread_read($tid);
-	empty($thread) AND message(-1, lang('thread_not_exists'));
-	
+	list($thread, $forum) = post_route_thread($tid, $gid);
 	$fid = $thread['fid'];
-	
-	$forum = forum_read($fid);
-	empty($forum) AND message(-1, lang('forum_not_exists'));
-	
-	forum_access_user($fid, $gid, 'allowpost') OR message(-1, lang('user_group_insufficient_privilege'));
 	
 	!thread_can_reply($thread, $gid) AND message(-1, lang('thread_has_already_closed'));
 	
@@ -100,15 +92,10 @@ if($action == 'create') {
 	empty($post) AND message(-1, lang('post_not_exists'));
 	
 	$tid = $post['tid'];
-	$thread = thread_read($tid);
-	empty($thread) AND message(-1, lang('thread_not_exists'));
-	
+	list($thread, $forum) = post_route_thread($tid, $gid);
 	$fid = $thread['fid'];
-	$forum = forum_read($fid);
-	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
 	$isfirst = $post['isfirst'];
-	!forum_access_user($fid, $gid, 'allowpost') AND message(-1, lang('user_group_insufficient_privilege'));
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate');
 	!$allowupdate AND !$post['allowupdate'] AND message(-1, lang('have_no_privilege_to_update'));
 	!$allowupdate AND $thread['closed'] AND message(-1, lang('thread_has_already_closed'));
@@ -170,19 +157,12 @@ if($action == 'create') {
 		}
 		if(db_begin() === FALSE) message(-1, lang('update_post_failed'));
 		if($arr && thread_update($tid, $arr) === FALSE) {
-			db_rollback();
-			attach_cache_clear();
+			model_tx_rollback(NULL, TRUE);
 			message(-1, lang('update_thread_failed'));
 		}
 		$r = post_update($pid, array('doctype'=>$doctype, 'message'=>$message));
-		if($r === FALSE) {
-			db_rollback();
-			attach_cache_clear();
-			message(-1, lang('update_post_failed'));
-		}
-		if(db_commit() === FALSE) {
-			db_rollback();
-			attach_cache_clear();
+		if($r === FALSE || db_commit() === FALSE) {
+			model_tx_rollback(NULL, TRUE);
 			message(-1, lang('update_post_failed'));
 		}
 		
@@ -205,15 +185,10 @@ if($action == 'create') {
 	empty($post) AND message(-1, lang('post_not_exists'));
 	
 	$tid = $post['tid'];
-	$thread = thread_read($tid);
-	empty($thread) AND message(-1, lang('thread_not_exists'));
-	
+	list($thread, $forum) = post_route_thread($tid, $gid);
 	$fid = $thread['fid'];
-	$forum = forum_read($fid);
-	empty($forum) AND message(-1, lang('forum_not_exists'));
 	
 	$isfirst = $post['isfirst'];
-	!forum_access_user($fid, $gid, 'allowpost') AND message(-1, lang('user_group_insufficient_privilege'));
 	$allowdelete = forum_access_mod($fid, $gid, 'allowdelete');
 	!$allowdelete AND !$post['allowdelete'] AND message(-1, lang('insufficient_delete_privilege'));
 	!$allowdelete AND $thread['closed'] AND message(-1, lang('thread_has_already_closed'));

@@ -384,6 +384,9 @@ db_update('thread', array('tid'=>$t1), array('views'=>7));
 $cm = model_tx_commit();
 $row_v = db_find_one('thread', array('tid'=>$t1));
 ck('model_tx_commit 成功提交事务', $cm === TRUE && (int)$row_v['views'] === 7 && $db->tx_depth === 0);
+$srow = sess_row('probe-sid', 7, 3, 2);
+ck('sess_row 统一构造会话行', $srow['sid'] === 'probe-sid' && $srow['uid'] === 7 && $srow['fid'] === 3
+	&& $srow['version'] === 2 && $srow['data'] === '' && $srow['last_date'] === $time);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

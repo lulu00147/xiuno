@@ -53,6 +53,17 @@ function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 
 
 // ------------> 关联 CURD，主要是强相关的数据，比如缓存。弱相关的大量数据需要另外处理。
 
+// 路由共用：按 tid 读取主题与版块并校验发帖权限
+function post_route_thread($tid, $gid) {
+	$thread = thread_read($tid);
+	empty($thread) AND message(-1, lang('thread_not_exists'));
+	$fid = $thread['fid'];
+	$forum = forum_read($fid);
+	empty($forum) AND message(-1, lang('forum_not_exists'));
+	forum_access_user($fid, $gid, 'allowpost') OR message(-1, lang('user_group_insufficient_privilege'));
+	return array($thread, $forum);
+}
+
 // 帖子正文与格式校验：空内容、doctype 范围、最大长度
 function post_message_check($message, $doctype) {
 	empty($message) AND message('message', lang('please_input_message'));

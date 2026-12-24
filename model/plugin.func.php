@@ -53,13 +53,18 @@ function plugin_by_dependencies($dir) {
 	return $arr;
 }
 
-function plugin_enable($dir) {
+// 插件状态写入与内存状态、编译缓存统一同步
+function plugin_state_set($dir, $replace) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return FALSE;
-	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>1), TRUE) === FALSE) return FALSE;
-	$plugins[$dir]['enable'] = 1;
+	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", $replace, TRUE) === FALSE) return FALSE;
+	$plugins[$dir] = array_merge($plugins[$dir], $replace);
 	plugin_clear_tmp_dir();
 	return TRUE;
+}
+
+function plugin_enable($dir) {
+	return plugin_state_set($dir, array('enable'=>1));
 }
 
 // 清空编译缓存：删除 tmp 下的全部编译产物（模板 .htm 与源码 .php），保留 .lock 等运行期文件
@@ -83,32 +88,17 @@ function plugin_dir_suffix($dir) {
 }
 
 function plugin_disable($dir) {
-	global $plugins;
-	if(!isset($plugins[$dir])) return FALSE;
-	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('enable'=>0), TRUE) === FALSE) return FALSE;
-	$plugins[$dir]['enable'] = 0;
-	plugin_clear_tmp_dir();
-	return TRUE;
+	return plugin_state_set($dir, array('enable'=>0));
 }
 
 function plugin_install($dir) {
-	global $plugins;
-	if(!isset($plugins[$dir])) return FALSE;
-	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>1, 'enable'=>1), TRUE) === FALSE) return FALSE;
-	$plugins[$dir]['installed'] = 1;
-	$plugins[$dir]['enable'] = 1;
-	plugin_clear_tmp_dir();
-	return TRUE;
+	return plugin_state_set($dir, array('installed'=>1, 'enable'=>1));
 }
 
 function plugin_unstall($dir) {
 	global $plugins;
 	if(!isset($plugins[$dir])) return TRUE;
-	if(file_replace_var(APP_PATH."plugin/$dir/conf.json", array('installed'=>0, 'enable'=>0), TRUE) === FALSE) return FALSE;
-	$plugins[$dir]['installed'] = 0;
-	$plugins[$dir]['enable'] = 0;
-	plugin_clear_tmp_dir();
-	return TRUE;
+	return plugin_state_set($dir, array('installed'=>0, 'enable'=>0));
 }
 
 // 读取本地插件信息，补齐默认字段与展示 URL

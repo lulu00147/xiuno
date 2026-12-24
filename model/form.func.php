@@ -45,8 +45,12 @@ function form_options($arr, $checked = 0) {
 
 function form_style($width, $height = FALSE): string {
 	$stylearr = array();
-	if($width !== FALSE) $stylearr[] = 'width: '.(is_numeric($width) ? $width.'px' : $width);
-	if($height !== FALSE) $stylearr[] = 'height: '.(is_numeric($height) ? $height.'px' : $height);
+	foreach(array('width'=>$width, 'height'=>$height) as $key=>$val) {
+		if($val === FALSE) continue;
+		$val = (string)$val;
+		if(!preg_match('#^-?\d+(?:\.\d+)?(?:px|%|em|rem|vw|vh)?$#', $val)) continue;
+		$stylearr[] = $key.': '.(is_numeric($val) ? $val.'px' : $val);
+	}
 	return $stylearr ? ' style="'.form_esc(implode('; ', $stylearr)).'"' : '';
 }
 

@@ -35,19 +35,25 @@ function sess_read($sid) {
 	return $arr['data'];
 }
 
-function sess_new($sid) {
-	global $time, $longip, $g_session;
-	$arr = array(
+// 统一构造会话行，避免新建与重建两处字段漂移
+function sess_row($sid, $uid = 0, $fid = 0, $version = 0) {
+	global $time, $longip;
+	return array(
 		'sid'=>$sid,
-		'uid'=>0,
-		'fid'=>0,
+		'uid'=>$uid,
+		'fid'=>$fid,
 		'url'=>_SERVER('REQUEST_URI_NO_PATH', ''),
 		'last_date'=>$time,
 		'data'=>'',
 		'ip'=>$longip,
 		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
-		'version'=>0,
+		'version'=>$version,
 	);
+}
+
+function sess_new($sid) {
+	global $g_session;
+	$arr = sess_row($sid);
 	$g_session = array();
 	db_insert('session', $arr) !== FALSE AND $g_session = $arr;
 }
@@ -62,22 +68,12 @@ function sess_restart() {
 
 // 登录/退出后重建会话 ID，防止会话固定；同时为新 SID 建立数据行（自定义 handler 不会自动复制）
 function sess_regenerate() {
-	global $sid, $g_session, $time, $longip;
+	global $sid, $g_session;
 	$old = $sid;
 	session_regenerate_id(TRUE);
 	$sid = session_id();
 	if($sid === '' || $sid === $old) return;
-	$arr = array(
-		'sid'=>$sid,
-		'uid'=>intval(_SESSION('uid')),
-		'fid'=>intval(_SESSION('fid')),
-		'url'=>_SERVER('REQUEST_URI_NO_PATH', ''),
-		'last_date'=>$time,
-		'data'=>'',
-		'ip'=>$longip,
-		'useragent'=>(string)_SERVER('HTTP_USER_AGENT', ''),
-		'version'=>0,
-	);
+	$arr = sess_row($sid, intval(_SESSION('uid')), intval(_SESSION('fid')));
 	$exists = db_find_one('session', array('sid'=>$sid));
 	if($exists) {
 		$arr['version'] = intval($exists['version']);

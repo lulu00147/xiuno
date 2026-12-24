@@ -41,7 +41,7 @@ class cache_redis {
 	
 	public function delete($k) {
 		if(!$this->link && !$this->connect()) return FALSE;
-		return $this->link->del($k) ? TRUE : FALSE;
+		return $this->link->del($k) > 0;
 	}
 	
 	public function truncate() {

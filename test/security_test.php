@@ -154,6 +154,8 @@ ck('Base64 解码统一入口兼容 data URL 与原始串', base64_decode_file_d
 	&& base64_decode_file_data('data:image/png') === FALSE);
 $_REQUEST['b64_probe'] = 'data:text/plain;base64,aGVsbG8=';
 ck('param_base64 复用解码入口并支持长度截断', param_base64('b64_probe') === 'hello' && param_base64('b64_probe', 2) === 'he');
+ck('form_style 仅接受合法尺寸值', form_style(100, '80%') === ' style="width: 100px; height: 80%"'
+	&& form_style('100px;background:url(x)') === '' && form_style('expression(alert(1))') === '');
 $zipfile2 = $tmp.'good.zip';
 $z = new ZipArchive();
 $z->open($zipfile2, ZipArchive::CREATE);

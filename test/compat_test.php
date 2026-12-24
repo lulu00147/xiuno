@@ -587,4 +587,19 @@ ck('事务收尾封装覆盖置顶与用户组模型', str_contains(file_get_con
 	&& str_contains(file_get_contents($root.'/model/group.func.php'), 'model_tx_rollback()')
 	&& str_contains($attachModelSrc, 'model_tx_rollback(NULL, TRUE)'));
 
+// ---- 本轮收敛断言（第五轮） ----
+$routePostSrc = file_get_contents($root.'/route/post.php');
+$postModelSrc5 = file_get_contents($root.'/model/post.func.php');
+$sessModelSrc = file_get_contents($root.'/model/session.func.php');
+$pluginModelSrc = file_get_contents($root.'/model/plugin.func.php');
+ck('帖子路由主题与版块校验收敛到 post_route_thread', substr_count($routePostSrc, 'post_route_thread($tid, $gid)') === 3
+	&& str_contains($postModelSrc5, 'function post_route_thread($tid, $gid)')
+	&& !str_contains($routePostSrc, 'db_rollback();'));
+ck('会话行构造统一由 sess_row 提供', str_contains($sessModelSrc, 'function sess_row($sid, $uid = 0, $fid = 0, $version = 0)')
+	&& substr_count($sessModelSrc, 'sess_row(') === 3);
+ck('插件状态写入统一由 plugin_state_set 封装', str_contains($pluginModelSrc, 'function plugin_state_set($dir, $replace)')
+	&& substr_count($pluginModelSrc, 'return plugin_state_set(') === 4);
+ck('表单尺寸样式限制合法单位', str_contains(file_get_contents($root.'/model/form.func.php'), "preg_match('#^-?\\d+(?:\\.\\d+)?(?:px|%|em|rem|vw|vh)?$#', \$val)"));
+ck('Redis 删除返回值显式比较', str_contains(file_get_contents($root.'/xiunophp/cache_redis.class.php'), '$this->link->del($k) > 0;'));
+
 test_finish();
