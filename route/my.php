@@ -6,7 +6,7 @@ $action = param(1);
 
 // hook my_start.php
 
-$user = user_read($uid);
+// 入口已读取当前登录用户并写入请求级缓存，这里直接校验登录态
 user_login_check();
 
 $header['title'] = lang('my_home');

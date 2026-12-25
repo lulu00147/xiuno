@@ -161,9 +161,7 @@ function thread_update($tid, $arr) {
 	if($move) {
 		if(model_tx_commit() === FALSE) return FALSE;
 		forum_list_cache_delete();
-		thread_top_cache_delete(0);
-		thread_top_cache_delete($thread['fid']);
-		thread_top_cache_delete($newfid);
+		thread_top_cache_delete();
 	}
 	
 	// hook model_thread_update_end.php
@@ -252,10 +250,7 @@ function thread_delete($tid) {
 	
 	// 清除相关缓存
 	forum_list_cache_delete();
-	if(!empty($thread['top'])) {
-		thread_top_cache_delete(0);
-		thread_top_cache_delete($fid);
-	}
+	!empty($thread['top']) AND thread_top_cache_delete();
 	runtime_save();
 	
 	// hook model_thread_delete_end.php

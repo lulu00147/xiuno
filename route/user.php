@@ -14,9 +14,9 @@ if(empty($action)) {
 
 	$_uid = param(1, 0);
 	empty($_uid) AND $_uid = $uid;
-	$_user = user_read($_uid);
+	$_user = user_read_cache($_uid);
 
-	empty($_user) AND message(-1, lang('user_not_exists'));
+	empty($_user['uid']) AND message(-1, lang('user_not_exists'));
 	$_uid = intval($_user['uid']);
 
 	$header['title'] = $_user['username'];
@@ -32,9 +32,9 @@ if(empty($action)) {
 
 	$_uid = param(2, 0);
 	empty($_uid) AND $_uid = $uid;
-	$_user = user_read($_uid);
+	$_user = user_read_cache($_uid);
 
-	empty($_user) AND message(-1, lang('user_not_exists'));
+	empty($_user['uid']) AND message(-1, lang('user_not_exists'));
 	$_uid = intval($_user['uid']);
 	$header['title'] = $_user['username'];
 	$header['mobile_title'] = $_user['username'];

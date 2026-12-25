@@ -97,9 +97,11 @@ ck('缓存/kv 共用 db_upsert 且无 db_create 别名', str_contains($dbSrc, 'f
 $installSqlite = file_get_contents($root.'/install/install_sqlite.sql');
 ck('SQLite 安装脚本存在且无 MySQL DDL', str_contains($installSqlite, 'CREATE TABLE bbs_thread') && !str_contains($installSqlite, 'ENGINE='));
 ck('安装脚本无 mypost/session_data 死表且会话清理有索引', !str_contains($installSqlite, 'bbs_mypost') && !str_contains($installSqlite, 'bbs_session_data') && str_contains($installSqlite, 'bbs_session_last_date'));
-ck('置顶列表缓存带统一失效入口', str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'function thread_top_cache_delete($fid = 0)')
-	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete($thread[\'fid\']);')
-	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete($fid);'));
+ck('置顶列表缓存带统一失效入口', str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'function thread_top_cache_delete()')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'function thread_top_map()')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'global $g_thread_top_map;')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), "cache_delete('thread_top_map')")
+	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete();'));
 
 // ---- 代码态 @ 抑制符为 0（token 级，排除注释与字符串）----
 $suppressed = 0;
@@ -825,11 +827,15 @@ ck('请求级缓存批量预取并统一三驱动批量读取', str_contains($ca
 	&& str_contains($cacheDbCursor, 'public function get_multi(array $keys)')
 	&& str_contains($cacheRedisCursor, 'public function get_multi(array $keys)')
 	&& str_contains($cacheMemCursor, 'public function get_multi(array $keys)')
-	&& str_contains($indexIncCursor, "cache_prefetch(array('grouplist', 'forumlist', 'runtime', 'thread_top_0'));"));
-ck('置顶列表缓存与主题作者批量预取', str_contains(file_get_contents($root.'/model/thread_top.func.php'), '$threadlist = cache_get($key);')
-	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'cache_set($key, $threadlist, 60);')
-	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete($newfid);')
+	&& str_contains($indexIncCursor, "cache_prefetch(array('grouplist', 'forumlist', 'runtime', 'thread_top_map'));"));
+ck('置顶列表缓存与主题作者批量预取', str_contains(file_get_contents($root.'/model/thread_top.func.php'), '$map = cache_get(\'thread_top_map\');')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), "cache_set('thread_top_map', \$map, 60);")
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete();')
 	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'user_read_cache_multi(array($thread[\'uid\'], $thread[\'lastuid\']));'));
+ck('路由消除重复用户与无引用帖查询', !str_contains(file_get_contents($root.'/route/my.php'), 'user_read($uid)')
+	&& str_contains(file_get_contents($root.'/route/user.php'), '$_user = user_read_cache($_uid);')
+	&& substr_count(file_get_contents($root.'/route/user.php'), "empty(\$_user['uid']) AND message(-1, lang('user_not_exists'));") === 2
+	&& str_contains(file_get_contents($root.'/route/post.php'), '$quotepost = $quotepid > 0 ? post__read($quotepid) : NULL;'));
 ck('帖子列表附件批量预取消除逐楼查询', str_contains(file_get_contents($root.'/model/attach.func.php'), 'function attach_prefetch_by_pids($pids)')
 	&& str_contains(file_get_contents($root.'/model/attach.func.php'), "attach__find(array('pid'=>\$chunk), array(), 1, 100000)")
 	&& str_contains(file_get_contents($root.'/model/post.func.php'), 'attach_prefetch_by_pids($filepids)'));

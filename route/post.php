@@ -42,7 +42,8 @@ if($action == 'create') {
 		post_message_check($message, $doctype);
 		
 		$quotepid = intval(param('quotepid', 0));
-		$quotepost = post__read($quotepid);
+		// 未引用时跳过引用帖查询，避免每次回帖多一次 SELECT pid=0
+		$quotepost = $quotepid > 0 ? post__read($quotepid) : NULL;
 		(!$quotepost || $quotepost['tid'] != $tid) AND $quotepid = 0;
 		
 		$post = array(

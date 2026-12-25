@@ -429,7 +429,7 @@ ck('列表多取一条可判定游标边界', count($cur_extra) === 2 && array_k
 // 置顶列表缓存：预取后命中内存池，变更后失效
 $top_l = thread_top_find(0);
 $GLOBALS['g_cache_prefetch'] = array();
-cache_prefetch(array('thread_top_0'));
+cache_prefetch(array('thread_top_map'));
 $db->sqls = array();
 $top_l2 = thread_top_find(0);
 ck('thread_top_find 预取后命中内存池不查库', $db->sqls === array() && $top_l2 === $top_l);
