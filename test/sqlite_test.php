@@ -191,7 +191,6 @@ $GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'), 2 => arra
 $t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_date'=>400, 'last_date'=>400));
 ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
 ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
-
 // thread__find 单次查询返回完整行并按 tid 建键
 $db->sqls = array();
 $found = thread__find(array('fid' => 1), array('tid' => -1), 1, 20);
@@ -371,6 +370,29 @@ $page_notop = thread_find_by_fid(1, 1, 2, 'lastpid', FALSE);
 ck('thread_find_by_fid 可选跳过置顶注入供后台扫描', count($page_withtop) === 3 && count($page_notop) === 2
 	&& isset($page_withtop[$t1]) && !isset($page_notop[$t1]));
 thread_top_change($t1, 0);
+// 游标（keyset）相邻页：按 lastpid 锚点直达上下页，不依赖 OFFSET
+$cur_next = thread_find_by_fids(array(1), 2, 2, 'lastpid', 20, 'next');
+$cur_prev = thread_find_by_fids(array(1), 2, 2, 'lastpid', 10, 'prev');
+ck('thread_find_by_fids 游标下一页与上一页定位正确', array_key_first($cur_next) === $t1 && !isset($cur_next[$t2]) && !isset($cur_next[$t3])
+	&& array_keys($cur_prev) === array($t3, $t2));
+$cur_fid_next = thread_find_by_fid(1, 2, 2, 'lastpid', TRUE, 20, 'next');
+ck('thread_find_by_fid 游标下一页按 lastpid 取更早主题', array_key_first($cur_fid_next) === $t1
+	&& !isset($cur_fid_next[$t2]) && !isset($cur_fid_next[$t3]));
+$cursor_rows = array($t3 => array('lastpid'=>30), $t2 => array('lastpid'=>20), $t1 => array('lastpid'=>10));
+$cur_anchor_last = thread_list_cursor($cursor_rows, 'lastpid', TRUE);
+$cur_anchor_first = thread_list_cursor($cursor_rows, 'lastpid', FALSE);
+ck('thread_list_cursor 取页首与页尾锚点', $cur_anchor_last === 10 && $cur_anchor_first === 30);
+ck('thread_list_cursor 空列表与无排序值返回 NULL', thread_list_cursor(array(), 'lastpid', TRUE) === NULL
+	&& thread_list_cursor(array(array('lastpid'=>0)), 'lastpid', FALSE) === NULL);
+// 深页区间：非整除总数反向偏移需与正向分页严格一致
+$pb_mid = thread_page_bounds(100010, 2502, 20);
+$pb_last = thread_page_bounds(100010, 5001, 20);
+$pb_first = thread_page_bounds(100010, 1, 20);
+ck('thread_page_bounds 反向偏移按行数计算并处理末页余数', $pb_mid === array('offset'=>49970, 'limit'=>20, 'reverse'=>TRUE)
+	&& $pb_last === array('offset'=>0, 'limit'=>10, 'reverse'=>TRUE)
+	&& $pb_first === array('offset'=>0, 'limit'=>20, 'reverse'=>FALSE)
+	&& thread_page_bounds(100, 6, 20) === NULL && thread_page_bounds(100, 1, 0) !== NULL);
+
 // 事务收尾封装回归
 $snap = runtime_snapshot();
 $threads_before = runtime_get('threads');
@@ -395,6 +417,14 @@ ck('改密后删除该用户其他会话且保留当前与其它用户会话', $
 	&& db_count('session', array('uid'=>7)) === 1 && db_count('session', array('uid'=>8)) === 1
 	&& db_count('session', array('sid'=>'keep-7')) === 1 && db_count('session', array('sid'=>'drop-7')) === 0);
 $idx_rows = db_find('thread', array('fid'=>1), array('lastpid'=>-1), 1, 5, 'tid', array(), NULL, 'bbs_thread_lastpid');
+$u_before = db_find_one('user', array('uid'=>1));
+$u_fetched = user__update(1, array('posts+'=>1), TRUE);
+$u_after = db_find_one('user', array('uid'=>1));
+ck('user__update 传 TRUE 经 RETURNING 取回更新后计数', is_array($u_fetched)
+	&& isset($u_fetched['gid'], $u_fetched['posts'], $u_fetched['threads'])
+	&& intval($u_fetched['posts']) === intval($u_before['posts']) + 1
+	&& intval($u_fetched['posts']) === intval($u_after['posts']));
+ck('user_update_group 复用传入的计数快照', user_update_group(1, $u_fetched) === FALSE);
 ck('db_find 支持显式索引并返回结果', is_array($idx_rows) && count($idx_rows) === 5);
 db_delete('mythread', array('uid'=>1, 'tid'=>$t1));
 ck('mythread_create 跳过已存在查询', mythread_create(1, $t1, FALSE) !== FALSE && db_count('mythread', array('uid'=>1, 'tid'=>$t1)) === 1);

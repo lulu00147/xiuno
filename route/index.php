@@ -13,6 +13,9 @@ $order = $conf['order_default'];
 $order != 'tid' AND $order = 'lastpid';
 $pagesize = $conf['pagesize'];
 $active = 'default';
+// 相邻页游标：页码仍可用于直接跳转，◀ ▶ 携带锚点走键集查询
+$cursor = intval(param('cursor', 0));
+$dir = param('dir', 'next') === 'prev' ? 'prev' : 'next';
 
 // 从默认的地方读取主题列表
 $thread_list_from_default = 1;
@@ -21,10 +24,9 @@ $thread_list_from_default = 1;
 if($thread_list_from_default) {
 	$fids = arrlist_values($forumlist_show, 'fid');
 	$threads = arrlist_sum($forumlist_show, 'threads');
-	$pagination = pagination(url("$route-{page}"), $threads, $page, $pagesize);
 	
 	// hook thread_find_by_fids_before.php
-	$threadlist = thread_find_by_fids($fids, $page, $pagesize, $order);
+	$threadlist = thread_find_by_fids($fids, $page, $pagesize, $order, $cursor > 0 ? $cursor : NULL, $dir);
 }
 
 // 查找置顶帖
@@ -35,6 +37,17 @@ if($order == $conf['order_default'] && $page == 1) {
 
 // 过滤没有权限访问的主题 / filter no permission thread
 thread_list_access_filter($threadlist, $gid);
+
+if($thread_list_from_default) {
+	$prev_url = $next_url = '';
+	if($page > 1) {
+		$prev_cursor = thread_list_cursor($threadlist, $order, FALSE);
+		$prev_cursor AND $prev_url = url("$route-".($page - 1), array('cursor'=>$prev_cursor, 'dir'=>'prev'));
+	}
+	$next_cursor = thread_list_cursor($threadlist, $order, TRUE);
+	$next_cursor AND $next_url = url("$route-".($page + 1), array('cursor'=>$next_cursor, 'dir'=>'next'));
+	$pagination = pagination(url("$route-{page}"), $threads, $page, $pagesize, $prev_url, $next_url);
+}
 
 // SEO
 $header['title'] = $conf['sitename']; 				// site title

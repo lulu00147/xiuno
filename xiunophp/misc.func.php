@@ -256,8 +256,8 @@ function pagination_tpl($url, $text, $active = '') {
 	return str_replace(array('{url}', '{text}', '{active}'), array($url, $text, $active), $g_pagination_tpl);
 }
 
-// bootstrap 翻页，命名与 bootstrap 保持一致
-function pagination($url, $totalnum, $page, $pagesize = 20) {
+// bootstrap 翻页，命名与 bootstrap 保持一致；$prev_url/$next_url 可携带游标，覆盖相邻页链接
+function pagination($url, $totalnum, $page, $pagesize = 20, $prev_url = '', $next_url = '') {
 	$pagesize = max(1, (int)$pagesize);
 	$totalnum = max(0, (int)$totalnum);
 	$totalpage = ceil($totalnum / $pagesize);
@@ -275,13 +275,15 @@ function pagination($url, $totalnum, $page, $pagesize = 20) {
 	$left < 0 && $end = min($totalpage, $end - $left);
 
 	$s = '';
-	$page != 1 && $s .= pagination_tpl(str_replace('{page}', $page-1, $url), '◀', '');
+	$prev = $prev_url !== '' ? $prev_url : str_replace('{page}', $page-1, $url);
+	$page != 1 && $s .= pagination_tpl($prev, '◀', '');
 	if($start > 1) $s .= pagination_tpl(str_replace('{page}', 1, $url),'1 '.($start > 2 ? '...' : ''));
 	for($i=$start; $i<=$end; $i++) {
 		$s .= pagination_tpl(str_replace('{page}', $i, $url), $i, $i == $page ? ' active' : '');
 	}
 	if($end != $totalpage) $s .= pagination_tpl(str_replace('{page}', $totalpage, $url), ($totalpage - $end > 1 ? '...' : '').$totalpage);
-	$page != $totalpage && $s .= pagination_tpl(str_replace('{page}', $page+1, $url), '▶');
+	$next = $next_url !== '' ? $next_url : str_replace('{page}', $page+1, $url);
+	$page != $totalpage && $s .= pagination_tpl($next, '▶');
 	return $s;
 }
 

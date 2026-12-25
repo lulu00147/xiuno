@@ -35,6 +35,10 @@ $errno = 0; $errstr = '';
 db_errno_errstr(FALSE, NULL, 'SELECT 1');
 ck('db_errno_errstr 无驱动时不报错', $errno === -1 && $errstr === 'database unavailable');
 
+$h = pagination('/?p={page}', 100, 5, 10, '/?p=4&cursor=11&dir=prev', '/?p=6&cursor=9&dir=next');
+ck('pagination 相邻页优先使用游标链接', str_contains($h, 'p=4&amp;cursor=11&amp;dir=prev') && str_contains($h, 'p=6&amp;cursor=9&amp;dir=next')
+	&& str_contains($h, '>◀<') && str_contains($h, '>▶<') && str_contains($h, 'p=1'));
+
 $p = array();
 $sql = db_cond_to_params(array('tid'=>array(2, 3)), $p);
 ck('db_cond_to_params 多值', str_contains($sql, '`tid`=? OR `tid`=?') && $p === array(2, 3));

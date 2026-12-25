@@ -492,6 +492,13 @@ $f1Threads = (int)($forumlist[1]['threads'] ?? 1);
 $f1Pages = max(1, (int)ceil($f1Threads / 20));
 $f1MidPage = min($f1Pages, (int)floor($f1Pages / 2) + 1);
 $f1LastPage = $f1Pages;
+// 游标锚点：模拟用户在第 middle 页点击 ▶/◀ 时的相邻页锚点
+$homeAnchorList = $homeMidPage > 1 ? thread_find_by_fids($fids, $homeMidPage, 20, 'lastpid') : array();
+$homeNextCursor = thread_list_cursor($homeAnchorList, 'lastpid', TRUE);
+$homePrevCursor = thread_list_cursor($homeAnchorList, 'lastpid', FALSE);
+$f1AnchorList = $f1MidPage > 1 ? thread_find_by_fid(1, $f1MidPage, 20, 'lastpid', TRUE) : array();
+$f1NextCursor = thread_list_cursor($f1AnchorList, 'lastpid', TRUE);
+$f1PrevCursor = thread_list_cursor($f1AnchorList, 'lastpid', FALSE);
 
 $rows = array();
 $rows[] = stress_bench('首页列表 page=1', $readIters, function() use ($fids) {
@@ -506,6 +513,18 @@ $rows[] = stress_bench("首页列表 page={$homeLastPage}（末页）", $readIte
 	$threadlist = thread_find_by_fids($fids, $homeLastPage, 20, 'lastpid');
 	thread_list_access_filter($threadlist, 0);
 });
+if($homeNextCursor) {
+	$rows[] = stress_bench("首页列表 游标下一页(page=".($homeMidPage + 1).")", $readIters, function() use ($fids, $homeMidPage, $homeNextCursor) {
+		$threadlist = thread_find_by_fids($fids, $homeMidPage + 1, 20, 'lastpid', $homeNextCursor, 'next');
+		thread_list_access_filter($threadlist, 0);
+	});
+}
+if($homePrevCursor) {
+	$rows[] = stress_bench("首页列表 游标上一页(page=".($homeMidPage - 1).")", $readIters, function() use ($fids, $homeMidPage, $homePrevCursor) {
+		$threadlist = thread_find_by_fids($fids, $homeMidPage - 1, 20, 'lastpid', $homePrevCursor, 'prev');
+		thread_list_access_filter($threadlist, 0);
+	});
+}
 $fidsPartial = count($fids) > 2 ? array_slice($fids, 0, intval(ceil(count($fids) / 2))) : array();
 if(count($fidsPartial) >= 2 && count($fidsPartial) < count($fids)) {
 	$rows[] = stress_bench('首页列表 部分版块('.count($fidsPartial).'个) page=1', $readIters, function() use ($fidsPartial) {
@@ -525,6 +544,12 @@ $rows[] = stress_bench("版块列表 fid=1 末页($f1LastPage)", $readIters, fun
 	$threadlist = thread_find_by_fid(1, $f1LastPage, 20, 'lastpid');
 	thread_list_access_filter($threadlist, 0);
 });
+if($f1NextCursor) {
+	$rows[] = stress_bench("版块列表 fid=1 游标下一页(page=".($f1MidPage + 1).")", $readIters, function() use ($f1MidPage, $f1NextCursor) {
+		$threadlist = thread_find_by_fid(1, $f1MidPage + 1, 20, 'lastpid', FALSE, $f1NextCursor, 'next');
+		thread_list_access_filter($threadlist, 0);
+	});
+}
 $rows[] = stress_bench('主题页 普通帖（~10 楼）', $threadIters, function() use ($normalTid) {
 	$thread = thread_read_cache($normalTid);
 	$postlist = post_find_by_tid($normalTid, 1, 100);

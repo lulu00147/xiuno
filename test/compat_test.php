@@ -501,7 +501,7 @@ unlink($tplOuter);
 $threadModelSrc = file_get_contents($root.'/model/thread.func.php');
 ck('主题列表权限过滤与扫描不注入置顶帖', str_contains($threadModelSrc, "if(!forum_access_user(\$thread['fid'], \$gid, 'allowread')) {")
 	&& !str_contains($threadModelSrc, "if(empty(\$forumlist[\$thread['fid']]['accesson'])) continue;")
-	&& str_contains($threadModelSrc, "function thread_find_by_fid(\$fid, \$page = 1, \$pagesize = 20, \$order = 'lastpid', \$withtop = TRUE)")
+	&& str_contains($threadModelSrc, "function thread_find_by_fid(\$fid, \$page = 1, \$pagesize = 20, \$order = 'lastpid', \$withtop = TRUE, \$cursor = NULL, \$dir = 'next')")
 	&& str_contains($threadModelSrc, "if(\$move && empty(forum__read(\$arr['fid']))) return FALSE;")
 	&& str_contains(file_get_contents($root.'/admin/route/thread.php'), "thread_find_by_fid(\$fid, \$page, \$pagesize, 'lastpid', FALSE)"));
 ck('令牌生成失败不写空 Cookie 且同步登录保留锚点', str_contains($userModelSrc, "if(\$token === '') return '';")
@@ -665,7 +665,7 @@ $cacheFuncSrc8 = file_get_contents($root.'/xiunophp/cache.func.php');
 $adminGroupSrc8 = file_get_contents($root.'/admin/route/group.php');
 $threadTplSrc8 = file_get_contents($root.'/view/htm/thread.htm');
 ck('数据库与缓存实例解析统一入口', substr_count($dbFuncSrc8, 'function db_instance($d = NULL)') === 1
-	&& substr_count($dbFuncSrc8, '$d = db_instance($d);') === 16
+	&& substr_count($dbFuncSrc8, '$d = db_instance($d);') === 17
 	&& substr_count($cacheFuncSrc8, 'function cache_instance($c = NULL)') === 1
 	&& substr_count($cacheFuncSrc8, '$c = cache_instance($c);') === 4
 	&& !str_contains($dbFuncSrc8, '$d = $d ?:') && !str_contains($cacheFuncSrc8, '$c = $c ?:'));
@@ -776,12 +776,35 @@ $dbSqlitePerf = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
 $dbFuncPerf = file_get_contents($root.'/xiunophp/db.func.php');
 $mythreadModelPerf = file_get_contents($root.'/model/mythread.func.php');
 ck('多版块列表避免 IN 临时排序并支持深尾页反向', str_contains($dbSqlitePerf, "\$from .= ' INDEXED BY '.db_ident(\$index);")
-	&& str_contains($dbFuncPerf, "function db_find(\$table, \$cond = array(), \$orderby = array(), \$page = 1, \$pagesize = 10, \$key = '', \$col = array(), \$d = NULL, \$index = '')")
-	&& str_contains($threadModelPerf, 'function thread_find_fids_index($fids, $order, $page, $pagesize)')
+	&& str_contains($dbFuncPerf, "function db_find(\$table, \$cond = array(), \$orderby = array(), \$page = 1, \$pagesize = 10, \$key = '', \$col = array(), \$d = NULL, \$index = '', \$offset = NULL)")
+	&& str_contains($threadModelPerf, 'function thread_find_fids_index($fids, $order, $offset, $pagesize)')
 	&& str_contains($threadModelPerf, "\$db->tablepre.'thread_lastpid'")
-	&& str_contains($threadModelPerf, 'if($page > 100 && $page > $totalpage / 2) {')
-	&& str_contains($threadModelPerf, '$threadlist = array_reverse($threadlist, TRUE);'));
+	&& str_contains($threadModelPerf, 'function thread_page_bounds($total, $page, $pagesize)')
+	&& str_contains($threadModelPerf, '$reverse = $page > 100 && $page > $totalpage / 2;')
+	&& str_contains($threadModelPerf, '$offset = $total - $page * $pagesize;')
+	&& str_contains($threadModelPerf, '$qs[\'reverse\'] AND $threadlist = array_reverse($threadlist, TRUE);'));
 ck('发主题跳过新主题我的主题查重', str_contains($threadModelPerf, 'mythread_create($uid, $tid, FALSE)')
 	&& str_contains($mythreadModelPerf, 'function mythread_create($uid, $tid, $check = TRUE)'));
+
+// ---- 游标分页与写路径 RETURNING 断言 ----
+$dbSqliteCursor = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
+$userModelCursor = file_get_contents($root.'/model/user.func.php');
+$indexRouteCursor = file_get_contents($root.'/route/index.php');
+$forumRouteCursor = file_get_contents($root.'/route/forum.php');
+$paginationSrc = file_get_contents($root.'/xiunophp/misc.func.php');
+ck('列表相邻页走游标键集查询', str_contains($threadModelPerf, "function thread_find_cursor(\$cond, \$order, \$cursor, \$pagesize, \$dir = 'next', \$index = '')")
+	&& str_contains($threadModelPerf, 'function thread_list_cursor($threadlist, $field, $last = TRUE)')
+	&& str_contains($threadModelPerf, "\$cond[\$order] = array(\$prev ? '>' : '<' => \$cursor);")
+	&& str_contains($paginationSrc, "function pagination(\$url, \$totalnum, \$page, \$pagesize = 20, \$prev_url = '', \$next_url = '')")
+	&& str_contains($indexRouteCursor, "thread_find_by_fids(\$fids, \$page, \$pagesize, \$order, \$cursor > 0 ? \$cursor : NULL, \$dir)")
+	&& str_contains($forumRouteCursor, "thread_find_by_fid(\$fid, \$page, \$pagesize, \$orderby, TRUE, \$cursor > 0 ? \$cursor : NULL, \$dir)"));
+ck('用户计数更新经 RETURNING 取回并复用分组判定', str_contains($dbSqliteCursor, 'public function exec_fetch($sql, array $params)')
+	&& str_contains($dbSqliteCursor, 'public function supports_returning()')
+	&& str_contains($dbFuncPerf, 'function db_update_fetch($table, $cond, $update, $cols = array(), $d = NULL)')
+	&& str_contains($dbFuncPerf, 'RETURNING $sqlcols')
+	&& str_contains($userModelCursor, 'function user__update($uid, $update, $fetch = FALSE)')
+	&& str_contains($userModelCursor, 'function user_update_group($uid, $user = FALSE)')
+	&& str_contains(file_get_contents($root.'/model/post.func.php'), "user__update(\$uid, array('posts+'=>1), TRUE)")
+	&& str_contains(file_get_contents($root.'/model/thread.func.php'), "user__update(\$uid, array('threads+'=>1), TRUE)"));
 
 test_finish();

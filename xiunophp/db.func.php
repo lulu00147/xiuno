@@ -129,6 +129,26 @@ function db_update($table, $cond, $update, $d = NULL) {
 	return db_exec_params("UPDATE ".db_ident($d->tablepre.$table)." SET $sqladd$condadd", $params, $d);
 }
 
+// UPDATE ... RETURNING 取回更新后的行（SQLite 3.35+）；旧版本退化为 UPDATE + SELECT
+function db_update_fetch($table, $cond, $update, $cols = array(), $d = NULL) {
+	$d = db_instance($d);
+	if(!$d) return FALSE;
+	$params = array();
+	$sqladd = db_array_to_update_params($update, $params);
+	if(!$sqladd) return FALSE;
+	$condadd = db_cond_to_params($cond, $params);
+	if(!$d->supports_returning()) {
+		$r = db_exec_params("UPDATE ".db_ident($d->tablepre.$table)." SET $sqladd$condadd", $params, $d);
+		return $r === FALSE ? FALSE : db_find_one($table, $cond, array(), $cols, $d);
+	}
+	$sqlcols = $cols ? implode(',', array_map('db_ident', $cols)) : '*';
+	$sql = "UPDATE ".db_ident($d->tablepre.$table)." SET $sqladd$condadd RETURNING $sqlcols";
+	DEBUG AND xn_log($sql.' '.xn_json_encode($params), 'db_update_fetch');
+	$r = $d->exec_fetch($sql, $params);
+	db_errno_errstr($r, $d, $sql);
+	return $r;
+}
+
 function db_delete($table, $cond, $d = NULL) {
 	$d = db_instance($d);
 	if(!$d) return FALSE;
@@ -142,10 +162,10 @@ function db_truncate($table, $d = NULL) {
 	return $d ? $d->truncate($table) : FALSE;
 }
 
-function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL, $index = '') {
+function db_find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $d = NULL, $index = '', $offset = NULL) {
 	$d = db_instance($d);
 	if(!$d) return FALSE;
-	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col, $index);
+	return $d->find($table, $cond, $orderby, $page, $pagesize, $key, $col, $index, $offset);
 }
 
 function db_find_one($table, $cond = array(), $orderby = array(), $col = array(), $d = NULL) {

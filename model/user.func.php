@@ -31,10 +31,13 @@ function user__create($arr) {
 	return $r;
 }
 
-function user__update($uid, $update) {
+// $fetch=TRUE 时用 RETURNING 取回更新后的 gid/posts/threads，供分组判定复用，省一次 SELECT
+function user__update($uid, $update, $fetch = FALSE) {
 	global $g_static_users;
 	// hook model_user__update_start.php
-	$r = db_update('user', array('uid'=>$uid), $update);
+	$r = $fetch
+		? db_update_fetch('user', array('uid'=>$uid), $update, array('gid', 'posts', 'threads'))
+		: db_update('user', array('uid'=>$uid), $update);
 	unset($g_static_users[$uid]);
 	// hook model_user__update_end.php
 	return $r;
@@ -305,10 +308,10 @@ function user_guest() {
 	return $guest; // 防止内存拷贝
 }
 
-// 根据积分来调整用户组
-function user_update_group($uid) {
+// 根据积分来调整用户组；$user 可传入已更新的 gid/posts/threads 以免重复查库（FALSE 自行读取，NULL 视为无此用户）
+function user_update_group($uid, $user = FALSE) {
 	global $grouplist;
-	$user = user__read($uid);
+	if($user === FALSE) $user = user__read($uid);
 	if(empty($user) || $user['gid'] < 100) return FALSE;
 	
 	// hook model_user_update_group_start.php

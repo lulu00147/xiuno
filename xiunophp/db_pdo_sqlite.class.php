@@ -95,13 +95,14 @@ class db_pdo_sqlite {
 		return $arrlist;
 	}
 	
-	public function find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $index = '') {
+	public function find($table, $cond = array(), $orderby = array(), $page = 1, $pagesize = 10, $key = '', $col = array(), $index = '', $offset = NULL) {
 		$page = max(1, intval($page));
 		$pagesize = max(1, intval($pagesize));
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
 		$orderby = db_orderby_to_sqladd($orderby);
-		$offset = ($page - 1) * $pagesize;
+		// 显式偏移量用于深页反向查询等无法用整页号表达的区间
+		$offset = $offset === NULL ? ($page - 1) * $pagesize : max(0, intval($offset));
 		$cols = $col ? implode(',', array_map('db_ident', $col)) : '*';
 		$from = db_ident($this->tablepre.$table);
 		// 显式索引提示：避免 IN 条件 + ORDER BY 走临时 B 树全量排序
@@ -167,6 +168,26 @@ class db_pdo_sqlite {
 			}
 			return $n;
 		}
+	}
+	
+	// 执行带 RETURNING 的预处理语句并取回首行；未命中返回 NULL，出错返回 FALSE
+	public function exec_fetch($sql, array $params) {
+		$st = $this->run_prepared($sql, $params);
+		if(!$st) return FALSE;
+		$row = $st->fetch(PDO::FETCH_ASSOC);
+		$st->closeCursor();
+		return $row === FALSE ? NULL : $row;
+	}
+	
+	// SQLite 3.35+ 支持 UPDATE ... RETURNING；读 PDO 暴露的库版本，不额外发 SQL
+	public function supports_returning() {
+		if(!$this->wlink && !$this->connect_master()) return FALSE;
+		try {
+			$v = (string)$this->wlink->getAttribute(PDO::ATTR_SERVER_VERSION);
+		} catch (PDOException $e) {
+			return FALSE;
+		}
+		return version_compare($v, '3.35', '>=');
 	}
 	
 	// 表名统一由驱动加前缀，调用方只传逻辑表名（与 find/find_one 一致）

@@ -90,13 +90,17 @@ function post_create($arr, $fid, $gid) {
 	$tid = $arr['tid'];
 	$uid = $arr['uid'];
 	$ok = TRUE;
+	$user = NULL;
 
 	// 回帖
 	if($tid > 0) {
 		
 		// todo: 如果是老帖，不更新 lastpid
 		if(thread__update($tid, array('posts+'=>1, 'lastpid'=>$pid, 'lastuid'=>$uid, 'last_date'=>$time)) === FALSE) $ok = FALSE;
-		if($ok && $uid && user__update($uid, array('posts+'=>1)) === FALSE) $ok = FALSE;
+		if($ok && $uid) {
+			$user = user__update($uid, array('posts+'=>1), TRUE);
+			$user === FALSE AND $ok = FALSE;
+		}
 	
 		if($ok) {
 			runtime_set('posts+', 1);
@@ -109,7 +113,7 @@ function post_create($arr, $fid, $gid) {
 	if($ok && attach_assoc_post($pid) === FALSE) $ok = FALSE;
 	
 	// 更新用户的用户组
-	if($ok && $uid) user_update_group($uid);
+	if($ok && $uid) user_update_group($uid, $user);
 	
 	if(!$ok) return model_tx_rollback($snapshot, TRUE);
 	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
