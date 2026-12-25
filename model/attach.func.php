@@ -177,6 +177,37 @@ function attach_find_by_pid($pid) {
 	return $g_static_attach_by_pid[$pid];
 }
 
+// 批量预取多个帖子的附件到请求级缓存，避免帖子列表逐楼 N+1 查询；未命中的 pid 记为空列表
+function attach_prefetch_by_pids($pids) {
+	global $g_static_attach_by_pid;
+	$pids = array_values(array_unique(array_filter(array_map('intval', (array)$pids))));
+	$miss = array();
+	foreach($pids as $pid) {
+		!isset($g_static_attach_by_pid[$pid]) AND $miss[] = $pid;
+	}
+	if(!$miss) return;
+	foreach($miss as $pid) $g_static_attach_by_pid[$pid] = array(array(), array(), array());
+	foreach(array_chunk($miss, 100) as $chunk) {
+		// hook model_attach_prefetch_by_pids_start.php
+		// 不指定 ORDER BY：IN/OR 直接走 attach.pid 索引，排序会额外生成临时 B 树
+		$attachlist = attach__find(array('pid'=>$chunk), array(), 1, 100000);
+		if($attachlist === FALSE) continue;
+		$grouped = array();
+		foreach($attachlist as $attach) {
+			$grouped[intval($attach['pid'])][] = $attach;
+		}
+		foreach($grouped as $pid=>$list) {
+			$imagelist = $filelist = array();
+			foreach($list as $attach) {
+				attach_format($attach);
+				$attach['isimage'] ? ($imagelist[] = $attach) : ($filelist[] = $attach);
+			}
+			$g_static_attach_by_pid[$pid] = array($list, $imagelist, $filelist);
+		}
+	}
+	// hook model_attach_prefetch_by_pids_end.php
+}
+
 // ------------> 其他方法
 
 function attach_format(&$attach) {

@@ -338,6 +338,18 @@ $qrow = db_find_one('post', array('pid'=>$rpid));
 ck('编辑回复保留引用并重建引用块', $qup !== FALSE && str_contains($qrow['message_fmt'], '<blockquote') && str_contains($qrow['message_fmt'], 'reply-new') && (int)$qrow['quotepid'] === $qpid);
 $gid = 0;
 
+// 帖子列表附件批量预取（一次 SELECT 覆盖多楼附件，消除 N+1）
+db_update('post', array('tid'=>$qtid), array('files'=>1));
+db_insert('attach', array('tid'=>$qtid, 'pid'=>$qpid, 'uid'=>1, 'isimage'=>0, 'filename'=>'prefetch-a.zip', 'filesize'=>10));
+db_insert('attach', array('tid'=>$qtid, 'pid'=>$rpid, 'uid'=>1, 'isimage'=>1, 'filename'=>'prefetch-b.png', 'filesize'=>10));
+attach_cache_clear();
+$db->sqls = array();
+$prefetch_list = post_find_by_tid($qtid, 1, 10);
+$prefetch_sqls = array_filter($db->sqls, function($s) { return str_contains($s, '`bbs_attach`'); });
+ck('帖子列表附件批量预取避免逐楼查询', count($prefetch_sqls) === 1
+	&& !empty($prefetch_list[$qpid]['filelist'][0]) && $prefetch_list[$qpid]['filelist'][0]['filename'] === 'prefetch-a.zip'
+	&& empty($prefetch_list[$rpid]['filelist']) && !empty($GLOBALS['g_static_attach_by_pid'][$rpid][1]));
+
 // 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
 $f1_before = db_find_one('forum', array('fid'=>1));
 $t1_before = db_find_one('thread', array('tid'=>$t1));

@@ -798,6 +798,9 @@ ck('列表相邻页走游标键集查询', str_contains($threadModelPerf, "funct
 	&& str_contains($paginationSrc, "function pagination(\$url, \$totalnum, \$page, \$pagesize = 20, \$prev_url = '', \$next_url = '')")
 	&& str_contains($indexRouteCursor, "thread_find_by_fids(\$fids, \$page, \$pagesize, \$order, \$cursor > 0 ? \$cursor : NULL, \$dir)")
 	&& str_contains($forumRouteCursor, "thread_find_by_fid(\$fid, \$page, \$pagesize, \$orderby, TRUE, \$cursor > 0 ? \$cursor : NULL, \$dir)"));
+ck('帖子列表附件批量预取消除逐楼查询', str_contains(file_get_contents($root.'/model/attach.func.php'), 'function attach_prefetch_by_pids($pids)')
+	&& str_contains(file_get_contents($root.'/model/attach.func.php'), "attach__find(array('pid'=>\$chunk), array(), 1, 100000)")
+	&& str_contains(file_get_contents($root.'/model/post.func.php'), 'attach_prefetch_by_pids($filepids)'));
 ck('用户计数更新经 RETURNING 取回并复用分组判定', str_contains($dbSqliteCursor, 'public function exec_fetch($sql, array $params)')
 	&& str_contains($dbSqliteCursor, 'public function supports_returning()')
 	&& str_contains($dbFuncPerf, 'function db_update_fetch($table, $cond, $update, $cols = array(), $d = NULL)')

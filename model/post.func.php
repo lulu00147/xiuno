@@ -255,9 +255,14 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
 	$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
 	
 	if($postlist) {
-		$uids = array();
-		foreach($postlist as $post) $uids[] = $post['uid'];
+		$uids = $filepids = array();
+		foreach($postlist as $post) {
+			$uids[] = $post['uid'];
+			$post['files'] > 0 AND $filepids[] = $post['pid'];
+		}
 		user_read_cache_multi($uids);
+		// 带附件的楼层一次性批量预取，避免 post_format 内逐楼查附件
+		$filepids AND attach_prefetch_by_pids($filepids);
 		$floor = ($page - 1) * $pagesize + 1;
 		foreach($postlist as &$post) {
 			$post['floor'] = $floor++;
