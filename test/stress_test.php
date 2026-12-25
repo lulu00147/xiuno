@@ -484,6 +484,9 @@ $writeFid = (int)($meta['write_fid'] ?? $meta['normal_fid']);
 $topUid = (int)$meta['top_uid'];
 $hotPages = max(1, (int)ceil(($meta['hot_replies'] + 1) / 100));
 $hotDeepPage = min(3, $hotPages);
+$hotMidPage = max(1, (int)floor($hotPages / 2));
+$hotAnchorList = post_find_by_tid($hotTid, $hotMidPage, 100);
+$hotAnchorPid = $hotAnchorList ? intval(array_key_last($hotAnchorList)) : 0;
 
 $homePages = max(1, (int)ceil($meta['threads'] / 20));
 $homeMidPage = max(2, (int)floor($homePages / 2));
@@ -563,6 +566,13 @@ $rows[] = stress_bench("主题页 热帖翻页（第{$hotDeepPage}页）", $thre
 	$postlist = post_find_by_tid($hotTid, $hotDeepPage, 100);
 	$first = post_read($thread['firstpid']);
 });
+if($hotAnchorPid) {
+	$rows[] = stress_bench("主题页 热帖游标深页(page=".($hotMidPage + 1).")", $threadIters, function() use ($hotTid, $hotAnchorPid, $hotMidPage) {
+		$thread = thread_read_cache($hotTid);
+		list($postlist, $has_more) = post_find_page($hotTid, 100, $hotAnchorPid, 'next', $hotMidPage + 1);
+		$first = post_read($thread['firstpid']);
+	});
+}
 $rows[] = stress_bench('用户主题列表', $readIters, function() use ($topUid) {
 	$u = user_read($topUid);
 	$threadlist = mythread_find_by_uid($topUid, 1, 20);
@@ -827,6 +837,8 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	$writeTid = (int)($meta['write_tid'] ?? $normalTid);
 	$hotPages = max(1, (int)ceil(($meta['hot_replies'] + 1) / 100));
 	$hotDeepPage = min(3, $hotPages);
+	$hotAnchorList = $hotPages >= 2 ? post_find_by_tid($hotTid, $hotDeepPage - 1, 100) : array();
+	$hotAnchorPid = $hotAnchorList ? intval(array_key_last($hotAnchorList)) : 0;
 	$topUid = (int)$meta['top_uid'];
 	$normalSubject = (string)$meta['normal_subject'];
 	$hotSubject = (string)$meta['hot_subject'];
@@ -852,9 +864,10 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	$rows[] = stress_http_case('GET /?thread-'.$hotTid.'.htm 热帖第1页', $httpIters, function() use ($base, $jar, $hotTid) {
 		return stress_curl('GET', $base.'/?thread-'.$hotTid.'.htm', NULL, $jar);
 	}, function($res) use ($hotSubject) { return $res[0] === 200 && str_contains($res[1], $hotSubject); });
-	if($hotPages >= 2) {
-		$rows[] = stress_http_case('GET /?thread-'.$hotTid.'-'.$hotDeepPage.'.htm 热帖翻页', $httpIters, function() use ($base, $jar, $hotTid, $hotDeepPage) {
-			return stress_curl('GET', $base.'/?thread-'.$hotTid.'-'.$hotDeepPage.'.htm', NULL, $jar);
+	if($hotPages >= 2 && $hotAnchorPid > 0) {
+		$hotDeepUrl = $base.'/?thread-'.$hotTid.'.htm&cursor='.$hotAnchorPid.'&dir=next&page='.$hotDeepPage;
+		$rows[] = stress_http_case('GET /?thread-'.$hotTid.'.htm 热帖游标翻页(第'.$hotDeepPage.'页)', $httpIters, function() use ($hotDeepUrl, $jar) {
+			return stress_curl('GET', $hotDeepUrl, NULL, $jar);
 		}, function($res) use ($hotSubject) { return $res[0] === 200 && str_contains($res[1], $hotSubject); });
 	}
 	$rows[] = stress_http_case('GET /?user-thread-'.$topUid.'.htm 用户主题', $httpIters, function() use ($base, $jar, $topUid) {

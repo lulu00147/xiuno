@@ -206,12 +206,13 @@ function db_cond_to_params($cond, &$params) {
 			// 空数组作为 IN 条件时，不应匹配任何行
 			$parts[] = '1=0';
 		} elseif(array_is_list($v)) {
-			$or = array();
-			foreach($v as $v1) {
-				$params[] = $v1;
-				$or[] = "$col=?";
+			if(count($v) === 1) {
+				$params[] = $v[0];
+				$parts[] = "$col=?";
+			} else {
+				foreach($v as $v1) $params[] = $v1;
+				$parts[] = $col.' IN ('.implode(',', array_fill(0, count($v), '?')).')';
 			}
-			$parts[] = '('.implode(' OR ', $or).')';
 		} else {
 			foreach($v as $k1=>$v1) {
 				if($k1 === 'LIKE') {

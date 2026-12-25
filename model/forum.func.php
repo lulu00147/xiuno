@@ -61,7 +61,11 @@ function forum_read($fid) {
 	// hook model_forum_read_start.php
 	global $conf, $forumlist;
 	if(!empty($conf['cache']['enable'])) {
-		return empty($forumlist[$fid]) ? array() : $forumlist[$fid];
+		// 缓存开启时正常请求已在 index.inc.php 初始化 $forumlist；孤立/CLI 调用按需加载
+		!is_array($forumlist) AND forum_list_cache();
+		$forum = empty($forumlist[$fid]) ? array() : $forumlist[$fid];
+		// hook model_forum_read_end.php
+		return $forum;
 	}
 	$forum = forum__read($fid);
 	forum_format($forum);

@@ -4,6 +4,7 @@ return array(
 	'installed_tips' => 'You have been installed, and if you need to re install, please delete the conf/conf.php!',
 	'please_set_conf_file_writable' => 'Please set the conf/conf.php file to write!',
 	'evn_not_support_php_sqlite' => 'The current PHP environment does not support pdo_sqlite, can not continue to install.',
+	'evn_not_support_openssl' => 'The current PHP environment does not support the openssl extension, can not continue to install.',
 	'dbpath_is_empty' => 'Database file path cannot be empty',
 	'db_path' => 'Database File',
 	'db_path_tips' => 'Default ./db/xiuno.sqlite, relative to the site root; keep the db directory writable and do not use a network filesystem',
@@ -27,6 +28,7 @@ return array(
 	'os' => 'OS',
 	'php_version' => 'PHP Version',
 	'pdo_sqlite' => 'PDO SQLite extension',
+	'openssl' => 'OpenSSL extension',
 	
 	'step_2_title' => '2. Database settings',
 	'db_type' => 'Database type',

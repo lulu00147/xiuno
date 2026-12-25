@@ -13,14 +13,26 @@ include $root.'/xiunophp/array.func.php';
 include $root.'/xiunophp/misc.func.php';
 include $root.'/xiunophp/http.func.php';
 
-function e2e_rmdir(string $dir): void {
-	if(!is_dir($dir)) return;
-	foreach(scandir($dir) as $item) {
-		if($item === '.' || $item === '..') continue;
-		$p = $dir.'/'.$item;
-		is_dir($p) ? e2e_rmdir($p) : (is_file($p) && unlink($p));
+function e2e_rmdir(string $dir): bool {
+	if(!is_dir($dir)) return TRUE;
+	set_error_handler(function() { return TRUE; });
+	try {
+		$items = scandir($dir);
+		if($items === FALSE) return FALSE;
+		foreach($items as $item) {
+			if($item === '.' || $item === '..') continue;
+			$p = $dir.'/'.$item;
+			if(is_dir($p)) {
+				if(!e2e_rmdir($p)) return FALSE;
+			} elseif(is_file($p)) {
+				// Windows 进程退出后句柄可能延迟释放，失败交由上层重试
+				unlink($p);
+			}
+		}
+		return rmdir($dir);
+	} finally {
+		restore_error_handler();
 	}
-	rmdir($dir);
 }
 
 function e2e_req(string $method, string $url, ?array $data = null, bool $ajax = false): array {
@@ -132,6 +144,8 @@ $r = http_request($probe.'?op=status&code=404', 'GET', '', '', 5, 1, $probe_opts
 ck('http_request 非 2xx 返回 FALSE 并记录错误', $r === FALSE && $errno === -1 && str_contains($errstr, '404'));
 
 // 1. 安装（安装入口不走前台 CSRF）；先验证方法限制与失败路径错误信息已转义
+list($code, $body) = e2e_req('GET', $base.'/install/index.php?action=env');
+ck('安装环境检测列出 OpenSSL 并通过', $code === 200 && preg_match('/OpenSSL.*?text-success/s', $body) === 1);
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=env', array());
 ck('安装环境检测页拒绝 POST', $code === 200 && (str_contains($body, '方法错误') || str_contains($body, 'Method Error')));
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=license', array());
@@ -325,6 +339,25 @@ list($code, $forum2) = e2e_req('GET', $e2e_abs($mf[1] ?? ''));
 ck('版块纯游标下一页返回剩余主题', $code === 200 && str_contains($forum2, 'cursor-item-0')
 	&& !str_contains($forum2, 'cursor-item-24'));
 
+// 8. 主题回帖纯游标分页：楼层号随 page 参数递增，◀ ▶ 往返无数字页码
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$ins = $pdo->prepare('INSERT INTO bbs_post (tid, uid, isfirst, create_date, message, message_fmt, files, images, doctype, quotepid) VALUES (1, 1, 0, ?, ?, ?, 0, 0, 0, 0)');
+for($i = 0; $i < 103; $i++) $ins->execute(array(time(), 'post-marker-'.$i, '<p>post-marker-'.$i.'</p>'));
+$pdo->exec('UPDATE bbs_thread SET posts = posts + 103 WHERE tid=1');
+$pdo = NULL;
+list($code, $th1) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('主题页纯游标首屏输出下一页且无数字页码', $code === 200 && str_contains($th1, 'post-marker-0')
+	&& !str_contains($th1, 'post-marker-102')
+	&& preg_match('/href="([^"]*thread-1\.htm[^"]*cursor=\d+&amp;dir=next&amp;page=2)"/', $th1, $mt) === 1
+	&& !str_contains($th1, 'thread-1-2.htm'));
+list($code, $th2) = e2e_req('GET', $e2e_abs($mt[1] ?? ''));
+ck('主题页纯游标下一页返回新回帖并提供上一页', $code === 200 && str_contains($th2, 'post-marker-102')
+	&& !str_contains($th2, 'post-marker-0')
+	&& preg_match('/href="([^"]*thread-1\.htm[^"]*cursor=\d+&amp;dir=prev&amp;page=1)"/', $th2, $mth) === 1);
+list($code, $thback) = e2e_req('GET', $e2e_abs($mth[1] ?? ''));
+ck('主题页纯游标上一页回到首屏', $code === 200 && str_contains($thback, 'post-marker-0')
+	&& !str_contains($thback, 'post-marker-102'));
+
 // 停止服务器并清理
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);
@@ -335,8 +368,7 @@ if(preg_match_all('/PHP (Fatal|Parse|Warning|Deprecated)[^\r\n]*/', $logtext, $m
 	foreach(array_slice($mm[0], 0, 5) as $line) echo "  服务器日志异常：$line\n";
 }
 for($i = 0; $i < 10; $i++) {
-	e2e_rmdir($tmp);
-	if(!is_dir($tmp)) break;
+	if(e2e_rmdir($tmp) || !is_dir($tmp)) break;
 	usleep(200000);
 }
 test_finish();

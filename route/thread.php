@@ -79,10 +79,14 @@ if($action == 'create') {
 // 帖子详情 | post detail
 } else {
 	
-	// thread-{tid}-{page}-{keyword}.htm
+	// thread-{tid}.htm：纯游标分页（cursor=边界 pid, dir=next/prev），page 仅用于楼层号与展示
 	$tid = intval(param(1, 0));
-	$page = max(1, intval(param(2, 1)));
-	$keyword = xn_urldecode(param(3));
+	$cursor = intval(param('cursor', 0));
+	$dir = param('dir', 'next') === 'prev' ? 'prev' : 'next';
+	$page = max(1, intval(param('page', 1)));
+	$cursor <= 0 AND $page = 1;
+	$keyword = param('keyword', '');
+	$keyword === '' AND $keyword = xn_urldecode(param(3));
 	$pagesize = $conf['postlist_pagesize'];
 	
 	// hook thread_info_start.php
@@ -96,7 +100,7 @@ if($action == 'create') {
 	
 	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	
-	$postlist = post_find_by_tid($tid, $page, $pagesize, $thread['posts'] + 1);
+	list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page);
 	empty($postlist) AND message(-1, lang('post_not_exists'));
 	
 	if($page == 1) {
@@ -111,17 +115,27 @@ if($action == 'create') {
 		empty($first) AND message(-1, lang('data_malformation'));
 	}
 	
-	$keywordurl = '';
 	$thread['subject_highlight'] = '';
+	$query_extra = array();
 	if($keyword !== '') {
 		$thread['subject_highlight'] = post_highlight_keyword($thread['subject'], $keyword);
-		$keywordurl = '-'.xn_urlencode($keyword);
+		$query_extra['keyword'] = $keyword;
 	}
 	$allowpost = $uid > 0 && forum_access_user($fid, $gid, 'allowpost') && thread_can_reply($thread, $gid) ? 1 : 0;
 	$allowupdate = forum_access_mod($fid, $gid, 'allowupdate') ? 1 : 0;
 	$allowdelete = forum_access_mod($fid, $gid, 'allowdelete') ? 1 : 0;
 	
-	$pagination = pagination(url("thread-$tid-{page}$keywordurl"), $thread['posts'] + 1, $page, $pagesize);
+	// 相邻页游标：dir=next 走向更新回帖（楼层更大），dir=prev 走向更早回帖
+	$prev_url = $next_url = '';
+	$first_pid = intval(array_key_first($postlist));
+	$last_pid = intval(array_key_last($postlist));
+	if($cursor > 0 && ($dir === 'next' || $has_more) && $first_pid > 0) {
+		$prev_url = url("thread-$tid", array('cursor'=>$first_pid, 'dir'=>'prev', 'page'=>max(1, $page - 1)) + $query_extra);
+	}
+	if((($cursor > 0 && $dir === 'prev') || $has_more) && $last_pid > 0) {
+		$next_url = url("thread-$tid", array('cursor'=>$last_pid, 'dir'=>'next', 'page'=>$page + 1) + $query_extra);
+	}
+	$pagination = pagination_cursor($prev_url, $next_url);
 	
 	$header['title'] = $thread['subject'].'-'.$forum['name'].'-'.$conf['sitename'];
 	$header['mobile_title'] = $forum['name'];

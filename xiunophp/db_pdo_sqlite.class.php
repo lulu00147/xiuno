@@ -13,6 +13,7 @@ class db_pdo_sqlite {
 	public $sqls = array();
 	public $stmts = array();    // 预处理语句缓存：SQL => PDOStatement
 	public $tx_depth = 0;       // 事务嵌套深度（0 表示不在事务中）
+	public $has_returning = NULL; // UPDATE ... RETURNING 能力缓存（NULL 未检测）
 	
 	public function __construct($conf) {
 		$this->conf = $conf;
@@ -138,36 +139,36 @@ class db_pdo_sqlite {
 	
 	// $params 为 NULL 时执行原始 SQL；传入数组时使用预处理语句
 	public function exec($sql, $params = NULL) {
-		$attempt = 0;
-		while(TRUE) {
-			if(!$this->wlink && !$this->connect_master()) return FALSE;
-			$link = $this->link = $this->wlink;
-			try {
-				if($params !== NULL) {
-					$st = $this->stmt($sql);
-					$this->bind($st, $params);
-					$st->execute();
-					$n = $st->rowCount();
-				} else {
+		if($params !== NULL) {
+			$st = $this->run_prepared($sql, $params);
+			if(!$st) return FALSE;
+			$n = $st->rowCount();
+		} else {
+			$attempt = 0;
+			while(TRUE) {
+				if(!$this->wlink && !$this->connect_master()) return FALSE;
+				$link = $this->link = $this->wlink;
+				try {
 					$n = $link->exec($sql);
+				} catch (PDOException $e) {
+					if($this->retry_transient($e, $attempt)) continue;
+					return FALSE;
 				}
-			} catch (PDOException $e) {
-				if($this->retry_transient($e, $attempt)) continue;
-				return FALSE;
+				$this->errno = 0;
+				$this->errstr = '';
+				if(count($this->sqls) < 1000) $this->sqls[] = $sql;
+				break;
 			}
-			$this->errno = 0;
-			$this->errstr = '';
-			if(count($this->sqls) < 1000) $this->sqls[] = $sql;
-			preg_match('/^\s*([a-zA-Z]+)/', $sql, $m);
-			$keyword = strtoupper($m[1] ?? '');
-			if($keyword === 'CREATE' || $keyword === 'DROP' || $keyword === 'ALTER') {
-				$this->stmts = array(); // 表结构变更后旧语句缓存失效
-			}
-			if($keyword === 'INSERT' || $keyword === 'REPLACE') {
-				return $this->last_insert_id();
-			}
-			return $n;
 		}
+		preg_match('/^\s*([a-zA-Z]+)/', $sql, $m);
+		$keyword = strtoupper($m[1] ?? '');
+		if($keyword === 'CREATE' || $keyword === 'DROP' || $keyword === 'ALTER') {
+			$this->stmts = array(); // 表结构变更后旧语句缓存失效
+		}
+		if($keyword === 'INSERT' || $keyword === 'REPLACE') {
+			return $this->last_insert_id();
+		}
+		return $n;
 	}
 	
 	// 执行带 RETURNING 的预处理语句并取回首行；未命中返回 NULL，出错返回 FALSE
@@ -179,15 +180,16 @@ class db_pdo_sqlite {
 		return $row === FALSE ? NULL : $row;
 	}
 	
-	// SQLite 3.35+ 支持 UPDATE ... RETURNING；读 PDO 暴露的库版本，不额外发 SQL
+	// SQLite 3.35+ 支持 UPDATE ... RETURNING；读 PDO 暴露的库版本，不额外发 SQL，实例内缓存
 	public function supports_returning() {
+		if($this->has_returning !== NULL) return $this->has_returning;
 		if(!$this->wlink && !$this->connect_master()) return FALSE;
 		try {
 			$v = (string)$this->wlink->getAttribute(PDO::ATTR_SERVER_VERSION);
 		} catch (PDOException $e) {
 			return FALSE;
 		}
-		return version_compare($v, '3.35', '>=');
+		return $this->has_returning = version_compare($v, '3.35', '>=');
 	}
 	
 	// 表名统一由驱动加前缀，调用方只传逻辑表名（与 find/find_one 一致）
@@ -362,6 +364,7 @@ class db_pdo_sqlite {
 		$this->link = NULL;
 		$this->stmts = array();
 		$this->tx_depth = 0;
+		$this->has_returning = NULL;
 		return TRUE;
 	}
 	

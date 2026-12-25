@@ -13,6 +13,12 @@ function install_get_env(&$env, &$write) {
 	$env['pdo_sqlite']['need'] = 'On';
 	$env['pdo_sqlite']['status'] = extension_loaded('pdo_sqlite') ? 1 : 0;
 
+	$env['openssl']['name'] = lang('openssl');
+	$env['openssl']['must'] = TRUE;
+	$env['openssl']['current'] = extension_loaded('openssl') ? 'On' : 'Off';
+	$env['openssl']['need'] = 'On';
+	$env['openssl']['status'] = extension_loaded('openssl') ? 1 : 0;
+
 	// 必需函数
 	$functions = array(
 		'glob' => 'function_glob_not_exists',

@@ -133,7 +133,8 @@ ck('入口路由参数白名单过滤', str_contains(file_get_contents($root.'/i
 	&& str_contains(file_get_contents($root.'/admin/index.inc.php'), 'param_word(0)'));
 ck('后台模板输出完整 DOCTYPE', str_contains(file_get_contents($root.'/admin/view/htm/header.inc.htm'), '<!DOCTYPE html>'));
 $threadRoute = file_get_contents($root.'/route/thread.php');
-ck('主题关键词分页链接编解码一致', str_contains($threadRoute, 'xn_urldecode(param(3))') && str_contains($threadRoute, "xn_urlencode(\$keyword)"));
+ck('主题关键词分页链接编解码一致', str_contains($threadRoute, "param('keyword', '')") && str_contains($threadRoute, 'xn_urldecode(param(3))')
+	&& str_contains($threadRoute, "\$query_extra['keyword'] = \$keyword;"));
 ck('缓存删除无请求级静态短路', !str_contains(file_get_contents($root.'/model/forum.func.php'), 'static $deleted'));
 ck('后台模板无遗留错误类名/角色', !str_contains(file_get_contents($root.'/admin/view/htm/forum_update.htm'), 'ccustom-checkbox')
 	&& !str_contains(file_get_contents($root.'/admin/view/htm/forum_update.htm'), 'c-checkbox')
@@ -145,7 +146,8 @@ $adminForumRoute = file_get_contents($root.'/admin/route/forum.php');
 ck('版块权限表缺省行补齐权限字段', str_contains($adminForumRoute, "'allowread'=>0") && str_contains($adminForumRoute, "\$row['name'] = \$g['name']"));
 ck('分页参数统一整数化', str_contains(file_get_contents($root.'/route/index.php'), "intval(param('cursor', 0))")
 	&& str_contains(file_get_contents($root.'/route/forum.php'), "intval(param('cursor', 0))")
-	&& str_contains(file_get_contents($root.'/route/thread.php'), 'intval(param(2, 1))')
+	&& str_contains(file_get_contents($root.'/route/thread.php'), "intval(param('page', 1))")
+	&& str_contains(file_get_contents($root.'/route/thread.php'), "intval(param('cursor', 0))")
 	&& str_contains(file_get_contents($root.'/route/user.php'), 'intval(param(3, 1))')
 	&& str_contains(file_get_contents($root.'/route/my.php'), 'intval(param(2, 1))'));
 ck('后台用户编辑字段错误不重复弹窗', !str_contains(file_get_contents($root.'/admin/view/htm/user_update.htm'), "alert(message);\n\t\t\tjform.find"));
@@ -207,7 +209,11 @@ ck('插件校验先于加锁', strpos($pluginRoute, 'plugin_action_check($dir') 
 
 $langZh = include $root.'/lang/zh-cn/bbs_install.php';
 $langEn = include $root.'/lang/en-us/bbs_install.php';
-foreach(array('choose_language', 'next_step', 'loading') as $key) {
+$installFuncSrc = file_get_contents($root.'/install/install.func.php');
+ck('安装环境检测校验 OpenSSL 扩展', str_contains($installFuncSrc, "\$env['openssl']['name'] = lang('openssl');")
+	&& str_contains($installFuncSrc, "\$env['openssl']['status'] = extension_loaded('openssl') ? 1 : 0;")
+	&& str_contains(file_get_contents($root.'/install/index.php'), "!extension_loaded('openssl') AND message(-1, lang('evn_not_support_openssl'));"));
+foreach(array('choose_language', 'next_step', 'loading', 'openssl', 'evn_not_support_openssl') as $key) {
 	ck("安装语言键 $key 中英一致", isset($langZh[$key], $langEn[$key]));
 }
 ck('附件列表标题走语言键', str_contains(file_get_contents($root.'/model/post.func.php'), "lang('uploaded_attach')"));
@@ -818,10 +824,13 @@ ck('主题列表改纯游标分页，多取一条判定边界', str_contains($pa
 	&& str_contains($forumRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& !str_contains($threadModelPerf, 'function thread_cursor_exists(')
 	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url('));
-ck('热帖回帖列表接入反向深页查询', str_contains($postModelCursor, 'function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0)')
-	&& str_contains($postModelCursor, 'function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20, $offset = NULL)')
-	&& str_contains($postModelCursor, '$postlist = array_reverse($postlist, TRUE);')
-	&& str_contains($threadRouteCursor, "post_find_by_tid(\$tid, \$page, \$pagesize, \$thread['posts'] + 1)"));
+ck('回帖列表改纯游标分页并保留楼层号参数', str_contains($postModelCursor, 'function post_find_page($tid, $pagesize, $cursor = 0, $dir = \'next\', $page = 1)')
+	&& str_contains($postModelCursor, 'function post_format_page(&$postlist, $page, $pagesize)')
+	&& str_contains($postModelCursor, 'function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0)')
+	&& str_contains($threadRouteCursor, 'list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page);')
+	&& str_contains($threadRouteCursor, "'page'=>max(1, \$page - 1)")
+	&& str_contains($threadRouteCursor, "'page'=>\$page + 1")
+	&& !str_contains($threadRouteCursor, 'pagination(url("thread-'));
 ck('请求级缓存批量预取并统一三驱动批量读取', str_contains($cacheFuncSrc8, 'function cache_prefetch($keys, $c = NULL)')
 	&& str_contains($cacheFuncSrc8, 'if(array_key_exists($key, $g_cache_prefetch)) return $g_cache_prefetch[$key];')
 	&& str_contains($cacheDbCursor, 'public function get_multi(array $keys)')

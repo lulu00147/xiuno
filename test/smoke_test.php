@@ -50,7 +50,10 @@ ck('pagination 相邻页优先使用游标链接', str_contains($h, 'p=4&amp;cur
 
 $p = array();
 $sql = db_cond_to_params(array('tid'=>array(2, 3)), $p);
-ck('db_cond_to_params 多值', str_contains($sql, '`tid`=? OR `tid`=?') && $p === array(2, 3));
+ck('db_cond_to_params 多值', str_contains($sql, '`tid` IN (?,?)') && $p === array(2, 3));
+$p = array();
+$sql = db_cond_to_params(array('tid'=>array(2)), $p);
+ck('db_cond_to_params 单值列表退化为等值', str_contains($sql, '`tid`=?') && $p === array(2));
 $p = array();
 ck('db_cond_to_params 空值', str_contains(db_cond_to_params(array('tid'=>array()), $p), '1=0'));
 $_REQUEST['raw'] = "a'\"<b>";

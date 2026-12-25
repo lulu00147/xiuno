@@ -263,25 +263,57 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0) {
 		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
 	}
 	
-	if($postlist) {
-		$uids = $filepids = array();
-		foreach($postlist as $post) {
-			$uids[] = $post['uid'];
-			$post['files'] > 0 AND $filepids[] = $post['pid'];
-		}
-		user_read_cache_multi($uids);
-		// 带附件的楼层一次性批量预取，避免 post_format 内逐楼查附件
-		$filepids AND attach_prefetch_by_pids($filepids);
-		$floor = ($page - 1) * $pagesize + 1;
-		foreach($postlist as &$post) {
-			$post['floor'] = $floor++;
-			post_format($post);
-		}
-		unset($post);
-	}
+	$postlist AND post_format_page($postlist, $page, $pagesize);
 	
 	// hook model_post_find_by_tid_end.php
 	return $postlist;
+}
+
+// 纯游标回帖分页：$cursor 为边界 pid，$dir=next 取更新回帖、prev 取更早回帖；多取一条判定方向边界后裁剪
+// 返回 array($postlist, $has_more)，列表始终按 pid 升序排列并按 $page 计算楼层号
+function post_find_page($tid, $pagesize, $cursor = 0, $dir = 'next', $page = 1) {
+	// hook model_post_find_page_start.php
+	$tid = intval($tid);
+	$pagesize = max(1, intval($pagesize));
+	$cursor = intval($cursor);
+	$page = max(1, intval($page));
+	$cond = array('tid'=>$tid);
+	if($cursor > 0 && $dir === 'prev') {
+		$cond['pid'] = array('<'=>$cursor);
+		$postlist = post__find($cond, array('pid'=>-1), 1, $pagesize + 1);
+		if(!$postlist) return array(array(), FALSE);
+		$has_more = count($postlist) > $pagesize;
+		$has_more AND $postlist = array_slice($postlist, 0, $pagesize, TRUE);
+		$postlist = array_reverse($postlist, TRUE);
+	} else {
+		$cursor > 0 AND $cond['pid'] = array('>'=>$cursor);
+		$postlist = post__find($cond, array('pid'=>1), 1, $pagesize + 1);
+		if(!$postlist) return array(array(), FALSE);
+		$has_more = count($postlist) > $pagesize;
+		$has_more AND $postlist = array_slice($postlist, 0, $pagesize, TRUE);
+	}
+	post_format_page($postlist, $page, $pagesize);
+	// hook model_post_find_page_end.php
+	return array($postlist, $has_more);
+}
+
+// 为帖子列表分配楼层号、批量预取用户与附件并格式化
+function post_format_page(&$postlist, $page, $pagesize) {
+	if(empty($postlist)) return;
+	$uids = $filepids = array();
+	foreach($postlist as $post) {
+		$uids[] = $post['uid'];
+		$post['files'] > 0 AND $filepids[] = $post['pid'];
+	}
+	user_read_cache_multi($uids);
+	// 带附件的楼层一次性批量预取，避免 post_format 内逐楼查附件
+	$filepids AND attach_prefetch_by_pids($filepids);
+	$floor = (max(1, intval($page)) - 1) * max(1, intval($pagesize)) + 1;
+	foreach($postlist as &$post) {
+		$post['floor'] = $floor++;
+		post_format($post);
+	}
+	unset($post);
 }
 
 // ------------> 其他方法

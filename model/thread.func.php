@@ -355,7 +355,8 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	$cond = $showall ? array() : array('fid'=>$fids);
 	if($cursor !== NULL && $cursor !== '') {
 		// 纯游标页：按排序字段键集定位，避免 OFFSET 线性扫描
-		$index = (!$showall && count($fids) > 1) ? thread_lastpid_index() : '';
+		// 仅 lastpid 排序的部分版块才需要 lastpid 索引提示；tid 排序交给优化器走主键或 (fid,tid)
+		$index = (!$showall && count($fids) > 1 && $order === 'lastpid') ? thread_lastpid_index() : '';
 		$threadlist = thread_find_cursor($cond, $order, $cursor, $pagesize, $dir, $index);
 		// hook model_thread_find_by_fids_end.php
 		return $threadlist;

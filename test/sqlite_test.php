@@ -205,6 +205,25 @@ $GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'), 2 => arra
 $t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_date'=>400, 'last_date'=>400));
 ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
 ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
+$db->sqls = array();
+$in_list = thread_find_by_tids(array($t1, $t3));
+$in_thread_sql = implode("\n", array_filter($db->sqls, function($s) { return str_contains($s, 'FROM `bbs_thread`'); }));
+ck('db_cond_to_params 多值列表生成 IN', str_contains($in_thread_sql, '`tid` IN (?,?)') && array_keys($in_list) === array($t1, $t3));
+$db->sqls = array();
+$single_n = db_count('thread', array('tid'=>array($t1)));
+ck('db_cond_to_params 单值列表退化为等值', $single_n === 1 && str_contains(implode("\n", $db->sqls), '`tid`=?'));
+// 游标索引提示只用于 lastpid；tid 排序不能强制走 lastpid 索引
+$GLOBALS['forumlist'][3] = array('fid'=>3, 'name'=>'Third');
+$db->sqls = array();
+$cur_tid = thread_find_by_fids(array(1, 2), 2, 2, 'tid', 3, 'next');
+$cur_tid_sql = implode("\n", array_filter($db->sqls, function($s) { return str_contains($s, 'FROM `bbs_thread`'); }));
+ck('thread_find_by_fids tid 游标不强制 lastpid 索引', array_keys($cur_tid) === array($t2, $t1)
+	&& str_contains($cur_tid_sql, '`fid` IN (?,?)') && !str_contains($cur_tid_sql, 'INDEXED BY'));
+$db->sqls = array();
+thread_find_by_fids(array(1, 2), 2, 2, 'lastpid', 10, 'next');
+$cur_last_sql = implode("\n", array_filter($db->sqls, function($s) { return str_contains($s, 'FROM `bbs_thread`'); }));
+ck('thread_find_by_fids lastpid 游标保留 lastpid 索引提示', str_contains($cur_last_sql, 'INDEXED BY `bbs_thread_lastpid`'));
+unset($GLOBALS['forumlist'][3]);
 // thread__find 单次查询返回完整行并按 tid 建键
 $db->sqls = array();
 $found = thread__find(array('fid' => 1), array('tid' => -1), 1, 20);
@@ -255,6 +274,13 @@ include $root.'/model/mythread.func.php';
 include $root.'/model/attach.func.php';
 include $root.'/model/forum.func.php';
 include $root.'/model/session.func.php';
+
+$saved_forumlist_on_demand = $GLOBALS['forumlist'];
+unset($GLOBALS['forumlist']);
+$on_demand_forum = forum_read(1);
+ck('forum_read 缓存开启且 $forumlist 未初始化时按需加载', is_array($GLOBALS['forumlist']) && !empty($on_demand_forum)
+	&& intval($on_demand_forum['fid'] ?? 0) === 1);
+$GLOBALS['forumlist'] = $saved_forumlist_on_demand;
 
 $attach_pid = 777777;
 db_insert('attach', array('tid'=>0, 'pid'=>$attach_pid, 'uid'=>1, 'filename'=>'cache-test.png', 'isimage'=>1));
@@ -375,6 +401,23 @@ $rev_list = post_find_by_tid($rev_tid, 103, 2, 210);
 $rev_msgs = array_map(function($p) { return $p['message']; }, array_values($rev_list));
 ck('post_find_by_tid 深页反向查询与正序深偏移结果一致',
 	$rev_msgs === array('r5', 'r4') && $rev_list[array_key_first($rev_list)]['floor'] === 205);
+
+// 回帖纯游标分页：多取一条判定方向边界、prev 反向取后翻转、楼层号按页参数计算
+list($pp1, $pm1) = post_find_page($rev_tid, 2, 0, 'next', 1);
+$pp1_msgs = array_map(function($p) { return $p['message']; }, array_values($pp1));
+$pp1_floors = array_map(function($p) { return $p['floor']; }, array_values($pp1));
+list($pp2, $pm2) = post_find_page($rev_tid, 2, intval(array_key_last($pp1)), 'next', 2);
+$pp2_msgs = array_map(function($p) { return $p['message']; }, array_values($pp2));
+list($pp_back, $pmb) = post_find_page($rev_tid, 2, intval(array_key_first($pp2)), 'prev', 1);
+$pp_back_msgs = array_map(function($p) { return $p['message']; }, array_values($pp_back));
+$last_rev = db_find('post', array('tid'=>$rev_tid), array('pid'=>-1), 1, 1, 'pid');
+list($pp_tail, $pmt) = post_find_page($rev_tid, 2, intval(array_key_first($last_rev)), 'prev', 105);
+$pp_tail_msgs = array_map(function($p) { return $p['message']; }, array_values($pp_tail));
+$pp_tail_floors = array_map(function($p) { return $p['floor']; }, array_values($pp_tail));
+ck('post_find_page 首页/下一页/上一页/末页游标与楼层号正确', $pp1_msgs === array('r0', 'r1') && $pp1_floors === array(1, 2) && $pm1 === TRUE
+	&& $pp2_msgs === array('r2', 'r3') && $pm2 === TRUE
+	&& $pp_back_msgs === array('r0', 'r1') && $pmb === FALSE
+	&& $pp_tail_msgs === array('r207', 'r208') && $pp_tail_floors === array(209, 210) && $pmt === TRUE);
 
 // 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
 $f1_before = db_find_one('forum', array('fid'=>1));

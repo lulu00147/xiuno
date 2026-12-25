@@ -73,9 +73,10 @@ if(empty($action)) {
 
 } elseif($action == 'db') {
 
-	if($method == 'GET') {
+	!extension_loaded('pdo_sqlite') AND message(-1, lang('evn_not_support_php_sqlite'));
+	!extension_loaded('openssl') AND message(-1, lang('evn_not_support_openssl'));
 
-		!extension_loaded('pdo_sqlite') AND message(-1, lang('evn_not_support_php_sqlite'));
+	if($method == 'GET') {
 
 		$succeed = 1;
 		$path = './db/xiuno.sqlite';
