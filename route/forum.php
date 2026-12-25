@@ -28,18 +28,21 @@ $thread_list_from_default = 1;
 
 if($thread_list_from_default) {
 	// 置顶合并交由路由在锚点计算之后处理，保证页边界来自有序列
-	$threadlist = thread_find_by_fid($fid, 1, $pagesize, $orderby, FALSE, $cursor > 0 ? $cursor : NULL, $dir);
+	$threadlist = thread_find_by_fid($fid, 1, $pagesize + 1, $orderby, FALSE, $cursor > 0 ? $cursor : NULL, $dir);
+	// 多取一条用于判断查询方向是否还有更早一页，省去额外存在性 SELECT
+	$has_more = count($threadlist) > $pagesize;
+	$has_more AND $threadlist = array_slice($threadlist, 0, $pagesize, TRUE);
 	thread_list_access_filter($threadlist, $gid);
 	$prev_url = $next_url = '';
 	if($cursor > 0) {
 		$prev_cursor = thread_list_cursor($threadlist, $orderby, FALSE);
-		// 刚由下一页(older)翻回来时上一页必然存在，无需探测；其余情况查一次索引存在性
-		$prev_cursor && ($dir === 'next' || thread_fid_cursor_more($fid, $orderby, $prev_cursor, 'prev'))
+		// dir=next 时上一页(来源页)必然存在；dir=prev 时多取的一条说明还有更早的上一页
+		$prev_cursor && ($dir === 'next' || $has_more)
 			AND $prev_url = url("forum-$fid", $extra + array('cursor'=>$prev_cursor, 'dir'=>'prev'));
 	}
 	$next_cursor = thread_list_cursor($threadlist, $orderby, TRUE);
-	// 由上一页(newer)翻过来时下一页必然存在；其余情况按游标探测（不依赖可能滞后的缓存总数）
-	$next_cursor && ($cursor > 0 && $dir === 'prev' || thread_fid_cursor_more($fid, $orderby, $next_cursor, 'next'))
+	// dir=prev 时下一页(来源页)必然存在；其余情况由多取的一条判定
+	$next_cursor && (($cursor > 0 && $dir === 'prev') || $has_more)
 		AND $next_url = url("forum-$fid", $extra + array('cursor'=>$next_cursor, 'dir'=>'next'));
 	$pagination = pagination_cursor($prev_url, $next_url);
 }

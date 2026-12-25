@@ -161,6 +161,9 @@ function thread_update($tid, $arr) {
 	if($move) {
 		if(model_tx_commit() === FALSE) return FALSE;
 		forum_list_cache_delete();
+		thread_top_cache_delete(0);
+		thread_top_cache_delete($thread['fid']);
+		thread_top_cache_delete($newfid);
 	}
 	
 	// hook model_thread_update_end.php
@@ -249,6 +252,10 @@ function thread_delete($tid) {
 	
 	// 清除相关缓存
 	forum_list_cache_delete();
+	if(!empty($thread['top'])) {
+		thread_top_cache_delete(0);
+		thread_top_cache_delete($fid);
+	}
 	runtime_save();
 	
 	// hook model_thread_delete_end.php
@@ -344,9 +351,13 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	// hook model_thread_find_by_fids_start.php
 	
 	global $forumlist;
+	$fids = array_map('intval', (array)$fids);
 	$page = max(1, intval($page));
 	$pagesize = max(1, intval($pagesize));
-	list($cond, $showall, $fids) = thread_fids_query($fids);
+	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
+	// 可见版块覆盖全部版块时去掉 fid 条件，直接走 lastpid/tid 索引，避免 IN 触发临时排序使深翻页退化
+	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
+	$cond = $showall ? array() : array('fid'=>$fids);
 	if($cursor !== NULL && $cursor !== '') {
 		// 纯游标页：按排序字段键集定位，避免 OFFSET 线性扫描
 		$index = (!$showall && count($fids) > 1) ? thread_lastpid_index() : '';
@@ -367,35 +378,6 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	// hook model_thread_find_by_fids_end.php
 	
 	return $threadlist;
-}
-
-// 构造多版块查询条件：可见版块覆盖全部版块时去掉 fid 条件，避免 IN 触发临时排序使深翻页退化
-function thread_fids_query($fids) {
-	global $forumlist;
-	$fids = array_map('intval', (array)$fids);
-	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
-	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
-	return array($showall ? array() : array('fid'=>$fids), $showall, $fids);
-}
-
-// 游标方向是否还有主题（纯游标分页判断是否输出上一页/下一页链接）
-function thread_cursor_exists($cond, $order, $value, $dir = 'next', $index = '') {
-	$order = $order === 'tid' ? 'tid' : 'lastpid';
-	$value = intval($value);
-	if($value <= 0) return FALSE;
-	$cond[$order] = array($dir === 'prev' ? '>' : '<' => $value);
-	$r = db_find('thread', $cond, array($order => $dir === 'prev' ? 1 : -1), 1, 1, '', array(), NULL, $index);
-	return !empty($r);
-}
-
-function thread_fids_cursor_more($fids, $order, $value, $dir = 'next') {
-	list($cond, $showall, $fids) = thread_fids_query($fids);
-	$index = (!$showall && count($fids) > 1) ? thread_lastpid_index() : '';
-	return thread_cursor_exists($cond, $order, $value, $dir, $index);
-}
-
-function thread_fid_cursor_more($fid, $order, $value, $dir = 'next') {
-	return thread_cursor_exists(array('fid'=>intval($fid)), $order, $value, $dir);
 }
 
 // 部分版块可见时，若顺序扫描 lastpid 索引的预计行数少于 IN 全量排序量，返回显式索引名，避免临时 B 树排序
@@ -459,6 +441,8 @@ function thread_format(&$thread) {
 	$thread['create_date_fmt'] = humandate($thread['create_date']);
 	$thread['last_date_fmt'] = humandate($thread['last_date']);
 	
+	// 作者与最后回复者一次批量预取，单条主题读取时省一次 SELECT
+	user_read_cache_multi(array($thread['uid'], $thread['lastuid']));
 	$user = user_read_cache($thread['uid']);
 	$thread['username'] = $user['username'];
 	$thread['user_avatar_url'] = $user['avatar_url'];

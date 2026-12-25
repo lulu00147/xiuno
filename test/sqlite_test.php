@@ -422,17 +422,23 @@ $cur_anchor_first = thread_list_cursor($cursor_rows, 'lastpid', FALSE);
 ck('thread_list_cursor 取页首与页尾锚点', $cur_anchor_last === 10 && $cur_anchor_first === 30);
 ck('thread_list_cursor 空列表与无排序值返回 NULL', thread_list_cursor(array(), 'lastpid', TRUE) === NULL
 	&& thread_list_cursor(array(array('lastpid'=>0)), 'lastpid', FALSE) === NULL);
-$min_row = db_find_one('thread', array('fid'=>1), array('lastpid'=>1));
-$max_row = db_find_one('thread', array('fid'=>1), array('lastpid'=>-1));
-$min_lp = intval($min_row['lastpid'] ?? 0);
-$max_lp = intval($max_row['lastpid'] ?? 0);
-ck('游标方向存在性判定与锚点边界一致',
-	thread_fid_cursor_more(1, 'lastpid', $min_lp, 'next') === FALSE
-	&& thread_fid_cursor_more(1, 'lastpid', $min_lp + 1, 'next') === TRUE
-	&& thread_fid_cursor_more(1, 'lastpid', $max_lp, 'prev') === FALSE
-	&& ($max_lp > $min_lp ? thread_fid_cursor_more(1, 'lastpid', $max_lp - 1, 'prev') === TRUE : TRUE)
-	&& thread_fids_cursor_more(array(1), 'lastpid', $max_lp, 'prev') === FALSE
-	&& thread_fids_cursor_more(array(1), 'lastpid', $min_lp + 1, 'next') === TRUE);
+// 列表多取一条用于判断是否还有下一页，避免额外存在性查询
+$cur_extra = thread_find_by_fids(array(1), 1, 2, 'lastpid', 20, 'next');
+ck('列表多取一条可判定游标边界', count($cur_extra) === 2 && array_key_first($cur_extra) === $t1);
+
+// 置顶列表缓存：预取后命中内存池，变更后失效
+$top_l = thread_top_find(0);
+$GLOBALS['g_cache_prefetch'] = array();
+cache_prefetch(array('thread_top_0'));
+$db->sqls = array();
+$top_l2 = thread_top_find(0);
+ck('thread_top_find 预取后命中内存池不查库', $db->sqls === array() && $top_l2 === $top_l);
+$GLOBALS['g_cache_prefetch'] = array();
+thread_top_change($t3, 1);
+$top_f1 = thread_top_find(1);
+thread_top_change($t3, 0);
+$top_f0 = thread_top_find(1);
+ck('thread_top_change 失效对应版块置顶缓存', isset($top_f1[$t3]) && !isset($top_f0[$t3]));
 // 深页区间：非整除总数反向偏移需与正向分页严格一致
 $pb_mid = xn_page_bounds(100010, 2502, 20);
 $pb_last = xn_page_bounds(100010, 5001, 20);

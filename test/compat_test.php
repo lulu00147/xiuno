@@ -97,8 +97,9 @@ ck('缓存/kv 共用 db_upsert 且无 db_create 别名', str_contains($dbSrc, 'f
 $installSqlite = file_get_contents($root.'/install/install_sqlite.sql');
 ck('SQLite 安装脚本存在且无 MySQL DDL', str_contains($installSqlite, 'CREATE TABLE bbs_thread') && !str_contains($installSqlite, 'ENGINE='));
 ck('安装脚本无 mypost/session_data 死表且会话清理有索引', !str_contains($installSqlite, 'bbs_mypost') && !str_contains($installSqlite, 'bbs_session_data') && str_contains($installSqlite, 'bbs_session_last_date'));
-ck('死置顶缓存逻辑已移除', !str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete')
-	&& !str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete'));
+ck('置顶列表缓存带统一失效入口', str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'function thread_top_cache_delete($fid = 0)')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete($thread[\'fid\']);')
+	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete($fid);'));
 
 // ---- 代码态 @ 抑制符为 0（token 级，排除注释与字符串）----
 $suppressed = 0;
@@ -797,8 +798,8 @@ ck('列表相邻页走游标键集查询', str_contains($threadModelPerf, "funct
 	&& str_contains($threadModelPerf, 'function thread_list_cursor($threadlist, $field, $last = TRUE)')
 	&& str_contains($threadModelPerf, "\$cond[\$order] = array(\$prev ? '>' : '<' => \$cursor);")
 	&& str_contains($paginationSrc, "function pagination(\$url, \$totalnum, \$page, \$pagesize = 20, \$prev_url = '', \$next_url = '')")
-	&& str_contains($indexRouteCursor, "thread_find_by_fids(\$fids, 1, \$pagesize, \$order, \$cursor > 0 ? \$cursor : NULL, \$dir)")
-	&& str_contains($forumRouteCursor, "thread_find_by_fid(\$fid, 1, \$pagesize, \$orderby, FALSE, \$cursor > 0 ? \$cursor : NULL, \$dir)"));
+	&& str_contains($indexRouteCursor, "thread_find_by_fids(\$fids, 1, \$pagesize + 1, \$order, \$cursor > 0 ? \$cursor : NULL, \$dir)")
+	&& str_contains($forumRouteCursor, "thread_find_by_fid(\$fid, 1, \$pagesize + 1, \$orderby, FALSE, \$cursor > 0 ? \$cursor : NULL, \$dir)"));
 
 // ---- 纯游标分页 + 帖子反向深页 + 请求级缓存预取断言 ----
 $cacheDbCursor = file_get_contents($root.'/xiunophp/cache_db.class.php');
@@ -807,14 +808,14 @@ $cacheMemCursor = file_get_contents($root.'/xiunophp/cache_memcached.class.php')
 $indexIncCursor = file_get_contents($root.'/index.inc.php');
 $postModelCursor = file_get_contents($root.'/model/post.func.php');
 $threadRouteCursor = file_get_contents($root.'/route/thread.php');
-ck('主题列表改纯游标分页，不再输出数字页码', str_contains($paginationSrc, 'function pagination_cursor($prev_url = \'\', $next_url = \'\')')
-	&& str_contains($threadModelPerf, 'function thread_fids_cursor_more($fids, $order, $value, $dir = \'next\')')
-	&& str_contains($threadModelPerf, 'function thread_fid_cursor_more($fid, $order, $value, $dir = \'next\')')
-	&& str_contains($threadModelPerf, 'function thread_cursor_exists($cond, $order, $value, $dir = \'next\', $index = \'\')')
+ck('主题列表改纯游标分页，多取一条判定边界', str_contains($paginationSrc, 'function pagination_cursor($prev_url = \'\', $next_url = \'\')')
+	&& str_contains($indexRouteCursor, '$has_more = count($threadlist) > $pagesize;')
+	&& str_contains($indexRouteCursor, '$has_more AND $threadlist = array_slice($threadlist, 0, $pagesize, TRUE);')
+	&& str_contains($forumRouteCursor, '$has_more = count($threadlist) > $pagesize;')
 	&& str_contains($indexRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& str_contains($forumRouteCursor, 'pagination_cursor($prev_url, $next_url)')
-	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url(')
-	&& !str_contains($indexRouteCursor, 'url_rewrite'));
+	&& !str_contains($threadModelPerf, 'function thread_cursor_exists(')
+	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url('));
 ck('热帖回帖列表接入反向深页查询', str_contains($postModelCursor, 'function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0)')
 	&& str_contains($postModelCursor, 'function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20, $offset = NULL)')
 	&& str_contains($postModelCursor, '$postlist = array_reverse($postlist, TRUE);')
@@ -824,7 +825,11 @@ ck('请求级缓存批量预取并统一三驱动批量读取', str_contains($ca
 	&& str_contains($cacheDbCursor, 'public function get_multi(array $keys)')
 	&& str_contains($cacheRedisCursor, 'public function get_multi(array $keys)')
 	&& str_contains($cacheMemCursor, 'public function get_multi(array $keys)')
-	&& str_contains($indexIncCursor, "cache_prefetch(array('grouplist', 'forumlist', 'runtime'));"));
+	&& str_contains($indexIncCursor, "cache_prefetch(array('grouplist', 'forumlist', 'runtime', 'thread_top_0'));"));
+ck('置顶列表缓存与主题作者批量预取', str_contains(file_get_contents($root.'/model/thread_top.func.php'), '$threadlist = cache_get($key);')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'cache_set($key, $threadlist, 60);')
+	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'thread_top_cache_delete($newfid);')
+	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'user_read_cache_multi(array($thread[\'uid\'], $thread[\'lastuid\']));'));
 ck('帖子列表附件批量预取消除逐楼查询', str_contains(file_get_contents($root.'/model/attach.func.php'), 'function attach_prefetch_by_pids($pids)')
 	&& str_contains(file_get_contents($root.'/model/attach.func.php'), "attach__find(array('pid'=>\$chunk), array(), 1, 100000)")
 	&& str_contains(file_get_contents($root.'/model/post.func.php'), 'attach_prefetch_by_pids($filepids)'));
