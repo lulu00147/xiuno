@@ -39,6 +39,22 @@ class cache_redis {
 		return $r === FALSE ? NULL : xn_json_decode($r);
 	}
 	
+	public function get_multi(array $keys) {
+		if(!$this->link && !$this->connect()) return FALSE;
+		$keys = array_values($keys);
+		if(!$keys) return array();
+		$vals = $this->link->mget($keys);
+		if($vals === FALSE) {
+			$this->error(-1, 'Redis mget failed');
+			return FALSE;
+		}
+		$r = array();
+		foreach($keys as $i=>$k) {
+			$v = $vals[$i] ?? FALSE;
+			$r[$k] = $v === FALSE ? NULL : xn_json_decode($v);
+		}
+		return $r;
+	}
 	public function delete($k) {
 		if(!$this->link && !$this->connect()) return FALSE;
 		return $this->link->del($k) > 0;

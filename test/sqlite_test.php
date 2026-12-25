@@ -132,6 +132,20 @@ ck('cache_db 过期返回 NULL', cache_get('k2') === NULL);
 ck('cache_db delete', cache_delete('k1') === TRUE && cache_get('k1') === NULL);
 cache_set('k3', 3);
 ck('cache_db truncate', cache_truncate() === TRUE && cache_get('k3') === NULL);
+// 请求级批量预取：单条查询取回多键，命中内存池不再回查
+cache_set('pm1', array('a'=>1), 60);
+cache_set('pm2', 'x', 60);
+$GLOBALS['g_cache_prefetch'] = array();
+$db->sqls = array();
+$pf_ok = cache_prefetch(array('pm1', 'pm2', 'pm_missing')) === TRUE;
+$pf_sqls = count($db->sqls);
+ck('cache_prefetch 一次查询批量读取并命中内存池', $pf_ok && $pf_sqls === 1
+	&& cache_get('pm1') === array('a'=>1) && cache_get('pm2') === 'x' && cache_get('pm_missing') === NULL
+	&& count($db->sqls) === 1);
+cache_set('pm1', 'new');
+ck('预取池随 cache_set 更新、cache_delete 失效', cache_get('pm1') === 'new'
+	&& cache_delete('pm1') === TRUE && cache_get('pm1') === NULL);
+$GLOBALS['g_cache_prefetch'] = array();
 
 // 8. close 后可自动重连
 $db->close();
@@ -350,6 +364,18 @@ ck('帖子列表附件批量预取避免逐楼查询', count($prefetch_sqls) ===
 	&& !empty($prefetch_list[$qpid]['filelist'][0]) && $prefetch_list[$qpid]['filelist'][0]['filename'] === 'prefetch-a.zip'
 	&& empty($prefetch_list[$rpid]['filelist']) && !empty($GLOBALS['g_static_attach_by_pid'][$rpid][1]));
 
+// 回帖列表深页反向查询：210 楼、每页 2 楼，第 103 页（页序倒推 2 条）
+$rev_tid = 424243;
+db_begin();
+for($ri = 0; $ri < 210; $ri++) {
+	db_insert('post', array('tid'=>$rev_tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'r'.$ri, 'message_fmt'=>'r'.$ri, 'files'=>0, 'images'=>0));
+}
+db_commit();
+$rev_list = post_find_by_tid($rev_tid, 103, 2, 210);
+$rev_msgs = array_map(function($p) { return $p['message']; }, array_values($rev_list));
+ck('post_find_by_tid 深页反向查询与正序深偏移结果一致',
+	$rev_msgs === array('r5', 'r4') && $rev_list[array_key_first($rev_list)]['floor'] === 205);
+
 // 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
 $f1_before = db_find_one('forum', array('fid'=>1));
 $t1_before = db_find_one('thread', array('tid'=>$t1));
@@ -396,14 +422,25 @@ $cur_anchor_first = thread_list_cursor($cursor_rows, 'lastpid', FALSE);
 ck('thread_list_cursor 取页首与页尾锚点', $cur_anchor_last === 10 && $cur_anchor_first === 30);
 ck('thread_list_cursor 空列表与无排序值返回 NULL', thread_list_cursor(array(), 'lastpid', TRUE) === NULL
 	&& thread_list_cursor(array(array('lastpid'=>0)), 'lastpid', FALSE) === NULL);
+$min_row = db_find_one('thread', array('fid'=>1), array('lastpid'=>1));
+$max_row = db_find_one('thread', array('fid'=>1), array('lastpid'=>-1));
+$min_lp = intval($min_row['lastpid'] ?? 0);
+$max_lp = intval($max_row['lastpid'] ?? 0);
+ck('游标方向存在性判定与锚点边界一致',
+	thread_fid_cursor_more(1, 'lastpid', $min_lp, 'next') === FALSE
+	&& thread_fid_cursor_more(1, 'lastpid', $min_lp + 1, 'next') === TRUE
+	&& thread_fid_cursor_more(1, 'lastpid', $max_lp, 'prev') === FALSE
+	&& ($max_lp > $min_lp ? thread_fid_cursor_more(1, 'lastpid', $max_lp - 1, 'prev') === TRUE : TRUE)
+	&& thread_fids_cursor_more(array(1), 'lastpid', $max_lp, 'prev') === FALSE
+	&& thread_fids_cursor_more(array(1), 'lastpid', $min_lp + 1, 'next') === TRUE);
 // 深页区间：非整除总数反向偏移需与正向分页严格一致
-$pb_mid = thread_page_bounds(100010, 2502, 20);
-$pb_last = thread_page_bounds(100010, 5001, 20);
-$pb_first = thread_page_bounds(100010, 1, 20);
-ck('thread_page_bounds 反向偏移按行数计算并处理末页余数', $pb_mid === array('offset'=>49970, 'limit'=>20, 'reverse'=>TRUE)
+$pb_mid = xn_page_bounds(100010, 2502, 20);
+$pb_last = xn_page_bounds(100010, 5001, 20);
+$pb_first = xn_page_bounds(100010, 1, 20);
+ck('xn_page_bounds 反向偏移按行数计算并处理末页余数', $pb_mid === array('offset'=>49970, 'limit'=>20, 'reverse'=>TRUE)
 	&& $pb_last === array('offset'=>0, 'limit'=>10, 'reverse'=>TRUE)
 	&& $pb_first === array('offset'=>0, 'limit'=>20, 'reverse'=>FALSE)
-	&& thread_page_bounds(100, 6, 20) === NULL && thread_page_bounds(100, 1, 0) !== NULL);
+	&& xn_page_bounds(100, 6, 20) === NULL && xn_page_bounds(100, 1, 0) !== NULL);
 
 // 事务收尾封装回归
 $snap = runtime_snapshot();

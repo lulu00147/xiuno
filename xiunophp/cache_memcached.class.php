@@ -39,6 +39,16 @@ class cache_memcached {
 		return $r === FALSE ? NULL : xn_json_decode($r);
 	}
 
+	public function get_multi(array $keys) {
+		if(!$this->link && !$this->connect()) return FALSE;
+		$keys = array_values($keys);
+		if(!$keys) return array();
+		$vals = $this->link->getMulti($keys);
+		if($vals === FALSE) return FALSE;
+		$r = array();
+		foreach($keys as $k) $r[$k] = isset($vals[$k]) ? xn_json_decode($vals[$k]) : NULL;
+		return $r;
+	}
 	public function delete($k) {
 		if(!$this->link && !$this->connect()) return FALSE;
 		return $this->link->delete($k);

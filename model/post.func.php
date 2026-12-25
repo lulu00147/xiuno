@@ -44,9 +44,9 @@ function post__delete($pid) {
 	return $r;
 }
 
-function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20) {
+function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 20, $offset = NULL) {
 	// hook model_post__find_start.php
-	$postlist = db_find('post', $cond, $orderby, $page, $pagesize, 'pid');
+	$postlist = db_find('post', $cond, $orderby, $page, $pagesize, 'pid', array(), NULL, '', $offset);
 	// hook model_post__find_end.php
 	return $postlist;
 }
@@ -249,10 +249,19 @@ function post_delete_by_uid($uid) {
 	return $r;
 }
 
-function post_find_by_tid($tid, $page = 1, $pagesize = 50) {
+function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0) {
 	// hook model_post_find_by_tid_start.php
 	
-	$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
+	// 传入总楼层数时，后半段深页从末尾反向查询并反转，避免大 OFFSET 线性扫描
+	$qs = $total > 0 ? xn_page_bounds($total, $page, $pagesize) : NULL;
+	if($total > 0 && $qs === NULL) return array();
+	if($qs && $qs['reverse']) {
+		// xn_page_bounds 给出的是反转方向的升序区间：升序取回后翻转为倒序展示
+		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), 1, $qs['limit'], $qs['offset']);
+		$postlist AND $postlist = array_reverse($postlist, TRUE);
+	} else {
+		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
+	}
 	
 	if($postlist) {
 		$uids = $filepids = array();

@@ -26,6 +26,12 @@ ck('path 格式 URL 查询串数字键不篡改路由段', ($route[0] ?? '') ===
 $_SERVER['REQUEST_URI'] = '/bbs/thread-1.htm?x=/a/b';
 xn_url_parse('/bbs/thread-1.htm?x=/a/b');
 ck('REQUEST_URI_NO_PATH 不被查询串斜杠截断', ($_SERVER['REQUEST_URI_NO_PATH'] ?? '') === 'thread-1.htm?x=/a/b');
+$parsed = xn_url_parse(request_uri_normalize('/index.php?index.htm&cursor=9300043&dir=next'));
+ck('纯游标 URL 无页码仍解析路由与游标', ($parsed[0] ?? '') === 'index' && ($parsed['cursor'] ?? '') === '9300043'
+	&& ($parsed['dir'] ?? '') === 'next' && !isset($parsed[1]));
+$parsed = xn_url_parse('/forum-1.htm?orderby=lastpid&cursor=9300043&dir=prev');
+ck('版块游标 URL 保留 fid/orderby 与方向', ($parsed[0] ?? '') === 'forum' && ($parsed[1] ?? '') === '1'
+	&& ($parsed['orderby'] ?? '') === 'lastpid' && ($parsed['cursor'] ?? '') === '9300043' && ($parsed['dir'] ?? '') === 'prev');
 $_SERVER['REQUEST_URI'] = '/bbs/?thread-1.htm';
 xn_url_parse('/bbs/?thread-1.htm');
 ck('REQUEST_URI_NO_PATH 根目录查询串', ($_SERVER['REQUEST_URI_NO_PATH'] ?? '') === '?thread-1.htm');
@@ -36,6 +42,9 @@ db_errno_errstr(FALSE, NULL, 'SELECT 1');
 ck('db_errno_errstr 无驱动时不报错', $errno === -1 && $errstr === 'database unavailable');
 
 $h = pagination('/?p={page}', 100, 5, 10, '/?p=4&cursor=11&dir=prev', '/?p=6&cursor=9&dir=next');
+$hc = pagination_cursor('/?index.htm&cursor=9&dir=prev', '/?index.htm&cursor=1&dir=next');
+ck('pagination_cursor 仅输出上一页/下一页', str_contains($hc, 'cursor=9&amp;dir=prev') && str_contains($hc, 'cursor=1&amp;dir=next')
+	&& !str_contains($hc, 'page=') && pagination_cursor('', '') === '');
 ck('pagination 相邻页优先使用游标链接', str_contains($h, 'p=4&amp;cursor=11&amp;dir=prev') && str_contains($h, 'p=6&amp;cursor=9&amp;dir=next')
 	&& str_contains($h, '>◀<') && str_contains($h, '>▶<') && str_contains($h, 'p=1'));
 

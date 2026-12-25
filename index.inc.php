@@ -15,6 +15,9 @@ if(!IN_CMD) {
 	csrf_check() OR message(-1, lang('csrf_token_invalid'));
 }
 
+// 启动期缓存批量预取：组/版块/运行时一次取出，后续 cache_get 直接命中请求级池
+cache_prefetch(array('grouplist', 'forumlist', 'runtime'));
+
 // 用户组 / Group
 $grouplist = group_list_cache();
 

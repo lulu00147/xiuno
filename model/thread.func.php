@@ -299,7 +299,7 @@ function thread__find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid'
 			$page = $limitpage;
 		}
 	}
-	$qs = thread_page_bounds($threads, $page, $pagesize);
+	$qs = xn_page_bounds($threads, $page, $pagesize);
 	if($qs === NULL) return array();
 	$threadlist = thread_find($cond, array($order=>$qs['reverse'] ? 1 : -1), 1, $qs['limit'], '', $qs['offset']);
 	$qs['reverse'] AND $threadlist = array_reverse($threadlist, TRUE);
@@ -316,8 +316,8 @@ function thread_find_by_fid($fid, $page = 1, $pagesize = 20, $order = 'lastpid',
 
 	// hook model_thread_find_by_fid_start.php
 
-	if($cursor !== NULL && $cursor !== '' && $page > 1) {
-		// 游标直达相邻页：按排序字段键集定位，避免深页 OFFSET 线性扫描
+	if($cursor !== NULL && $cursor !== '') {
+		// 纯游标页：按排序字段键集定位，避免 OFFSET 线性扫描
 		$threadlist = thread_find_cursor(array('fid'=>intval($fid)), $order, $cursor, $pagesize, $dir);
 		// hook model_thread_find_by_fid_end.php
 		return $threadlist;
@@ -344,15 +344,11 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	// hook model_thread_find_by_fids_start.php
 	
 	global $forumlist;
-	$fids = array_map('intval', (array)$fids);
 	$page = max(1, intval($page));
 	$pagesize = max(1, intval($pagesize));
-	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
-	// 可见版块覆盖全部版块时去掉 fid 条件，直接走 lastpid/tid 索引，避免 IN 触发临时排序使深翻页退化
-	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
-	$cond = $showall ? array() : array('fid'=>$fids);
-	if($cursor !== NULL && $cursor !== '' && $page > 1) {
-		// 游标直达相邻页：按排序字段键集定位，避免深页 OFFSET 线性扫描
+	list($cond, $showall, $fids) = thread_fids_query($fids);
+	if($cursor !== NULL && $cursor !== '') {
+		// 纯游标页：按排序字段键集定位，避免 OFFSET 线性扫描
 		$index = (!$showall && count($fids) > 1) ? thread_lastpid_index() : '';
 		$threadlist = thread_find_cursor($cond, $order, $cursor, $pagesize, $dir, $index);
 		// hook model_thread_find_by_fids_end.php
@@ -362,7 +358,7 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	foreach((array)$forumlist as $_fid=>$_forum) {
 		($showall OR in_array(intval($_fid), $fids, TRUE)) AND $threads += intval($_forum['threads'] ?? 0);
 	}
-	$qs = thread_page_bounds($threads, $page, $pagesize);
+	$qs = xn_page_bounds($threads, $page, $pagesize);
 	if($qs === NULL) return array();
 	$index = $showall ? '' : thread_find_fids_index($fids, $order, $qs['offset'], $qs['limit']);
 	$threadlist = thread_find($cond, array($order => $qs['reverse'] ? 1 : -1), 1, $qs['limit'], $index, $qs['offset']);
@@ -373,23 +369,33 @@ function thread_find_by_fids($fids, $page = 1, $pagesize = 20, $order = 'lastpid
 	return $threadlist;
 }
 
-// 深页定位：按总行数计算读取区间；超过半数的深页从末尾反向取同一区间（返回升序与 reverse 标记），避免大 OFFSET 从头线性扫描
-// 直接用 行数-页号*页大小 计算反向偏移，末页不足一页时长度按实际剩余行数收敛
-function thread_page_bounds($total, $page, $pagesize) {
-	$total = max(0, (int)$total);
-	$pagesize = max(1, (int)$pagesize);
-	$page = max(1, (int)$page);
-	$totalpage = max(1, (int)ceil($total / $pagesize));
-	if($total > 0 && $page > $totalpage) return NULL;
-	$reverse = $page > 100 && $page > $totalpage / 2;
-	if(!$reverse) return array('offset'=>($page - 1) * $pagesize, 'limit'=>$pagesize, 'reverse'=>FALSE);
-	$offset = $total - $page * $pagesize;
-	$limit = $pagesize;
-	if($offset < 0) {
-		$limit = max(1, $total - ($page - 1) * $pagesize);
-		$offset = 0;
-	}
-	return array('offset'=>$offset, 'limit'=>$limit, 'reverse'=>TRUE);
+// 构造多版块查询条件：可见版块覆盖全部版块时去掉 fid 条件，避免 IN 触发临时排序使深翻页退化
+function thread_fids_query($fids) {
+	global $forumlist;
+	$fids = array_map('intval', (array)$fids);
+	$allfids = $forumlist ? array_map('intval', array_keys($forumlist)) : array();
+	$showall = $fids && $allfids && !array_diff($allfids, $fids) && !array_diff($fids, $allfids);
+	return array($showall ? array() : array('fid'=>$fids), $showall, $fids);
+}
+
+// 游标方向是否还有主题（纯游标分页判断是否输出上一页/下一页链接）
+function thread_cursor_exists($cond, $order, $value, $dir = 'next', $index = '') {
+	$order = $order === 'tid' ? 'tid' : 'lastpid';
+	$value = intval($value);
+	if($value <= 0) return FALSE;
+	$cond[$order] = array($dir === 'prev' ? '>' : '<' => $value);
+	$r = db_find('thread', $cond, array($order => $dir === 'prev' ? 1 : -1), 1, 1, '', array(), NULL, $index);
+	return !empty($r);
+}
+
+function thread_fids_cursor_more($fids, $order, $value, $dir = 'next') {
+	list($cond, $showall, $fids) = thread_fids_query($fids);
+	$index = (!$showall && count($fids) > 1) ? thread_lastpid_index() : '';
+	return thread_cursor_exists($cond, $order, $value, $dir, $index);
+}
+
+function thread_fid_cursor_more($fid, $order, $value, $dir = 'next') {
+	return thread_cursor_exists(array('fid'=>intval($fid)), $order, $value, $dir);
 }
 
 // 部分版块可见时，若顺序扫描 lastpid 索引的预计行数少于 IN 全量排序量，返回显式索引名，避免临时 B 树排序

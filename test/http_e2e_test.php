@@ -294,6 +294,37 @@ foreach($admin_pages as $q => $label) {
 	ck($label.'页面正常渲染', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
 }
 
+// 7. 纯游标分页：首页/版块列表无数字页码，按 ◀ ▶ 游标往返
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$stmt = $pdo->prepare('INSERT INTO bbs_thread (fid, uid, subject, create_date, last_date, lastpid) VALUES (1, 1, ?, ?, ?, ?)');
+for($i = 0; $i < 25; $i++) $stmt->execute(array('cursor-item-'.$i, time(), time(), 900000 + $i));
+$pdo = NULL;
+$e2e_abs = function($href) use ($base) {
+	$href = html_entity_decode($href, ENT_QUOTES, 'UTF-8');
+	if(str_starts_with($href, '?')) return $base.'/index.php'.$href;
+	if(str_starts_with($href, '/')) return $base.$href;
+	return $base.'/index.php?'.$href;
+};
+list($code, $page1) = e2e_req('GET', $base.'/index.php');
+ck('首页纯游标首页输出下一页且无数字页码', $code === 200 && str_contains($page1, 'cursor-item-24')
+	&& str_contains($page1, 'cursor-item-5') && !str_contains($page1, 'cursor-item-4')
+	&& preg_match('/href="([^"]*cursor=\d+&amp;dir=next)"/', $page1, $m) === 1
+	&& !str_contains($page1, 'index-2.htm'));
+list($code, $page2) = e2e_req('GET', $e2e_abs($m[1] ?? ''));
+ck('首页纯游标下一页返回剩余主题并提供上一页', $code === 200 && str_contains($page2, 'cursor-item-4')
+	&& str_contains($page2, 'cursor-item-0') && !str_contains($page2, 'cursor-item-24')
+	&& preg_match('/href="([^"]*cursor=\d+&amp;dir=prev)"/', $page2, $m2) === 1);
+list($code, $back) = e2e_req('GET', $e2e_abs($m2[1] ?? ''));
+ck('首页纯游标上一页回到首屏', $code === 200 && str_contains($back, 'cursor-item-24')
+	&& str_contains($back, 'cursor-item-5') && !str_contains($back, 'cursor-item-4'));
+list($code, $forum1) = e2e_req('GET', $base.'/index.php?forum-1.htm');
+ck('版块纯游标首页输出下一页且无数字页码', $code === 200 && str_contains($forum1, 'cursor-item-24')
+	&& preg_match('/href="([^"]*cursor=\d+&amp;dir=next)"/', $forum1, $mf) === 1
+	&& !str_contains($forum1, 'forum-1-2.htm'));
+list($code, $forum2) = e2e_req('GET', $e2e_abs($mf[1] ?? ''));
+ck('版块纯游标下一页返回剩余主题', $code === 200 && str_contains($forum2, 'cursor-item-0')
+	&& !str_contains($forum2, 'cursor-item-24'));
+
 // 停止服务器并清理
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);

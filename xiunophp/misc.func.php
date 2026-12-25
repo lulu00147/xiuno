@@ -287,6 +287,33 @@ function pagination($url, $totalnum, $page, $pagesize = 20, $prev_url = '', $nex
 	return $s;
 }
 
+// 深页区间定位：按总行数计算读取区间；超过半数的深页从末尾反向取同一区间（reverse 标记升序查询后需反转）
+// 反向偏移按 行数-页号*页大小 直接计算，末页不足一页时长度收敛为实际剩余行数
+function xn_page_bounds($total, $page, $pagesize) {
+	$total = max(0, (int)$total);
+	$pagesize = max(1, (int)$pagesize);
+	$page = max(1, (int)$page);
+	$totalpage = max(1, (int)ceil($total / $pagesize));
+	if($total > 0 && $page > $totalpage) return NULL;
+	$reverse = $page > 100 && $page > $totalpage / 2;
+	if(!$reverse) return array('offset'=>($page - 1) * $pagesize, 'limit'=>$pagesize, 'reverse'=>FALSE);
+	$offset = $total - $page * $pagesize;
+	$limit = $pagesize;
+	if($offset < 0) {
+		$limit = max(1, $total - ($page - 1) * $pagesize);
+		$offset = 0;
+	}
+	return array('offset'=>$offset, 'limit'=>$limit, 'reverse'=>TRUE);
+}
+
+// 纯游标分页导航：只输出上一页/下一页箭头，不生成页码链接，避免任意深页 OFFSET 扫描
+function pagination_cursor($prev_url = '', $next_url = '') {
+	$s = '';
+	$prev_url !== '' && $s .= pagination_tpl($prev_url, '◀');
+	$next_url !== '' && $s .= pagination_tpl($next_url, '▶');
+	return $s;
+}
+
 function humandate($timestamp, $lan = array()) {
 	$seconds = (int)_SERVER('time', time()) - (int)$timestamp;
 	$lan = _SERVER('lang') ?: $lan;

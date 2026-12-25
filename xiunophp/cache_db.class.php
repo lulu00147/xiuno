@@ -44,6 +44,26 @@ class cache_db {
 		}
 		return xn_json_decode($arr['v']);
 	}
+	// 批量读取（请求级预取）：单条 IN 查询取回多个键，已过期项顺手删除
+	public function get_multi(array $keys) {
+		$keys = array_values(array_unique(array_map('strval', $keys)));
+		if(!$keys) return array();
+		$time = time();
+		$ph = implode(',', array_fill(0, count($keys), '?'));
+		$rows = $this->db->sql_find('SELECT `k`,`v`,`expiry` FROM '.db_ident($this->db->tablepre.$this->table)." WHERE `k` IN ($ph)", 'k', $keys);
+		if($rows === FALSE) return $this->fail();
+		$r = $expired = array();
+		foreach($keys as $k) $r[$k] = NULL;
+		foreach($rows as $k=>$row) {
+			if($row['expiry'] && $time >= $row['expiry']) {
+				$expired[] = $k;
+				continue;
+			}
+			$r[$k] = xn_json_decode($row['v']);
+		}
+		$expired AND db_delete($this->table, array('k'=>$expired), $this->db);
+		return $r;
+	}
 	public function delete($k) {
 		$r = db_delete($this->table, array('k'=>$k), $this->db);
 		if($r === FALSE) return $this->fail();

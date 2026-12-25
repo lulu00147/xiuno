@@ -96,7 +96,7 @@ if($action == 'create') {
 	
 	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	
-	$postlist = post_find_by_tid($tid, $page, $pagesize);
+	$postlist = post_find_by_tid($tid, $page, $pagesize, $thread['posts'] + 1);
 	empty($postlist) AND message(-1, lang('post_not_exists'));
 	
 	if($page == 1) {
