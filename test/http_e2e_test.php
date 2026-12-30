@@ -199,6 +199,55 @@ foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
 ck('会话 ID 登录后重建', !empty($sess) && $sid_after !== '' && $sid_after === ($sess['sid'] ?? '') && $sid_before !== $sid_after);
 $pdo = NULL;
 
+// 3.5 前台注册：字段校验、重复拒绝、自动登录
+$reg_cookie = $GLOBALS['cookie_file'];
+// 注册开关默认关闭：直接改临时站点 conf，并等过服务器 opcache 的秒级时间戳校验
+$confpath = $tmp.'conf/conf.php';
+$regconf = include $confpath;
+if(empty($regconf['user_create_on'])) {
+	$regconf['user_create_on'] = 1;
+	file_put_contents($confpath, "<?php\nreturn ".var_export($regconf, TRUE).";\n?>");
+	clearstatcache(TRUE, $confpath);
+	usleep(1100000);
+}
+$GLOBALS['cookie_file'] = $tmp.'cookies_reg.txt';
+list($code, $rp) = e2e_req('GET', $base.'/index.php?user-create.htm');
+$rtok = test_csrf_token($rp);
+ck('注册页可访问并输出令牌', $code === 200 && strlen($rtok) === 64);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$uc_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok, 'email'=>'reg@example.com', 'username'=>'reguser', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$ru = $pdo->query("SELECT uid, gid FROM bbs_user WHERE username='reguser'")->fetch();
+$pdo = NULL;
+ck('注册成功并默认会员组', is_array($j) && ($j['code'] ?? '') === '0' && !empty($ru) && (int)$ru['gid'] === 101);
+list($code, $rh) = e2e_req('GET', $base.'/index.php');
+ck('注册后自动登录', $code === 200 && str_contains($rh, 'reguser'));
+$GLOBALS['cookie_file'] = $tmp.'cookies_reg2.txt';
+list($code, $rp2) = e2e_req('GET', $base.'/index.php?user-create.htm');
+$rtok2 = test_csrf_token($rp2);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'bad', 'username'=>'regx', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册非法邮箱被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'regx@example.com', 'username'=>'bad name', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册含空格用户名被拒绝', is_array($j) && ($j['code'] ?? '') === 'username');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'regx@example.com', 'username'=>'regx', 'password'=>'123'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册密码过短被拒绝', is_array($j) && ($j['code'] ?? '') === 'password');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'user1@example.com', 'username'=>'regy', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册重复邮箱被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'regy@example.com', 'username'=>'user1', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册重复用户名被拒绝', is_array($j) && ($j['code'] ?? '') === 'username');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$uc_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$pdo = NULL;
+ck('失败注册不产生用户', $uc_after === $uc_before + 1);
+$GLOBALS['cookie_file'] = $reg_cookie;
 // 4. 发主题：正文只存原文、输出转义与 HTML 过滤
 list($code, $formhtml) = e2e_req('GET', $base.'/index.php?thread-create.htm');
 $token2 = test_csrf_token($formhtml);
@@ -416,6 +465,33 @@ $j = json_decode($body, TRUE);
 $gone = $pdo->query('SELECT uid FROM bbs_user WHERE uid='.$cuid)->fetch();
 ck('后台删除用户生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone));
 $pdo = NULL;
+// 6.6 插件启停与编译缓存失效
+$pdir = $tmp.'plugin/testmarker';
+is_dir($pdir.'/hook') || mkdir($pdir.'/hook', 0777, TRUE);
+file_put_contents($pdir.'/conf.json', json_encode(array('name'=>'Test Marker', 'uid'=>1, 'username'=>'admin', 'brief'=>'t',
+	'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0), JSON_UNESCAPED_UNICODE));
+file_put_contents($pdir.'/hook/index_start.htm', '<p id="test-marker">MARK</p>');
+ck('插件测试目录已创建', is_file($pdir.'/conf.json') && is_file($pdir.'/hook/index_start.htm'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-testmarker.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('插件安装成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $h1) = e2e_req('GET', $base.'/index.php');
+ck('插件模板钩子生效', $code === 200 && str_contains($h1, 'test-marker'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-disable-testmarker.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $h2) = e2e_req('GET', $base.'/index.php');
+ck('停用插件后钩子失效', is_array($j) && ($j['code'] ?? '') === '0' && !str_contains($h2, 'test-marker'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-enable-testmarker.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $h3) = e2e_req('GET', $base.'/index.php');
+ck('重新启用插件后钩子恢复', is_array($j) && ($j['code'] ?? '') === '0' && str_contains($h3, 'test-marker'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-testmarker.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $h4) = e2e_req('GET', $base.'/index.php');
+$pconf = xn_json_decode(file_get_contents($pdir.'/conf.json'));
+ck('卸载插件后钩子消失且状态复位', is_array($j) && ($j['code'] ?? '') === '0' && !str_contains($h4, 'test-marker')
+	&& empty($pconf['installed']) && empty($pconf['enable']));
+e2e_rmdir($pdir);
 // 6.4 回帖编辑/引用/删除与关闭主题限制
 $admin_cookie = $GLOBALS['cookie_file'];
 list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'0', 'tidarr'=>array(1)), TRUE);
