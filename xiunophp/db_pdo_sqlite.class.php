@@ -80,6 +80,8 @@ class db_pdo_sqlite {
 			if(!$st) return FALSE;
 		}
 		$r = $st->fetch();
+		// 必须关闭游标：缓存语句若保留打开的读游标，会阻塞 WAL 被动检查点，使 WAL 无限增长、提交变慢
+		$st->closeCursor();
 		return $r === FALSE ? NULL : $r;
 	}
 	
@@ -92,6 +94,7 @@ class db_pdo_sqlite {
 			if(!$st) return FALSE;
 		}
 		$arrlist = $st->fetchAll();
+		// fetchAll 耗尽结果集即释放读锁，无需额外 closeCursor
 		$key AND $arrlist = arrlist_change_key($arrlist, $key);
 		return $arrlist;
 	}

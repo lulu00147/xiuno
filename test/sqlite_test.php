@@ -132,6 +132,13 @@ ck('cache_db 过期返回 NULL', cache_get('k2') === NULL);
 ck('cache_db delete', cache_delete('k1') === TRUE && cache_get('k1') === NULL);
 cache_set('k3', 3);
 ck('cache_db truncate', cache_truncate() === TRUE && cache_get('k3') === NULL);
+
+// 7.1 单行查询必须释放读游标：打开的游标会让 WAL 被动检查点报 locked，WAL 只增不减
+db_find_one('cache', array('k' => 'no_such_cache_key'));
+$wst = $db->query('PRAGMA wal_checkpoint(PASSIVE)');
+ck('单行查询后 WAL 检查点不被阻塞', $wst !== FALSE);
+$wst !== FALSE AND $wst->closeCursor();
+
 // 缓存预取：单条查询取回多个键，命中请求级缓存池后不再回查
 cache_set('pm1', array('a'=>1), 60);
 cache_set('pm2', 'x', 60);
