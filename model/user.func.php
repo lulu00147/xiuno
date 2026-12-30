@@ -290,10 +290,15 @@ function user_format(&$user, $lite = FALSE) {
 	
 	$user['groupname'] = group_name($user['gid']);
 	
-	$dir = substr(sprintf("%09d", $user['uid']), 0, 3);
 	// hook model_user_format_avatar_url_before.php
-	$user['avatar_url'] = $user['avatar'] ? $conf['upload_url']."avatar/$dir/$user[uid].png?".$user['avatar'] : ($conf['view_url'] ?? 'view/').'img/avatar.png';
-	$user['avatar_path'] = $user['avatar'] ? $conf['upload_path']."avatar/$dir/$user[uid].png" : '';
+	$user['avatar_url'] = ($conf['view_url'] ?? 'view/').'img/avatar.png';
+	$user['avatar_path'] = '';
+	// 仅已上传头像的用户才需拼接分桶目录
+	if(!empty($user['avatar'])) {
+		$dir = substr(sprintf("%09d", $user['uid']), 0, 3);
+		$user['avatar_url'] = $conf['upload_url']."avatar/$dir/$user[uid].png?".$user['avatar'];
+		$user['avatar_path'] = $conf['upload_path']."avatar/$dir/$user[uid].png";
+	}
 
 	// hook model_user_format_end.php
 }

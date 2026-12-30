@@ -207,7 +207,7 @@ function xn_substr($s, $start, $len) {
 function xn_txt_to_html($s) {
 	$s = (string)$s;
 	// 无待转义字符且为合法 UTF-8 时跳过 htmlspecialchars；空格/制表/换行按需替换
-	if(strpbrk($s, "&<>\"'") !== FALSE || !mb_check_encoding($s, 'UTF-8')) {
+	if(str_contains($s, '&') || str_contains($s, '<') || str_contains($s, '>') || str_contains($s, '"') || str_contains($s, "'") || !mb_check_encoding($s, 'UTF-8')) {
 		$s = htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 	}
 	str_contains($s, ' ') AND $s = str_replace(' ', '&nbsp;', $s);

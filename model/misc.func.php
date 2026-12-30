@@ -26,34 +26,37 @@ function lang_load($pack, $lang = '') {
 */
 function url($url, $extra = array()) {
 	$conf = _SERVER('conf');
-	!isset($conf['url_rewrite_on']) AND $conf['url_rewrite_on'] = 0;
+	$mode = intval($conf['url_rewrite_on'] ?? 0);
 	
 	// hook model_url_start.php
 	
-	$r = $path = $query = '';
-	if(strpos($url, '/') !== FALSE) {
-		$path = substr($url, 0, strrpos($url, '/') + 1);
-		$query = substr($url, strrpos($url, '/') + 1);
+	$r = '';
+	if($mode === 0 && !$extra && strpos($url, '/') === FALSE) {
+		// 默认模式、无路径与附加参数：直接拼接，跳过路径拆分与分支判断
+		$r = '?'.$url.'.htm';
 	} else {
-		$path = '';
-		$query = $url;
-	}
-	
-	$mode = intval($conf['url_rewrite_on']);
-	if($mode === 1) {
-		$r = $path . $query . '.htm';
-	} elseif($mode === 2) {
-		$r = $path . '?' . str_replace('-', '/', $query);
-	} elseif($mode === 3) {
-		$r = $path . str_replace('-', '/', $query);
-	} else {
-		$r = $path . '?' . $query . '.htm';
-	}
-	// 附加参数
-	if($extra) {
-		$args = http_build_query($extra);
-		$sep = strpos($r, '?') === FALSE ? '?' : '&';
-		$r .= $sep.$args;
+		$path = $query = '';
+		if(strpos($url, '/') !== FALSE) {
+			$path = substr($url, 0, strrpos($url, '/') + 1);
+			$query = substr($url, strrpos($url, '/') + 1);
+		} else {
+			$query = $url;
+		}
+		if($mode === 1) {
+			$r = $path . $query . '.htm';
+		} elseif($mode === 2) {
+			$r = $path . '?' . str_replace('-', '/', $query);
+		} elseif($mode === 3) {
+			$r = $path . str_replace('-', '/', $query);
+		} else {
+			$r = $path . '?' . $query . '.htm';
+		}
+		// 附加参数
+		if($extra) {
+			$args = http_build_query($extra);
+			$sep = strpos($r, '?') === FALSE ? '?' : '&';
+			$r .= $sep.$args;
+		}
 	}
 	
 	// hook model_url_end.php

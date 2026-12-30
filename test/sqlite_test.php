@@ -592,6 +592,9 @@ ck('db_find 深偏移延迟关联返回正确分页', array_keys($deep_page) ===
 db_delete('thread', array('fid'=>999999));
 db_delete('mythread', array('uid'=>1, 'tid'=>$t1));
 ck('mythread_create 跳过已存在查询', mythread_create(1, $t1, FALSE) !== FALSE && db_count('mythread', array('uid'=>1, 'tid'=>$t1)) === 1);
+ck('url 默认模式快速路径与普通生成结果一致', url('thread-1') === '?thread-1.htm'
+	&& url('thread-1', array('page'=>2)) === '?thread-1.htm&page=2'
+	&& url('a/b') === 'a/?b.htm');
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();
