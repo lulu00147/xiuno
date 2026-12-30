@@ -495,6 +495,15 @@ ck('模板编译依赖清单写入并可判定未过期', is_file($tplCompiled.'
 touch($tplInner, time() + 5);
 clearstatcache();
 ck('模板依赖清单检测到被包含模板更新', plugin_template_stale($tplOuter, $tplCompiled) === TRUE);
+file_put_contents($tplCompiled.'.deps', '');
+touch($tplInner, time());
+touch($tplOuter, time());
+touch($tplCompiled, time() + 2);
+clearstatcache();
+ck('空依赖清单快速判定未过期', plugin_template_stale($tplOuter, $tplCompiled) === FALSE);
+touch($tplOuter, time() + 5);
+clearstatcache();
+ck('源模板更新判定过期', plugin_template_stale($tplOuter, $tplCompiled) === TRUE);
 unlink($tplCompiled.'.deps');
 unlink($tplCompiled);
 unlink($tplInner);

@@ -26,11 +26,15 @@ function plugin_include($srcfile) {
 }
 
 // 编译缓存是否过期：源文件或 <template include> 依赖有更新则需重建
+// 生产模式依赖 PHP 每请求重置的 stat 缓存，不再每次清 realpath 缓存；开发/测试模式显式清理保证同请求内改模板即时生效
 function plugin_template_stale($srcfile, $tmpfile) {
-	if(DEBUG > 1 || !is_file($tmpfile)) return TRUE;
-	clearstatcache(TRUE, $srcfile);
+	if(DEBUG > 1) return TRUE;
+	DEBUG AND clearstatcache(TRUE, $tmpfile);
+	if(!is_file($tmpfile)) return TRUE;
 	$tmpmtime = filemtime($tmpfile);
-	if(is_file($srcfile) && filemtime($srcfile) > $tmpmtime) return TRUE;
+	DEBUG AND clearstatcache(TRUE, $srcfile);
+	if(!is_file($srcfile)) return TRUE;
+	if(filemtime($srcfile) > $tmpmtime) return TRUE;
 	if(!str_ends_with((string)$srcfile, '.htm')) return FALSE;
 	$depfile = $tmpfile.'.deps';
 	if(!is_file($depfile)) {
@@ -46,10 +50,9 @@ function plugin_template_stale($srcfile, $tmpfile) {
 		$pos = strrpos($line, "\t");
 		if($pos === FALSE) continue;
 		$file = substr($line, 0, $pos);
-		$mt = intval(substr($line, $pos + 1));
-		clearstatcache(TRUE, $file);
+		DEBUG AND clearstatcache(TRUE, $file);
 		$cur = is_file($file) ? filemtime($file) : FALSE;
-		if($cur === FALSE || $cur !== $mt) return TRUE;
+		if($cur === FALSE || $cur !== intval(substr($line, $pos + 1))) return TRUE;
 	}
 	return FALSE;
 }
