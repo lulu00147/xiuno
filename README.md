@@ -1,6 +1,6 @@
 # Xiuno BBS 4.0.6.6（SQLite 单文件版）
 
-纯 PHP 静态函数风格论坛：PHP 8.6.1 + SQLite 单文件 + 模板编译缓存 + 自研紧凑前端库，零第三方 PHP/JS 依赖。
+纯 PHP 静态函数风格论坛。PHP 8.6.1 + SQLite 单文件 + 模板编译缓存 + 自研前端库。零第三方 PHP/JS 依赖。
 
 ## 1. 项目简介
 
@@ -8,29 +8,29 @@
 
 | 组件 | 路径 | 职责 |
 |---|---|---|
-| 入口 | `index.php`、`index.inc.php` | 加载配置与框架、启动会话、校验 CSRF、预取请求级缓存、分发路由 |
-| 框架层 | `xiunophp/` | 13 个文件、约 2287 行：数据库驱动、缓存、HTTP、文件、加密、HTML 过滤、分页与杂项工具 |
-| 模型层 | `model/` | 20 个文件、约 3731 行、248 个函数：主题、回帖、用户、版块、权限、附件、会话、缓存与运行时 |
+| 入口 | `index.php`、`index.inc.php` | 加载配置与框架、启动会话、校验 CSRF、预取缓存、分发路由 |
+| 框架层 | `xiunophp/` | 13 个文件、2287 行：数据库驱动、缓存、HTTP、文件、加密、HTML 过滤、分页、杂项工具 |
+| 模型层 | `model/` | 20 个文件、3731 行、248 个函数：主题、回帖、用户、版块、权限、附件、会话、缓存、运行时 |
 | 路由层 | `route/` | 8 个前台路由：首页、版块、主题、用户、个人中心、回帖、附件、版主操作 |
-| 后台 | `admin/` | 12 个文件、约 1314 行：版块、用户组、用户、主题、插件、设置与清理 |
+| 后台 | `admin/` | 12 个文件、1314 行：版块、用户组、用户、主题、插件、设置、清理 |
 | 模板 | `view/htm/` | 30 个模板，编译为 PHP 缓存文件后执行 |
-| 前端库 | `view/js/ui.js`、`xiuno.js`、`bbs.js` | 自研 DOM/事件/弹窗/上传/表单错误定位，无 jQuery/Bootstrap 运行时依赖 |
+| 前端库 | `view/js/ui.js`、`xiuno.js`、`bbs.js` | DOM、事件、弹窗、上传、表单错误定位。无 jQuery/Bootstrap |
 | 安装与工具 | `install/`、`tool/` | 安装向导、SQLite 建表脚本、重置密码、远程图片本地化 |
-| 测试 | `test/` | 9 个默认测试套件 + 压力测试 `stress_test.php` + 写基准 `bench_sqlite.php` |
+| 测试 | `test/` | 9 个默认测试套件、压力测试 `stress_test.php`、写基准 `bench_sqlite.php` |
 
-### 1.2 一次主题页请求的数据流
+### 1.2 主题页请求数据流
 
 `HTTP 请求` → `index.php` → `xiunophp.php`（配置、超全局变量、数据库实例） → `index.inc.php`（会话、CSRF、缓存预取） → `route/thread.php`（原始主题行） → `post_find_page()`（回帖纯游标分页） → `post_format_page()`（用户轻量预取、引用帖预取、正文渲染） → `thread_format_cache()`（主题格式化并回写请求级缓存） → `view/htm/thread.htm` 输出。
 
 ### 1.3 核心机制
 
-- 正文单存：`bbs_post` 只保存原文 `message`，展示 HTML 由 `post_message_render()` 在读取时按 `doctype` 生成，引用块在 `post_format()` 拼接。
-- 纯游标分页：主题列表与回帖列表使用游标（键集）翻页，列表多取一条判断方向边界；旧式数字页码仅在需要时走深偏移延迟关联。
-- 缓存体系：数据库缓存表 `bbs_cache` + 请求级缓存池 + `cache_prefetch()` 批量读取；用户、引用帖、置顶映射、附件均支持批量预取。
-- 写路径：SQLite 事务统一走 `model_tx_commit()` / `model_tx_rollback()` 收尾；用户计数更新使用 `UPDATE ... RETURNING`；`runtime` 仅在数据变化时落库。
-- 模板编译缓存：编译结果写入 `tmp/`，通过依赖清单 `.deps` 与修改时间判定过期；生产模式免清 realpath 缓存。
+- 正文单存：`bbs_post` 只存原文 `message`。展示 HTML 由 `post_message_render()` 在读取时按 `doctype` 生成，引用块在 `post_format()` 拼接。
+- 纯游标分页：主题列表按 `lastpid`、回帖列表按 `pid` 键集翻页，多取一条判断方向边界。旧式数字页码仅在需要时走深偏移延迟关联。
+- 缓存体系：`bbs_cache` 持久化缓存 + 请求级缓存池 + `cache_prefetch()` 批量读取。用户、引用帖、置顶映射、附件均支持批量预取。
+- 写路径：SQLite 事务统一经 `model_tx_commit()` / `model_tx_rollback()` 收尾。用户计数更新使用 `UPDATE ... RETURNING`。`runtime` 仅在数据变化时落库。
+- 模板编译缓存：编译结果写入 `tmp/`，以依赖清单 `.deps` 与修改时间判定过期。生产模式免清 realpath 缓存。
 - 模型合并文件：非 DEBUG 模式将 17 个模型文件合并为 `model.min.php`，源文件变更检测每 2 秒最多比对一次。
-- 静态风格：遵循六条约束——不变量 `include`、不用 `eval()`/正则 `e`、不用 autoload、不用 `$$var`、不用魔术方法、函数封装并用模块前缀区分。
+- 静态风格：六条约束——不变量 `include`、不用 `eval()`/正则 `e`、不用 autoload、不用 `$$var`、不用魔术方法、函数封装并用模块前缀区分。
 
 ## 2. 构建与运行
 
@@ -45,14 +45,14 @@
 
 ### 2.2 安装
 
-1. 启动内置服务器或任意 PHP Web 服务，并访问 `/install/` 完成安装，生成 `conf/conf.php` 与 `db/xiuno.sqlite`。
-2. 也可复制 `conf/conf.default.php` 为 `conf/conf.php`，调整 `db`、`cache`、`upload_path` 等参数；建表脚本位于 `install/install_sqlite.sql`。
-3. CLI 工具（重置密码、远程图片本地化）直接复用项目入口引导，不受前台运行级别限制。
+1. 启动内置服务器或任意 PHP Web 服务，访问 `/install/` 完成安装，生成 `conf/conf.php` 与 `db/xiuno.sqlite`。
+2. 或复制 `conf/conf.default.php` 为 `conf/conf.php`，调整 `db`、`cache`、`upload_path` 等参数。建表脚本为 `install/install_sqlite.sql`。
+3. CLI 工具（重置密码、远程图片本地化）复用项目入口引导，不受前台运行级别限制。
 
 ### 2.3 验证命令
 
 ```bash
-# 开发/测试环境要求：使用项目自带 PHP 运行时
+# 使用项目自带 PHP 运行时
 ./_php861/php.exe test/run.php
 
 # 语法检查（示例，Windows Git Bash）
@@ -66,7 +66,7 @@ node --check view/js/ui.js && node --check view/js/xiuno.js && node --check view
 压力测试与写基准不纳入默认套件：
 
 ```bash
-# 千万级压测（模型层 + 查询计划；首次造数较慢，需预留足够磁盘）
+# 千万级压测（模型层 + 查询计划；首次造数耗时较长，需预留磁盘）
 ./_php861/php.exe -n -d extension_dir=./_php861/ext \
   -d extension=php_pdo_sqlite.dll -d extension=php_mbstring.dll \
   -d extension=php_gd.dll -d extension=php_curl.dll \
@@ -77,39 +77,39 @@ node --check view/js/ui.js && node --check view/js/xiuno.js && node --check view
   --msgmin=500 --msgmax=5000 \
   --dir=C:/Users/aa/AppData/Local/Temp/xiuno_perf_long_10m --reuse --no-http
 
-# 复用已生成数据时只需保留 --reuse（--no-http 可省略以包含 HTTP 端到端）
+# 复用已生成数据：保留 --reuse；去掉 --no-http 以包含 HTTP 端到端
 ./_php861/php.exe test/bench_sqlite.php all
 ```
 
 ## 3. 数据文件与结构
 
-> 本仓库不提交 `conf/conf.php`、数据库文件与上传目录内容，这些文件在安装或首次运行时生成。
+> `conf/conf.php`、数据库文件与上传目录内容不进仓库，在安装或首次运行时生成。
 
 ### 3.1 存储文件
 
 | 路径 | 说明 |
 |---|---|
-| `db/xiuno.sqlite` | 主数据库，SQLite 单文件；WAL 模式产生 `-wal`、`-shm` 伴随文件 |
-| `tmp/` | 模板/源码编译缓存、模型合并文件、节流标记；生产模式自动重建 |
-| `upload/` | 头像、附件与版块图标 |
+| `db/xiuno.sqlite` | 主数据库，SQLite 单文件。WAL 模式产生 `-wal`、`-shm` 伴随文件 |
+| `tmp/` | 模板/源码编译缓存、模型合并文件、节流标记。生产模式自动重建 |
+| `upload/` | 头像、附件、版块图标 |
 | `log/` | 错误与调试日志（按年月分目录） |
 
 ### 3.2 表清单（14 张）
 
 | 表 | 用途 |
 |---|---|
-| `bbs_user` | 用户、密码散列、发帖/主题计数、IP 与登录时间 |
+| `bbs_user` | 用户、密码散列、发帖/主题计数、IP、登录时间 |
 | `bbs_group` | 用户组及组级权限 |
-| `bbs_forum` | 版块、统计计数、SEO 字段与版主 UID 列表 |
+| `bbs_forum` | 版块、统计计数、SEO 字段、版主 UID 列表 |
 | `bbs_forum_access` | 版块级权限覆写 |
 | `bbs_thread` | 主题、首帖/末帖 ID、最后回复时间、置顶与关闭状态 |
 | `bbs_thread_top` | 置顶映射（全站 `top=3`、版块 `top=1`） |
-| `bbs_post` | 帖子原始正文、`doctype`、引用帖 ID、楼层统计、附件计数 |
+| `bbs_post` | 帖子原始正文、`doctype`、引用帖 ID、附件计数 |
 | `bbs_attach` | 附件元数据与下载次数 |
 | `bbs_mythread` | 用户发布主题索引 |
 | `bbs_session` | 数据库会话（会话 ID、版本号 CAS、数据） |
 | `bbs_modlog` | 版主操作日志 |
-| `bbs_kv` | 简单键值存储（带过期时间） |
+| `bbs_kv` | 键值存储（带过期时间） |
 | `bbs_cache` | 持久化缓存表（键、JSON 值、过期时间） |
 | `bbs_queue` | 轻量队列（过期清理） |
 
@@ -133,30 +133,30 @@ CREATE INDEX bbs_post_tid_pid ON bbs_post(tid, pid);
 CREATE INDEX bbs_post_uid ON bbs_post(uid);
 ```
 
-`bbs_post` 不保存 `message_fmt`；展示 HTML 在读取时由 `post_format()` 生成。索引包含 `bbs_post_tid_pid` 等，用于主题内按 `pid` 顺序扫描与游标翻页。
+`bbs_post` 无 `message_fmt` 列。展示 HTML 在读取时由 `post_format()` 生成。`bbs_post_tid_pid` 用于主题内按 `pid` 顺序扫描与游标翻页。
 
 ### 3.4 SQLite 连接参数
 
-| PRAGMA | 值 | 目的 |
+| PRAGMA | 值 | 作用 |
 |---|---|---|
 | `journal_mode` | `WAL` | 读写并发，短事务不阻塞读 |
-| `synchronous` | `NORMAL` | 平衡写性能与持久性 |
+| `synchronous` | `NORMAL` | 写性能与持久性折中 |
 | `busy_timeout` | `5000ms` | 降低锁冲突失败 |
 | `temp_store` | `MEMORY` | 临时排序/中间结果驻留内存 |
 | `cache_size` | `-16000`（约 16 MB） | 页缓存 |
 | `mmap_size` | `268435456`（256 MB） | 内存映射读取 |
 | `journal_size_limit` | `67108864`（64 MB） | 限制 WAL 文件增长 |
 
-Web SAPI 默认使用持久连接，复用一个 SQLite 连接；CLI 默认非持久连接，便于清理临时测试库。
+Web SAPI 默认持久连接复用同一 SQLite 连接；CLI 默认非持久连接。
 
 ### 3.5 设计取舍
 
-1. **正文单存原文**：旧结构 `message` + `message_fmt` 双份存储，在千万级长文压测库中 96% 空间为两份正文。改为只存原文、读取时渲染后，库从 **154.60 GiB → 58.73 GiB（-62%）**；渲染走 `xn_html_safe()` / `xn_txt_to_html()` 快速路径，纯文本无特殊字符时直接返回。
-2. **纯游标分页替代深偏移**：主题列表与回帖列表按 `lastpid` / `pid` 键集定位，翻页成本与页码无关；保留数字页码 URL 时，深偏移使用延迟关联（子查询只取主键再回表），`offset>=1000` 才启用。
-3. **请求级缓存与批量预取**：同一请求内重复读取的用户、主题、置顶映射、引用帖、附件只查一次；列表只查询展示所需列并跳过 IP/日期格式化（轻量预取）。
-4. **模板编译缓存**：模板与源码编译结果写入 `tmp/`，用依赖清单记录 `<template include>` 依赖的修改时间；生产模式每请求不做 `clearstatcache(TRUE)`，依赖 PHP 请求级 stat 缓存。
-5. **写放大收敛**：`runtime_save()` 仅在内存快照变化时写缓存；用户计数更新通过 `UPDATE ... RETURNING` 一次取回；`attach_delete_batch()` 等批量删除在事务提交后再删除磁盘文件。
-6. **会话安全与 CSRF**：数据库会话使用版本号 CAS 更新；改密/重置密码后调用 `sess_delete_by_uid()` 使其他会话失效；`POST` 等写方法统一校验 CSRF 令牌。
+1. **正文单存原文**：旧结构 `message` + `message_fmt` 双份存储，千万级长文压测库中 96% 空间为两份正文。改为只存原文、读取时渲染后，库从 **154.60 GiB → 58.73 GiB（-62%）**。渲染走 `xn_html_safe()` / `xn_txt_to_html()` 快速路径，纯文本无特殊字符时直接返回。
+2. **纯游标分页替代深偏移**：主题列表与回帖列表按键集定位，翻页成本与页码无关。保留数字页码 URL 时，深偏移使用延迟关联（子查询只取主键再回表），`offset>=1000` 启用。
+3. **请求级缓存与批量预取**：同一请求内重复读取的用户、主题、置顶映射、引用帖、附件只查一次。列表只查询展示所需列并跳过 IP/日期格式化（轻量预取）。
+4. **模板编译缓存**：模板与源码编译结果写入 `tmp/`，依赖清单记录 `<template include>` 依赖的修改时间。生产模式每请求不调用 `clearstatcache(TRUE)`，依赖 PHP 请求级 stat 缓存。
+5. **写放大收敛**：`runtime_save()` 仅在内存快照变化时写缓存。用户计数更新经 `UPDATE ... RETURNING` 一次取回。`attach_delete_batch()` 等批量删除在事务提交后删除磁盘文件。
+6. **会话安全与 CSRF**：数据库会话以版本号 CAS 更新。改密/重置密码后调用 `sess_delete_by_uid()` 使其他会话失效。`POST` 等写方法统一校验 CSRF 令牌。
 
 ## 4. 函数图谱
 
@@ -171,7 +171,7 @@ Web SAPI 默认使用持久连接，复用一个 SQLite 连接；CLI 默认非�
 | 模板 `view/htm/` | 30 | — | — |
 | 测试 `test/` | 13 | 4414 | 29 |
 
-### 4.1 模块级依赖与调用总览
+### 4.1 模块级依赖
 
 ```mermaid
 flowchart TD
@@ -192,7 +192,7 @@ flowchart TD
   C --> K[tmp 编译缓存]
 ```
 
-### 4.2 主题页热路径（函数级）
+### 4.2 主题页热路径
 
 ```mermaid
 flowchart LR
@@ -241,11 +241,11 @@ flowchart LR
 | 分支覆盖测试 | `branch_test.php` | 驱动/缓存/工具/会话/模型失败路径与各函数分支 |
 | HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装、登录、发帖、后台、版主、CLI、游标分页 |
 
-每个套件在独立子进程中运行，隔离 `DEBUG` 常量与请求级全局状态；HTTP 端到端测试通过临时站点副本与独立 SQLite 文件运行，不污染工作区。
+各套件在独立子进程运行，隔离 `DEBUG` 常量与请求级全局状态。HTTP 端到端测试使用临时站点副本与独立 SQLite 文件，不污染工作区。
 
 ### 5.2 分支覆盖口径
 
-使用 PHP 自带 `phpdbg` 的 `phpdbg_start_oplog()` / `phpdbg_get_executable()` 统计可执行行命中；测试注入通过临时数据库、SQLite 触发器与替身对象覆盖失败与异常分支。最近一轮统计（仅统计被测试加载的模块）：
+以 `phpdbg` 的 `phpdbg_start_oplog()` / `phpdbg_get_executable()` 统计可执行行命中。失败与异常分支通过临时数据库、SQLite 触发器与替身对象注入。统计结果（仅计被测试加载的模块）：
 
 | 文件 | 行覆盖 |
 |---|---:|
@@ -264,7 +264,7 @@ flowchart LR
 | `model/user.func.php` | 81.6% |
 | 被统计模块合计 | 83.5% |
 
-未覆盖部分主要是不可达防御分支（真实 `conf.php` 改写保护、DOM 加载失败、`http_location()` 直接退出、`DEBUG` 常量分支）、需要真实服务的 `cache_redis`/`cache_memcached` 网络分支，以及由 HTTP 子进程而非 phpdbg 统计的路由/后台页面。
+未覆盖项：不可达防御分支（真实 `conf.php` 改写保护、DOM 加载失败、`http_location()` 直接退出、`DEBUG` 常量分支）、需真实服务的 `cache_redis`/`cache_memcached` 网络分支、由 HTTP 子进程执行而不计入 phpdbg 的路由与后台页面。
 
 ### 5.3 静态风格六条约束
 
@@ -275,7 +275,7 @@ flowchart LR
 5. 不使用 `__call`/`__set`/`__get` 等魔术方法
 6. 功能以函数封装，用模块前缀区分模块
 
-`compat_test.php` 对生产代码做 token 级扫描与源码断言，验证上述约束无违反。
+`compat_test.php` 以 token 级扫描与源码断言验证上述约束无违反。
 
 ## 6. 性能数据
 
@@ -288,13 +288,13 @@ flowchart LR
 | 随机种子 | `20261220` |
 | 正文长度 | 500–5000 字符随机，均值约 2774 字符 / 5611 字节 |
 | 正文生成权重 | 汉语 41%、英语 40%、日语 8%、韩语 5%、法德西俄合计 6% |
-| 正文字符抽样 | 2000 帖统计：汉字 49.5%、拉丁字母 44.7%、韩文 3.9%、其他 1.9% |
+| 正文字符抽样 | 2000 帖：汉字 49.5%、拉丁字母 44.7%、韩文 3.9%、其他 1.9% |
 | 压测库体积 | **58.73 GiB（63,060,107,264 字节）**，空闲页 2 |
-| 种子耗时 | 785.74 秒（约 13 分 06 秒）：主题+首帖 49.87s、回帖 726.15s、汇总 7.51s |
+| 种子耗时 | 785.74 秒：主题+首帖 49.87s、回帖 726.15s、汇总 7.51s |
 | 行数 | `bbs_post` 10,000,132（含基准新增）、`bbs_thread` 1,000,053 |
 | 改造前体积 | 154.60 GiB（双份正文存储），单存原文后减少 62% |
 
-造数阶段关闭逐次提交 fsync 并放大页缓存；正文为随机多语言长文，写基准与读基准相互隔离。
+造数阶段关闭逐次提交 fsync 并放大页缓存。正文为随机多语言长文。写基准与读基准使用独立主题，互不影响。
 
 ### 6.2 模型层基准（10M 长文库，`--reuse --no-http`）
 
@@ -322,9 +322,9 @@ flowchart LR
 
 | 指标 | 读数 | 口径 |
 |---|---:|---|
-| 热帖 100 楼模型层合计 | 0.61 ms | `post_find_page()` 含查询、预取与格式化 |
+| 热帖 100 楼模型层合计 | 0.61 ms | `post_find_page()` 含查询、预取、格式化 |
 | 其中 `post__find` 取 100 条长文 | 约 0.30 ms | 约 100 × 5.5 KB 正文读取 |
-| 其中用户轻量预取 100 人 | 约 0.13 ms | 只取展示字段并跳过 IP/日期格式化 |
+| 其中用户轻量预取 100 人 | 约 0.13 ms | 只取展示字段，跳过 IP/日期格式化 |
 | 热帖整页 `index.inc`（临时站点） | 约 3 ms | 启动约 0.5 ms + 路由/模型约 1.3 ms + 模板约 1.0 ms |
 | 模板渲染输出 | 628 KB / 约 1.0 ms | 100 楼长文主题页 |
 | 模板包含过期检查（11 次） | 约 0.44 ms | 生产模式免 `clearstatcache(TRUE)` 后 |
@@ -335,54 +335,53 @@ flowchart LR
 | 模型合并文件源变更检查 | 17 次 → 2 次 `filemtime` | 2 秒节流标记，约 0.20 → 0.02 ms |
 | `url()` 300 次 | 0.064 → 0.041 ms | 默认模式无路径无附加参数直接拼接 |
 | `user_format` 100 个用户（轻量） | 0.029 → 0.0185 ms | 仅已上传头像才计算分桶目录 |
-| HTTP 端到端 p50（Windows 内置服务器） | 约 4.0–4.3 ms | 仅作趋势参考，受宿主进程调度波动影响 |
+| HTTP 端到端 p50（Windows 内置服务器） | 约 4.0–4.3 ms | 受宿主进程调度波动影响，仅作趋势参考 |
 
 ### 6.4 边界说明
 
-- 数字深翻页约 2.9 ms 属于 `O(offset)` 覆盖索引扫描的固有成本；实际页面翻页全部走游标（约 0.10 ms），不再触发深偏移。
-- 热帖页剩余成本主要来自数据量本身：100 条 5.5 KB 正文读取、628 KB HTML 输出，以及模板编译缓存的过期检查。
-- 继续压缩模板过期检查需引入节流状态，会增加模板更新延迟与缓存一致性复杂度，实测收益低于 0.25 ms，不再推进。
-- 缓存驱动 `redis`/`memcached` 的跨请求共享读取已实现，但当前压测环境使用数据库缓存驱动；不同驱动下的绝对值需各自实测。
+- 数字深翻页约 2.9 ms 属 `O(offset)` 覆盖索引扫描的固有成本。页面翻页走游标（约 0.10 ms），不触发深偏移。
+- 热帖页剩余成本来自数据量本身：100 条 5.5 KB 正文读取、628 KB HTML 输出、模板编译缓存过期检查。
+- 进一步压缩模板过期检查需引入节流状态，增加模板更新延迟与缓存一致性复杂度，实测收益低于 0.25 ms，不做。
+- `redis`/`memcached` 缓存驱动已实现跨请求共享读取，当前压测使用数据库缓存驱动。其他驱动的绝对值需各自实测。
 
 ## 7. 术语表
 
 | 术语 | 定义 |
 |---|---|
-| 主题 | `bbs_thread` 一行，论坛帖子列表的顶层条目 |
+| 主题 | `bbs_thread` 一行，帖子列表的顶层条目 |
 | 回帖 | `bbs_post` 中 `isfirst=0` 的行，隶属于某个主题 |
 | 首帖 | 主题的第一条帖子，`bbs_post.isfirst=1` |
-| 正文 | `bbs_post.message` 保存的原始内容，也是唯一持久化的正文 |
+| 正文 | `bbs_post.message` 保存的原始内容，唯一持久化的正文 |
 | 内容类型 | `bbs_post.doctype`：`0` 为 HTML，`1` 为纯文本 |
-| 展示 HTML | 读取时按内容类型生成的渲染结果，对应 `post_format()` 输出的 `message_fmt` 字段（不落库） |
-| 引用块 | 回帖引用其他回帖时按 `post_quote()` 生成的 `<blockquote>` 片段 |
+| 展示 HTML | 读取时按内容类型生成的渲染结果，即 `post_format()` 输出的 `message_fmt`（不落库） |
+| 引用块 | 引用其他回帖时由 `post_quote()` 生成的 `<blockquote>` 片段 |
 | 楼层 | 回帖在主题内的序号，按 `page` 与 `pagesize` 计算 |
-| 正文单存 | `bbs_post` 只保存原始正文，展示 HTML 读取时渲染的存储策略 |
-| 游标 | 列表相邻页的边界值（主题按 `lastpid`，回帖按 `pid`），由页面 URL 的 `cursor` 参数传递 |
-| 纯游标分页 | 仅依赖游标定位相邻页的分页方式，不使用页码和 `OFFSET` |
+| 正文单存 | `bbs_post` 只保存原始正文、展示 HTML 读取时渲染的存储策略 |
+| 游标 | 相邻页边界值（主题按 `lastpid`，回帖按 `pid`），由 URL 的 `cursor` 参数传递 |
+| 纯游标分页 | 仅依赖游标定位相邻页，不使用页码与 `OFFSET` |
 | 键集分页 | 按排序键比较定位下一页（`lastpid < 游标` 或 `pid > 游标`）的查询方式 |
-| 深偏移 | 数字页码翻页产生的大 `OFFSET` 查询；延迟关联 `offset>=1000` 时先经覆盖索引取主键再回表 |
-| 延迟关联 | 子查询先取主键、外层再按主键取整行的深偏移优化写法 |
-| 请求级缓存 | 仅在单次请求生命周期内有效的全局数组缓存，如用户、主题、帖子、附件、置顶映射 |
-| 缓存预取 | `cache_prefetch()` 通过多键读取把多个缓存值一次放入请求级缓存池 |
-| 轻量预取 | `user_read_cache_multi($uids, TRUE)` 只查询用户展示字段并跳过 IP/日期格式化 |
+| 深偏移 | 数字页码翻页产生的大 `OFFSET` 查询；`offset>=1000` 时走延迟关联 |
+| 延迟关联 | 子查询先取主键、外层按主键取整行的深偏移写法 |
+| 请求级缓存 | 单次请求生命周期内的全局数组缓存：用户、主题、帖子、附件、置顶映射 |
+| 缓存预取 | `cache_prefetch()` 以多键读取将多个缓存值一次放入请求级缓存池 |
+| 轻量预取 | `user_read_cache_multi($uids, TRUE)` 只查用户展示字段，跳过 IP/日期格式化 |
 | 置顶映射 | `thread_top_map()` 按 `fid` 分组返回的置顶主题列表缓存 |
-| 模板编译缓存 | `plugin_include()` 把模板/源码编译到 `tmp/` 的 PHP 缓存文件 |
+| 模板编译缓存 | `plugin_include()` 编译到 `tmp/` 的模板/源码 PHP 缓存文件 |
 | 依赖清单 | 编译缓存旁的 `.deps` 文件，记录 `<template include>` 依赖路径与修改时间 |
-| 模型合并文件 | 非 DEBUG 模式生成的 `tmp/model.min.php`，便于一次加载全部模型 |
+| 模型合并文件 | 非 DEBUG 模式生成的 `tmp/model.min.php`，一次加载全部模型 |
 | 重建节流 | `model.inc.php` 对模型源文件修改时间检查的 2 秒节流（`.check` 标记） |
 | 事务收尾 | 由 `model_tx_commit()` / `model_tx_rollback()` 统一提交、回滚并同步运行时快照 |
 | 写路径 | 发主题、回帖、编辑、删除等修改数据库的调用链 |
-| RETURNING | SQLite 3.35+ 的 `UPDATE ... RETURNING`，写操作直接取回更新后的行，避免再查一次 |
+| RETURNING | SQLite 3.35+ 的 `UPDATE ... RETURNING`，写操作直接取回更新后的行 |
 | 静态风格六条约束 | 第 5.3 节列出的项目编码约束 |
-| 模型层基准 | 重置请求级缓存后循环执行模型层入口函数得到的 p50/p95/p99、QPS 与 SQL 数 |
+| 模型层基准 | 重置请求级缓存后循环执行模型层入口函数，得 p50/p95/p99、QPS 与 SQL 数 |
 | 查询计划 | SQLite `EXPLAIN QUERY PLAN` 输出，用于核对索引与排序路径 |
 | 压测库 | `stress_test.php` 在临时目录生成的 SQLite 数据库，可 `--reuse` 复用 |
 | 测试套件 | `test/run.php` 调度的独立测试子进程，共 9 个 |
 | 分支覆盖测试 | `branch_test.php`，覆盖驱动、缓存、工具与模型失败路径的测试套件 |
-| 行覆盖率 | phpdbg 可执行行命中率；本项目按被统计模块汇总，不代表全仓库覆盖率 |
+| 行覆盖率 | phpdbg 可执行行命中率；按被统计模块汇总，不代表全仓库覆盖率 |
 
 ## 8. 许可证与署名
 
 - 代码许可证：MIT，见 `LICENSE.txt`。
 - 项目基于 Xiuno BBS 4.0.6.6（Copyright (c) 2015 axiuno@gmail.com）演进，保留原许可证署名。
-- 文档结构参考 `github.com/lulu00147/pime` 的工程档案式 README 写法。
