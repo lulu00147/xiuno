@@ -242,7 +242,7 @@ flowchart LR
 | 模糊测试 | `fuzz_test.php` | 固定种子随机输入与 HTML 病理集合：过滤契约、二次过滤稳定、转义、URL/伪静态往返、分页、文件后缀、JSON/加密、SQL 条件、IP、正文渲染、输入校验 |
 | 分页模糊测试 | `fuzz_db_test.php` | 真实 SQLite 上主题/回帖游标与数字页码契约：不重不漏、连续切片、前后翻页往返、反向深页、楼层号 |
 | 模型写路径模糊测试 | `fuzz_model_test.php` | 随机发主题/回帖/编辑/移动/删除后，校验 forum/thread/user/runtime 计数与 lastpid/last_date 一致 |
-| HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装、登录、发帖、后台、版主、CLI、游标分页、畸形请求 fuzz |
+| HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装、登录、发帖、后台 CRUD/批量队列/搜索、版主、CLI、游标分页、畸形请求 fuzz |
 
 各套件在独立子进程运行，隔离 `DEBUG` 常量与请求级全局状态。HTTP 端到端测试使用临时站点副本与独立 SQLite 文件，不污染工作区。
 

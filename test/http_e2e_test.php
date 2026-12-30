@@ -594,6 +594,64 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $cachecnt2 = (int)$pdo->query('SELECT COUNT(*) FROM bbs_cache')->fetchColumn();
 $pdo = NULL;
 ck('首页请求重建缓存', $cachecnt2 > 0);
+// 9.2 后台主题批量：扫描入队、关闭/打开、删除与非法参数；后台用户搜索
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$itoken, 'fid'=>1, 'subject'=>'batch-target', 'message'=>'bt', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$btid = (int)$pdo->query("SELECT tid FROM bbs_thread WHERE subject='batch-target'")->fetchColumn();
+$pdo = NULL;
+ck('批量测试主题创建', is_array($j) && ($j['code'] ?? '') === '0' && $btid > 0);
+list($code, $tp) = e2e_req('GET', $base.'/admin/index.php?thread-list.htm');
+ck('后台主题列表页可访问（初始化队列）', $code === 200 && $tp !== '');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'', 'create_date_start'=>'', 'create_date_end'=>'', 'userip'=>'', 'keyword'=>'batch-target', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+$scanned = is_array($j) && is_array($j['message'] ?? NULL) ? array_map('intval', $j['message']) : array();
+ck('后台主题扫描按关键词入队', is_array($j) && ($j['code'] ?? '') === '0' && in_array($btid, $scanned, TRUE));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-operation-close.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$closed = (int)$pdo->query('SELECT closed FROM bbs_thread WHERE tid='.$btid)->fetchColumn();
+$qleft = (int)$pdo->query('SELECT COUNT(*) FROM bbs_queue')->fetchColumn();
+$pdo = NULL;
+ck('批量扫描主题关闭生效并出队', is_array($j) && ($j['code'] ?? '') === '0' && $closed === 1 && $qleft === 0);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'', 'create_date_start'=>'', 'create_date_end'=>'', 'userip'=>'', 'keyword'=>'batch-target', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-operation-open.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$closed2 = (int)$pdo->query('SELECT closed FROM bbs_thread WHERE tid='.$btid)->fetchColumn();
+$pdo = NULL;
+ck('批量扫描主题打开生效', is_array($j) && ($j['code'] ?? '') === '0' && $closed2 === 0);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-operation-move.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('批量操作非法动作被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'nosuchuser', 'create_date_start'=>'bad-date', 'create_date_end'=>'', 'userip'=>'bad-ip', 'keyword'=>'<x>', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+ck('批量扫描非法过滤条件安全返回空集', is_array($j) && ($j['code'] ?? '') === '0' && is_array($j['message'] ?? NULL) && count($j['message']) === 0);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'', 'create_date_start'=>'', 'create_date_end'=>'', 'userip'=>'', 'keyword'=>'batch-target', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-operation-delete.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$gone = $pdo->query('SELECT tid FROM bbs_thread WHERE tid='.$btid)->fetch();
+$qleft2 = (int)$pdo->query('SELECT COUNT(*) FROM bbs_queue')->fetchColumn();
+$pdo = NULL;
+ck('批量删除生效并清空队列', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone) && $qleft2 === 0);
+foreach(array(
+	'user-list-username-user1.htm' => 'user1',
+	'user-list-uid-2.htm' => 'user1',
+	'user-list-gid-101.htm' => 'user1',
+	'user-list-create_ip-0.0.0.0.htm' => 'user1',
+) as $q => $needle) {
+	list($code, $body) = e2e_req('GET', $base.'/admin/index.php?'.$q);
+	ck('后台用户搜索 '.$q, $code === 200 && str_contains($body, $needle));
+}
+list($code, $body) = e2e_req('GET', $base.'/admin/index.php?user-list-gid-101-2.htm');
+ck('后台用户搜索分页越界仍渲染', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
+list($code, $body) = e2e_req('GET', $base.'/admin/index.php?user-list-badtype-nomatch.htm');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pdo = NULL;
+ck('后台用户搜索非法字段回退不报错', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
 // 10. 主题列表纯游标分页：无数字页码，按游标往返
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 $stmt = $pdo->prepare('INSERT INTO bbs_thread (fid, uid, subject, create_date, last_date, lastpid) VALUES (1, 1, ?, ?, ?, ?)');
