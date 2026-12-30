@@ -81,8 +81,9 @@ $GLOBALS['runtime'] = runtime_init();
 $GLOBALS['fzm_seq'] = 0;
 
 // 固定场景：今日回帖必须随主题移动从旧版块转移到新版块（曾漏改 todayposts）
-$mtid = 0;
-thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'move', 'message'=>'m', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $mtid);
+$mpid = 0;
+$mtid = thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'move', 'message'=>'m', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $mpid);
+$mtid === FALSE AND $mtid = 0;
 post_create(array('tid'=>$mtid, 'uid'=>2, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'r', 'doctype'=>0), 1);
 thread_update($mtid, array('fid'=>2));
 $mf1 = db_find_one('forum', array('fid'=>1));
@@ -94,6 +95,41 @@ if((int)$mf1['todaythreads'] !== 0 || (int)$mf2['todaythreads'] !== 1) {
 	fz_bug('model_ops 移动今日主题', '移动后 todaythreads 未转移', $mtid);
 }
 $GLOBALS['fz_checked']++;
+
+// 固定故障注入：事务中途失败必须同时回滚数据库与磁盘，不能出现「行在文件没了」或孤儿文件
+// 曾漏：附件文件在嵌套提交时就删除，外层回滚后附件行恢复但文件已消失
+$fzm_trig = 'fzm_boom_'.getmypid();
+$_SESSION['tmp_files'] = array();
+$fzm_fpid = 0;
+$fzm_ftid = thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'fault-del', 'message'=>'m '.fzm_make_tmpfiles(1), 'time'=>$time, 'longip'=>0, 'doctype'=>0), $fzm_fpid);
+$GLOBALS['fz_checked']++;
+if($fzm_ftid === FALSE) {
+	fz_bug('fault 注入', '故障用例建帖失败', 0);
+} else {
+	$db->exec("CREATE TRIGGER $fzm_trig BEFORE DELETE ON bbs_post BEGIN SELECT RAISE(ABORT, 'boom'); END");
+	$fzm_fr = post_delete($fzm_fpid);
+	$db->exec('DROP TRIGGER '.$fzm_trig);
+	$GLOBALS['fz_checked']++;
+	if($fzm_fr !== FALSE) fz_bug('fault 注入', 'post_delete 在删除中断时仍返回成功', $fzm_fpid);
+	$fzm_why = fzm_check();
+	if($fzm_why !== NULL) fz_bug('fault 注入', '删除回滚后不一致: '.$fzm_why, $fzm_fpid);
+	// 首帖的删除在业务上走 thread_delete；直接 post_delete 首帖会留下无首帖主题
+	if(thread_delete((int)$fzm_ftid) === FALSE) fz_bug('fault 注入', '故障恢复后正常删除失败', $fzm_fpid);
+	$fzm_why = fzm_check();
+	if($fzm_why !== NULL) fz_bug('fault 注入', '正常删除后不一致: '.$fzm_why, $fzm_fpid);
+}
+
+// 主题创建在关联附件后的统计更新处中断：数据库回滚、已复制文件必须清理
+$_SESSION['tmp_files'] = array();
+$fzm_pid2 = 0;
+$fzm_msg = 'm '.fzm_make_tmpfiles(2);
+$db->exec("CREATE TRIGGER $fzm_trig BEFORE UPDATE ON bbs_thread BEGIN SELECT RAISE(ABORT, 'boom'); END");
+$fzm_fr2 = thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'fault-new', 'message'=>$fzm_msg, 'time'=>$time, 'longip'=>0, 'doctype'=>0), $fzm_pid2);
+$db->exec('DROP TRIGGER '.$fzm_trig);
+$GLOBALS['fz_checked'] += 2;
+if($fzm_fr2 !== FALSE) fz_bug('fault 注入', 'thread_create 在统计更新中断时仍返回成功', 0);
+$fzm_why = fzm_check();
+if($fzm_why !== NULL) fz_bug('fault 注入', '创建回滚后不一致: '.$fzm_why, $fzm_pid2);
 
 // ----------------------------------------------------------> 不变量校验
 

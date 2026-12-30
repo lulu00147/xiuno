@@ -102,10 +102,9 @@ function attach_delete($aid) {
 			return model_tx_rollback(NULL, TRUE);
 		}
 	}
+	// 文件删除延迟到最外层事务提交成功，回滚时附件行与文件都保留
+	model_unlink_defer(array(attach_path($attach['filename'])));
 	if(model_tx_commit() === FALSE) return FALSE;
-	
-	$path = attach_path($attach['filename']);
-	is_file($path) AND xn_unlink($path);
 	// hook model_attach_delete_end.php
 	return $r;
 }
@@ -137,8 +136,8 @@ function attach_delete_batch($cond) {
 		$n += $deleted;
 		if($deleted == 0 || count($attachlist) < 1000) break;
 	}
+	$unlink_paths AND model_unlink_defer($unlink_paths);
 	if(model_tx_commit() === FALSE) return FALSE;
-	foreach($unlink_paths as $path) is_file($path) AND xn_unlink($path);
 	return $n;
 }
 

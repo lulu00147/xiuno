@@ -170,17 +170,60 @@ function xn_lock_end($lockname = '') {
 }
 
 
+// 事务内待删除的磁盘文件：只在最外层提交成功后删除，回滚时丢弃
+// 否则「删行后文件先删、外层再回滚」会留下指向已消失文件的记录
+$g_tx_unlink_paths = array();
+
+// 登记待删文件；不在事务内则立即删除
+function model_unlink_defer($paths) {
+	global $db, $g_tx_unlink_paths;
+	$depth = $db ? (int)$db->tx_depth : 0;
+	foreach((array)$paths as $path) {
+		$path = (string)$path;
+		if($path === '') continue;
+		if($depth === 0) {
+			is_file($path) AND xn_unlink($path);
+		} else {
+			$g_tx_unlink_paths[] = array($depth, $path);
+		}
+	}
+}
+
+// 最外层提交成功后统一删除延迟文件
+function model_unlink_flush() {
+	global $g_tx_unlink_paths;
+	$paths = $g_tx_unlink_paths;
+	$g_tx_unlink_paths = array();
+	foreach($paths as $item) is_file($item[1]) AND xn_unlink($item[1]);
+}
+
+// 回滚后丢弃该层及其内层登记的待删文件，外层登记的保留
+function model_unlink_discard($keep_depth) {
+	global $g_tx_unlink_paths;
+	$remain = array();
+	foreach($g_tx_unlink_paths as $item) {
+		if($item[0] > $keep_depth) continue;
+		$remain[] = $item;
+	}
+	$g_tx_unlink_paths = $remain;
+}
+
 // 事务失败统一回滚：恢复请求级统计并按需失效附件缓存
 function model_tx_rollback($snapshot = NULL, $clear_attach = FALSE) {
+	global $db;
 	db_rollback();
+	$db AND model_unlink_discard((int)$db->tx_depth);
 	$snapshot !== NULL AND runtime_restore($snapshot);
 	$clear_attach AND attach_cache_clear();
 	return FALSE;
 }
 
-// 事务提交失败按同一规则回滚
+// 事务提交失败按同一规则回滚；顶层提交成功后才删除延迟的磁盘文件
 function model_tx_commit($snapshot = NULL, $clear_attach = FALSE) {
-	return db_commit() === FALSE ? model_tx_rollback($snapshot, $clear_attach) : TRUE;
+	global $db, $g_tx_unlink_paths;
+	if(db_commit() === FALSE) return model_tx_rollback($snapshot, $clear_attach);
+	$db && (int)$db->tx_depth === 0 && $g_tx_unlink_paths AND model_unlink_flush();
+	return TRUE;
 }
 
 // xn_html_safe 基于 DOMDocument 白名单过滤，实现见 xiunophp/xn_html_safe.func.php

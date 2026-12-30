@@ -602,7 +602,11 @@ ck('附件与帖子批量删除收敛为通用分批函数', str_contains($attac
 	&& str_contains($postModelSrc4, 'function post_delete_batch($cond, $orderby = array())')
 	&& str_contains($postModelSrc4, '$r = post_delete_batch(array(\'tid\'=>$tid), array(\'pid\'=>1));')
 	&& str_contains($postModelSrc4, '$r = post_delete_batch(array(\'uid\'=>$uid));'));
-ck('附件磁盘文件在事务提交后删除', strpos($attachModelSrc, 'if(model_tx_commit() === FALSE) return FALSE;') < strpos($attachModelSrc, 'foreach($unlink_paths as $path)'));
+ck('附件磁盘文件延迟到事务提交后删除', ($fz_defer = strpos($attachModelSrc, 'model_unlink_defer($unlink_paths)')) !== FALSE
+	&& str_contains(substr($attachModelSrc, $fz_defer, 200), 'model_tx_commit()')
+	&& !str_contains($attachModelSrc, 'foreach($unlink_paths as $path)')
+	&& str_contains(file_get_contents($root.'/model/misc.func.php'), 'function model_unlink_flush()')
+	&& str_contains(file_get_contents($root.'/model/misc.func.php'), 'function model_unlink_discard('));
 ck('事务收尾封装覆盖置顶与用户组模型', str_contains(file_get_contents($root.'/model/thread_top.func.php'), 'model_tx_commit()')
 	&& str_contains(file_get_contents($root.'/model/group.func.php'), 'model_tx_rollback()')
 	&& str_contains($attachModelSrc, 'model_tx_rollback(NULL, TRUE)'));
