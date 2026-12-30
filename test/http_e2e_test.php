@@ -846,6 +846,10 @@ foreach($attach2 as $a) {
 }
 list($code, $dl) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
 ck('附件下载返回原内容', $aidfile > 0 && $code === 200 && strlen($dl) === 64 && strspn($dl, 'x') === 64);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlcount = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$pdo = NULL;
+ck('成功下载后附件计数递增', $dlcount === 1);
 // 下载权限：关闭会员组 allowdown 后会员被拒、管理员仍可下载（同时验证改密后重新登录）
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array('_token'=>$itoken,
 	'name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000, 'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>0), TRUE);
@@ -864,9 +868,17 @@ ck('改密后会员重新登录成功', is_array($j) && ($j['code'] ?? '') === '
 list($code, $body) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm', NULL, TRUE);
 $j = json_decode($body, TRUE);
 ck('会员无下载权限被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlcount_denied = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$pdo = NULL;
+ck('无权限下载不增加附件计数', $dlcount_denied === 1);
 $GLOBALS['cookie_file'] = $dl_cookie;
 list($code, $dl2) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
 ck('管理员下载不受会员组限制', $code === 200 && strlen($dl2) === 64);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlcount2 = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$pdo = NULL;
+ck('再次成功下载后附件计数继续递增', $dlcount2 === 2);
 // 13.2 已存附件删除：登录态、权限、行/文件/计数同步
 list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-999999.htm', array('_token'=>$e2e_token), TRUE);
 $j = json_decode($body, TRUE);

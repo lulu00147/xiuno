@@ -56,6 +56,11 @@ ck('runtime 并发进程全部正常退出', count(array_filter($codes, function
 ck('runtime 计数与数据库一致', is_array($rt) && (int)$rt['posts'] === $db_posts && (int)$rt['todayposts'] === $db_today
 	&& (int)$rt['threads'] === $db_threads && (int)$rt['users'] === user_count());
 ck('runtime 与版块/主题计数一致', (int)$forum['todayposts'] === $db_today && (int)$thread['posts'] === $db_posts);
+$last = db_find_one('post', array('tid'=>$tid), array('pid'=>-1));
+ck('并发回帖后 lastpid/lastuid/last_date 与最新回帖一致', is_array($last)
+	&& (int)$thread['lastpid'] === (int)$last['pid']
+	&& (int)$thread['lastuid'] === (int)$last['uid']
+	&& (int)$thread['last_date'] === (int)$last['create_date']);
 
 $db->close();
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
