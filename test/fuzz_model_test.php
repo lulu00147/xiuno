@@ -130,6 +130,32 @@ for($pi = 0; $pi < min(20, $iters); $pi++) {
 }
 $GLOBALS['uid'] = 1;
 
+// 固定场景：用户组生命周期与版块授权行（创建填充、删除迁移用户并清理授权）
+forum_update(1, array('accesson'=>1));
+forum_update(2, array('accesson'=>0));
+$GLOBALS['db']->exec("DELETE FROM bbs_forum_access WHERE gid=200");
+$g200 = group_create(array('gid'=>200, 'name'=>'G200', 'creditsfrom'=>0, 'creditsto'=>0,
+	'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>0, 'allowdown'=>1));
+$GLOBALS['fz_checked'] += 3;
+$g200 === FALSE AND fz_bug('group 生命周期', '创建用户组失败', 200);
+$grow = db_find_one('group', array('gid'=>200));
+empty($grow) AND fz_bug('group 生命周期', '用户组行未创建', 200);
+$arows = $GLOBALS['db']->sql_find('SELECT fid, allowread FROM bbs_forum_access WHERE gid=200');
+count($arows) !== 1 AND fz_bug('group 生命周期', 'accesson 版块授权行数量不符', 200);
+(int)($arows[0]['fid'] ?? 0) !== 1 AND fz_bug('group 生命周期', '授权行未只填充 accesson 版块', 200);
+(int)($arows[0]['allowread'] ?? -1) !== 0 AND fz_bug('group 生命周期', '新组授权行默认应为拒绝', 200);
+user_create(array('gid'=>200, 'email'=>'g200@b.c', 'username'=>'g200u', 'password'=>'x'));
+$guser = (int)$GLOBALS['db']->sql_find_one('SELECT uid FROM bbs_user WHERE username=?', array('g200u'))['uid'];
+$GLOBALS['fz_checked']++;
+group_delete(200) === FALSE AND fz_bug('group 生命周期', '删除用户组失败', 200);
+db_find_one('group', array('gid'=>200)) AND fz_bug('group 生命周期', '用户组行未删除', 200);
+(int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_forum_access WHERE gid=?', array(200))['c'] !== 0
+	AND fz_bug('group 生命周期', '授权行未随组删除', 200);
+(int)(db_find_one('user', array('uid'=>$guser))['gid'] ?? -1) !== 101 AND fz_bug('group 生命周期', '组内用户未迁移到默认组', 200);
+$GLOBALS['fz_checked']++;
+forum_update(1, array('accesson'=>0));
+forum_update(2, array('accesson'=>0));
+
 // 固定场景：今日回帖必须随主题移动从旧版块转移到新版块（曾漏改 todayposts）
 $mpid = 0;
 $mtid = thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'move', 'message'=>'m', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $mpid);
@@ -499,6 +525,37 @@ sess_gc(3600);
 	AND fz_bug('session 回收', '过期会话未被回收', 8);
 (int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_session WHERE sid=?', array($sess_sid.'_b'))['c'] !== 1
 	AND fz_bug('session 回收', '未过期会话被误删', 8);
+
+// 固定场景：跨天汇总归零与定时任务幂等
+$old_time = $time;
+$time = $old_time + 86400 + 60;
+$before = array('posts'=>runtime_get('posts'), 'threads'=>runtime_get('threads'));
+runtime_set('cron_1_last_date', $old_time - 400);
+runtime_set('cron_2_last_date', $old_time - 400);
+$GLOBALS['fz_checked'] += 4;
+cron_run(0);
+runtime_save();
+(int)runtime_get('cron_1_last_date') !== $time AND fz_bug('cron', '5 分钟任务未更新时间戳', 0);
+(int)runtime_get('cron_2_last_date') !== strtotime('today', $time) AND fz_bug('cron', '每日任务未记录当天零点', 0);
+foreach(array('todayposts', 'todaythreads', 'todayusers') as $k) {
+	(int)runtime_get($k) !== 0 AND fz_bug('cron', 'runtime '.$k.' 未归零', 0);
+}
+foreach($GLOBALS['forumlist'] as $fid=>$forum) {
+	$row = db_find_one('forum', array('fid'=>$fid));
+	(int)($row['todayposts'] ?? 0) !== 0 AND fz_bug('cron', '版块 '.$fid.' 今日回帖未归零', 0);
+	(int)($row['todaythreads'] ?? 0) !== 0 AND fz_bug('cron', '版块 '.$fid.' 今日主题未归零', 0);
+}
+(int)runtime_get('posts') !== (int)$before['posts'] AND fz_bug('cron', '归零误改全站回帖总数', 0);
+(int)runtime_get('threads') !== (int)$before['threads'] AND fz_bug('cron', '归零误改全站主题总数', 0);
+$c1 = (int)runtime_get('cron_1_last_date');
+$c2 = (int)runtime_get('cron_2_last_date');
+cron_run(0);
+runtime_save();
+$GLOBALS['fz_checked'] += 2;
+(int)runtime_get('cron_1_last_date') !== $c1 AND fz_bug('cron', '同一周期内 5 分钟任务重复执行', 0);
+(int)runtime_get('cron_2_last_date') !== $c2 AND fz_bug('cron', '同一周期内每日任务重复执行', 0);
+$why = fzm_check();
+$why !== NULL AND fz_bug('cron', '归零后计数不一致: '.$why, 0);
 
 $GLOBALS['db']->close();
 rmdir_recusive($tmp);
