@@ -959,6 +959,71 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_t
 $j = json_decode($body, TRUE);
 ck('空头像数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
 
+// 6.10 后台版块批量保存：删除非空版块必须与详情删除一致，且请求先整体校验
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$f1row = $pdo->query('SELECT name, rank FROM bbs_forum WHERE fid=1')->fetch();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken,
+	'fid'=>array(1=>1, 2=>2),
+	'name'=>array(1=>(string)($f1row['name'] ?? ''), 2=>'bulk-forum'),
+	'rank'=>array(1=>(int)($f1row['rank'] ?? 0), 2=>0),
+	'icon'=>array(1=>'', 2=>''),
+), TRUE);
+$j = json_decode($body, TRUE);
+ck('后台批量创建版块', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $tp) = e2e_req('GET', $base.'/index.php?thread-create.htm');
+$btoken = test_csrf_token($tp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array(
+	'_token'=>$btoken, 'fid'=>2, 'subject'=>'bulk-thread', 'message'=>'bulk body', 'doctype'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$bfid = (int)$pdo->query("SELECT fid FROM bbs_forum WHERE name='bulk-forum'")->fetchColumn();
+$bthread = $pdo->query("SELECT tid, firstpid FROM bbs_thread WHERE fid=2 AND subject='bulk-thread'")->fetch();
+$pdo = NULL;
+ck('新版权块与主题已建立', is_array($j) && ($j['code'] ?? '') === '0' && $bfid === 2 && is_array($bthread));
+// 这次请求只提交版块 1（省略版块 2），同时改版块 1 名称：应在任何写入前被拒绝
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken,
+	'fid'=>array(1=>1),
+	'name'=>array(1=>'partial-update'),
+	'rank'=>array(1=>(int)($f1row['rank'] ?? 0)),
+	'icon'=>array(1=>''),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$f2after = $pdo->query('SELECT fid FROM bbs_forum WHERE fid=2')->fetch();
+$t2after = $pdo->query("SELECT tid FROM bbs_thread WHERE subject='bulk-thread'")->fetch();
+$f1after = $pdo->query('SELECT name FROM bbs_forum WHERE fid=1')->fetch();
+$pdo = NULL;
+ck('批量删除非空版块被拒绝', is_array($j) && ($j['code'] ?? '') === '-1'
+	&& (str_contains((string)($j['message'] ?? ''), '批量主题管理') || str_contains((string)($j['message'] ?? ''), 'delete thread')));
+ck('被拒绝时无部分更新且主题保留', !empty($f2after) && !empty($t2after)
+	&& (string)($f1after['name'] ?? '') === (string)($f1row['name'] ?? ''));
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.(int)($bthread['firstpid'] ?? 0).'.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('删除版块内主题成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken,
+	'fid'=>array(1=>1),
+	'name'=>array(1=>(string)($f1row['name'] ?? '')),
+	'rank'=>array(1=>(int)($f1row['rank'] ?? 0)),
+	'icon'=>array(1=>''),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$f2gone = $pdo->query('SELECT fid FROM bbs_forum WHERE fid=2')->fetch();
+$t2gone = $pdo->query("SELECT tid FROM bbs_thread WHERE subject='bulk-thread'")->fetch();
+$pdo = NULL;
+ck('清空主题后批量删除版块生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($f2gone) && empty($t2gone));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-delete-1.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('系统保留版块不可删除', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-delete-999999.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('删除不存在版块返回错误', is_array($j) && ($j['code'] ?? '') === '-1');
+
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
 list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');

@@ -43,6 +43,14 @@ if(empty($action) || $action == 'list') {
 		empty($validfids) AND message(-1, lang('data_malformation'));
 		$fidarr = $validfids;
 		
+ 		// 批量保存中省略版块会触发删除：与详情删除一致，先整体校验非空/系统保留版块，
+ 		// 避免已写入的名称等变更因中途 message() 退出而只保存一半
+ 		$deletearr = array_diff_key($forumlist, $fidarr);
+ 		foreach($deletearr as $k=>$v) {
+ 			if(in_array($k, $system_forum, TRUE)) continue;
+ 			thread_count(array('fid'=>$k)) AND message(-1, lang('forum_delete_thread_before_delete_forum'));
+ 		}
+ 		
 		foreach($fidarr as $k=>$v) {
 			$arr = array(
 				'fid'=>$k,
@@ -76,8 +84,7 @@ if(empty($action) || $action == 'list') {
 			// hook admin_forum_list_post_loop_end.php
 		}
 		
-		// 删除 / delete
-		$deletearr = array_diff_key($forumlist, $fidarr);
+ 		// 删除 / delete（$deletearr 已在写入前校验）
 		foreach($deletearr as $k=>$v) {
 			if(in_array($k, $system_forum, TRUE)) continue;
 			// hook admin_forum_list_delete_before.php
