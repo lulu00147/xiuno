@@ -53,6 +53,9 @@ function e2e_req(string $method, string $url, ?array $data = null, bool $ajax = 
 	if($method === 'POST') {
 		curl_setopt($ch, CURLOPT_POST, TRUE);
 		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data ?? array()));
+	} elseif($method !== 'GET') {
+		curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+		strtoupper($method) === 'PUT' AND curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data ?? array()));
 	}
 	$body = curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -357,6 +360,44 @@ ck('主题页纯游标下一页返回新回帖并提供上一页', $code === 200
 list($code, $thback) = e2e_req('GET', $e2e_abs($mth[1] ?? ''));
 ck('主题页纯游标上一页回到首屏', $code === 200 && str_contains($thback, 'post-marker-0')
 	&& !str_contains($thback, 'post-marker-102'));
+
+// 12. 畸形请求 fuzz：随机路由/游标/页码/异常方法/超长参数，不得 5xx、不得泄露 PHP 错误
+$fuzz_before = is_file($log) ? (int)filesize($log) : 0;
+mt_srand(20261230, MT_RAND_MT19937);
+$fuzz_urls = array(
+	$base.'/index.php?x.htm',
+	$base.'/index.php?thread-.htm',
+	$base.'/index.php?thread-999999.htm',
+	$base.'/index.php?forum-999999.htm',
+	$base.'/index.php?user-0.htm',
+	$base.'/index.php?attach-download-999999.htm',
+	$base.'/index.php?thread-1.htm?cursor=abc&dir=xyz&page=-9',
+	$base.'/index.php?forum-1.htm?cursor=-1&dir=prev&orderby=bad',
+	$base.'/index.php?thread-1.htm?keyword='.str_repeat('b', 500),
+	$base.'/index.php?'.str_repeat('a', 2000).'-1.htm',
+	$base.'/index.php?'.rawurlencode('../../etc/passwd'),
+);
+for($i = 0; $i < 10; $i++) {
+	$fuzz_urls[] = $base.'/index.php?'.substr(str_shuffle('abcdefghij'), 0, 6).'-'.mt_rand(-1000, 999999)
+		.'.htm?cursor='.mt_rand(-999, 999999).'&dir='.substr(str_shuffle('xyzn'), 0, 4);
+}
+$fuzz_bad = array();
+foreach($fuzz_urls as $u) {
+	list($code, $body) = e2e_req('GET', $u);
+	if($code >= 500 || $code === 0) $fuzz_bad[] = 'GET '.$u.' -> '.$code;
+	preg_match('#(Fatal error|Uncaught|Stack trace|Warning:|Notice:|Deprecated:)#', $body) AND $fuzz_bad[] = '页面泄露 PHP 错误: '.$u;
+}
+foreach(array('HEAD', 'OPTIONS', 'PUT', 'DELETE') as $fm) {
+	list($code, $body) = e2e_req($fm, $base.'/index.php?thread-1.htm', array('message'=>'x'));
+	if($code >= 500 || $code === 0) $fuzz_bad[] = $fm.' thread-1 -> '.$code;
+	if($fm !== 'HEAD') preg_match('#(Fatal error|Uncaught|Stack trace)#', $body) AND $fuzz_bad[] = '页面泄露 PHP 错误: '.$fm;
+}
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-1.htm', array('message'=>'no-token'));
+$code >= 500 AND $fuzz_bad[] = '无令牌 POST -> '.$code;
+$fuzz_delta = substr((string)file_get_contents($log), $fuzz_before);
+preg_match('/PHP (Fatal|Parse) error/', $fuzz_delta) AND $fuzz_bad[] = '服务器日志出现 PHP 致命错误';
+ck('畸形请求与异常方法无 5xx/无错误泄露', !$fuzz_bad);
+if($fuzz_bad) foreach(array_slice($fuzz_bad, 0, 5) as $fb) echo '  fuzz: '.$fb."\n";
 
 // 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }

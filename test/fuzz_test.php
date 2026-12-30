@@ -590,6 +590,35 @@ fz_target('xn_json_decode 垃圾输入', $iters, function() { return fz_str(40, 
 function($s) { return xn_json_decode($s); },
 function($input, $out) { return ($out === NULL || is_array($out) || is_scalar($out)) ? '' : '返回类型异常'; });
 
+// ----------------------------------------------------------> HTML 病理输入（固定集合，不受轮次影响）
+
+$html_cases = array(
+	'deep span 2000' => str_repeat('<span>', 2000).'x'.str_repeat('</span>', 2000),
+	'many p 1000' => str_repeat('<p>x</p>', 1000),
+	'entity 50000' => str_repeat('&amp;', 50000),
+	'unclosed div 300' => str_repeat('<div>', 300).'x',
+	'script storm' => str_repeat('<script>alert(1)</script>', 1000),
+	'attr 50k' => '<p class="'.str_repeat('a', 50000).'">x</p>',
+	'nul control' => str_repeat("\0\x01", 5000).'x',
+	'plain 200k' => str_repeat('a', 200000),
+);
+foreach($html_cases as $cname=>$cs) {
+	$GLOBALS['fz_checked']++;
+	$t0 = hrtime(true);
+	list($out, $errors) = fz_call(function() use ($cs) { return xn_html_safe($cs); });
+	$ms = (hrtime(true) - $t0) / 1e6;
+	if($errors) fz_bug('html 病理输入', '触发告警: '.implode(' / ', $errors), $cname);
+	if($out instanceof Throwable) {
+		fz_bug('html 病理输入', '抛出异常: '.$out->getMessage(), $cname);
+		continue;
+	}
+	$why = '';
+	if(!fz_html_contract_ok((string)$out, $why)) fz_bug('html 病理输入', $why, $cname);
+	if(!str_contains($cs, '<')) continue;
+	if(xn_html_safe((string)$out) !== (string)$out) fz_bug('html 病理输入', '二次过滤不稳定', $cname);
+	if($ms > 1000) fz_bug('html 病理输入', '单次过滤耗时异常 '.round($ms).'ms', $cname);
+}
+
 // ----------------------------------------------------------> 汇总
 
 fz_finish();
