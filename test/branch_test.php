@@ -492,6 +492,24 @@ $safe = user_safe_info(user_read($u_new));
 ck('user_safe_info 移除敏感字段', !isset($safe['password']) && isset($safe['username']));
 ck('user_token_set/clear 往返', is_string($token = user_token_set($u_new)) && $token !== ''
 	&& user_token_clear() === NULL);
+// 自动登录令牌校验边界：格式、篡改、过期、密码指纹与改密失效
+$fp = user_password_fingerprint(user_read($u_new));
+$tnow = (int)$GLOBALS['time'];
+$tok_check = function($t) {
+	$_REQUEST['bbs_token'] = $t; $_GET = array('bbs_token'=>$t); $_POST = array('bbs_token'=>$t);
+	return user_token_get_do();
+};
+ck('自动登录令牌有效', $tok_check(xn_encrypt("\t$tnow\t$u_new\t$fp")) === $u_new);
+$valid_tok = xn_encrypt("\t$tnow\t$u_new\t$fp");
+ck('自动登录令牌篡改被拒绝', $tok_check(substr($valid_tok, 0, -3).'abc') === 0);
+ck('自动登录令牌段数错误被拒绝', $tok_check(xn_encrypt("a\tb")) === 0);
+ck('自动登录令牌过期被拒绝', $tok_check(xn_encrypt("\t".($tnow - 8640000 - 1)."\t$u_new\t$fp")) === 0);
+ck('自动登录令牌过期边界仍有效', $tok_check(xn_encrypt("\t".($tnow - 8640000)."\t$u_new\t$fp")) === $u_new);
+ck('自动登录令牌密码指纹不匹配被拒绝', $tok_check(xn_encrypt("\t$tnow\t$u_new\tbad")) === 0);
+ck('自动登录令牌 uid 非正被拒绝', $tok_check(xn_encrypt("\t$tnow\t0\t$fp")) === 0);
+user_update($u_new, array('password' => user_password_hash('NewPass!123')));
+ck('改密后旧自动登录令牌失效', $tok_check($valid_tok) === 0);
+$_REQUEST = array(); $_GET = array(); $_POST = array();
 ck('user_return_url_check 仅允许 http(s) 且拒绝凭证', user_return_url_check('https://example.com/x') === TRUE
 	&& user_return_url_check('/thread-1.htm') === FALSE
 	&& user_return_url_check('http://user:pass@example.com/x') === FALSE);
