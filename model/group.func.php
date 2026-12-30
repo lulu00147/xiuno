@@ -131,6 +131,7 @@ function group_name($gid) {
 
 // 从缓存中读取 forum_list 数据
 function group_list_cache() {
+	global $grouplist;
 	$grouplist = cache_get('grouplist');
 	// hook model_group_list_cache_start.php
 	if($grouplist === NULL || $grouplist === FALSE) {

@@ -188,6 +188,7 @@ function thread_inc_views($tid, $n = 1) {
 function thread_read($tid) {
 	// hook model_thread_read_start.php
 	$thread = thread__read($tid);
+	$thread AND user_read_cache_multi(array($thread['uid'], $thread['lastuid']));
 	thread_format($thread);
 	// hook model_thread_read_end.php
 	return $thread;
@@ -218,6 +219,7 @@ function thread_read_cache_raw($tid) {
 // 格式化主题并回写请求级缓存，保证后续 thread_read_cache() 拿到完整字段
 function thread_format_cache(&$thread) {
 	global $g_thread_cache;
+	!empty($thread) AND user_read_cache_multi(array($thread['uid'], $thread['lastuid']));
 	thread_format($thread);
 	!empty($thread['tid']) AND $g_thread_cache[$thread['tid']] = $thread;
 }
@@ -474,8 +476,7 @@ function thread_format(&$thread) {
 	$thread['create_date_fmt'] = humandate($thread['create_date']);
 	$thread['last_date_fmt'] = humandate($thread['last_date']);
 	
-	// 作者与最后回复者一次批量预取，单条主题读取时省一次 SELECT
-	user_read_cache_multi(array($thread['uid'], $thread['lastuid']));
+	// 作者与最后回复者由调用方（thread_read/thread_format_cache/thread_format_list）批量预取
 	$user = user_read_cache($thread['uid']);
 	$thread['username'] = $user['username'];
 	$thread['user_avatar_url'] = $user['avatar_url'];

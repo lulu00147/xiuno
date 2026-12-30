@@ -22,7 +22,6 @@ $thread_list_from_default = 1;
 // hook index_thread_list_before.php
 if($thread_list_from_default) {
 	$fids = arrlist_values($forumlist_show, 'fid');
-	$threads = arrlist_sum($forumlist_show, 'threads');
 	
 	// hook thread_find_by_fids_before.php
 	$threadlist = thread_find_by_fids($fids, 1, $pagesize + 1, $order, $cursor > 0 ? $cursor : NULL, $dir);
