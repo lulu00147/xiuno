@@ -921,6 +921,44 @@ ck('关键词高亮命中且保持转义', $code === 200 && str_contains($body, 
 list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm&keyword='.urlencode('<b>"&'));
 ck('关键词含标签与引号被安全转义', $code === 200 && !str_contains($body, '<b>"&') && !str_contains($body, 'Warning'));
 
+// 6.9 我的主页、我的主题与头像上传（GD 生成真实 PNG）
+list($code, $body) = e2e_req('GET', $base.'/index.php?my.htm');
+ck('我的主页显示登录用户资料', $code === 200 && str_contains($body, 'admin@example.com'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?my-thread.htm');
+ck('我的主题列表可访问', $code === 200 && !str_contains($body, 'Warning'));
+list($code, $avpage) = e2e_req('GET', $base.'/index.php?my-avatar.htm');
+$avtoken = test_csrf_token($avpage);
+ck('头像上传页可访问', $code === 200 && strlen($avtoken) === 64);
+ck('GD 扩展可用于测试', function_exists('imagecreatetruecolor'));
+$im = imagecreatetruecolor(2, 2);
+imagesetpixel($im, 0, 0, imagecolorallocate($im, 255, 0, 0));
+ob_start(); imagepng($im); $png = (string)ob_get_clean(); imagedestroy($im);
+$png64 = 'data:image/png;base64,'.base64_encode($png);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>$png64), TRUE);
+$j = json_decode($body, TRUE);
+$avurl = (string)($j['message']['url'] ?? '');
+$avpath = $tmp.'upload/avatar/000/1.png';
+clearstatcache(TRUE);
+ck('头像上传成功并落盘', $code === 200 && ($j['code'] ?? '') === '0' && str_ends_with($avurl, '000/1.png') && is_file($avpath));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$avrow = $pdo->query('SELECT avatar FROM bbs_user WHERE uid=1')->fetch();
+$pdo = NULL;
+ck('头像时间戳写入用户表', is_array($avrow) && (int)($avrow['avatar'] ?? 0) > 0);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>base64_encode('not-an-image')), TRUE);
+$j = json_decode($body, TRUE);
+ck('头像非图片数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>base64_encode(str_repeat('x', 40001))), TRUE);
+$j = json_decode($body, TRUE);
+ck('头像超 40K 被拒绝', $code === 200 && ($j['code'] ?? '') === '-1' && str_contains((string)($j['message'] ?? ''), '40K'));
+$im = imagecreatetruecolor(1200, 1);
+ob_start(); imagepng($im); $wide = (string)ob_get_clean(); imagedestroy($im);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>'data:image/png;base64,'.base64_encode($wide)), TRUE);
+$j = json_decode($body, TRUE);
+ck('头像超尺寸被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>''), TRUE);
+$j = json_decode($body, TRUE);
+ck('空头像数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
+
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
 list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');

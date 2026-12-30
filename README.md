@@ -244,7 +244,7 @@ flowchart LR
 | 模型写路径模糊测试 | `fuzz_model_test.php` | 随机发主题/回帖/编辑/移动/删除后，校验 forum/thread/user/runtime 计数与 lastpid/last_date 一致 |
 | 会话并发测试 | `session_concurrency_test.php` | 4 个进程对同一会话交替 CAS 写入：写入不丢失、版本号与成功数一致、data 与 useragent 不撕裂 |
 | runtime 并发测试 | `runtime_concurrency_test.php` | 4 个进程同时回帖：runtime 计数必须与数据库、版块/主题计数一致，防止整段 JSON 覆盖写丢增量 |
-| HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装与重装保护、插件启停与脚本执行、登录、发帖、附件全链路与已存附件删除、用户主页/关键词高亮、后台 CRUD/批量队列/搜索、版主、CLI、游标分页、畸形请求 fuzz、长会话 WAL 资源断言 |
+| HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装与重装保护、插件启停与脚本执行、登录、发帖、附件全链路与已存附件删除、用户主页/我的主页/头像上传/关键词高亮、后台 CRUD/批量队列/搜索、版主、CLI、游标分页、畸形请求 fuzz、长会话 WAL 资源断言 |
 
 各套件在独立子进程运行，隔离 `DEBUG` 常量与请求级全局状态。HTTP 端到端测试使用临时站点副本与独立 SQLite 文件，不污染工作区。
 
