@@ -269,11 +269,12 @@ function db_array_to_insert_params($arr, &$params) {
 	return '('.implode(',', $keys).') VALUES ('.implode(',', array_fill(0, count($keys), '?')).')';
 }
 
-// 排序子句构造（仅字段名，方向数字化）
-function db_orderby_to_sqladd($orderby) {
+// 排序子句构造（仅字段名，方向数字化；$prefix 用于联表查询限定表别名）
+function db_orderby_to_sqladd($orderby, $prefix = '') {
 	$parts = array();
+	$prefix = $prefix === '' ? '' : $prefix.'.';
 	foreach((array)$orderby as $k=>$v) {
-		$parts[] = db_ident($k).($v == 1 ? ' ASC' : ' DESC');
+		$parts[] = $prefix.db_ident($k).($v == 1 ? ' ASC' : ' DESC');
 	}
 	return $parts ? ' ORDER BY '.implode(',', $parts) : '';
 }

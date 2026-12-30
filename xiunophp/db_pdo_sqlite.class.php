@@ -101,6 +101,7 @@ class db_pdo_sqlite {
 		$pagesize = max(1, intval($pagesize));
 		$params = array();
 		$cond = db_cond_to_params($cond, $params);
+		$orderby_arr = $orderby;
 		$orderby = db_orderby_to_sqladd($orderby);
 		// 显式偏移量用于深页反向查询等无法用整页号表达的区间
 		$offset = $offset === NULL ? ($page - 1) * $pagesize : max(0, intval($offset));
@@ -108,6 +109,17 @@ class db_pdo_sqlite {
 		$from = db_ident($this->tablepre.$table);
 		// 显式索引提示：避免 IN 条件 + ORDER BY 走临时 B 树全量排序
 		$index !== '' AND $from .= ' INDEXED BY '.db_ident($index);
+		// 深偏移优化：子查询走覆盖索引只取主键（跳过行不回表），再按主键取整行
+		static $pkmap = array('thread'=>'tid', 'post'=>'pid', 'user'=>'uid', 'forum'=>'fid', 'group'=>'gid', 'forum_access'=>'gid', 'attach'=>'aid');
+		$pk = $pkmap[$table] ?? '';
+		if($offset >= 1000 && !$col && $key !== '' && $key === $pk && $orderby !== '') {
+			$keycol = db_ident($key);
+			$table_sql = db_ident($this->tablepre.$table);
+			$subfrom = $table_sql.($index !== '' ? ' INDEXED BY '.db_ident($index) : '');
+			$outer_order = db_orderby_to_sqladd($orderby_arr, 't');
+			$sql = 'SELECT t.* FROM '.$table_sql.' t JOIN (SELECT '.$keycol.' FROM '.$subfrom." $cond$orderby LIMIT $offset,$pagesize) x ON t.$keycol = x.$keycol".$outer_order;
+			return $this->sql_find($sql, $key, $params);
+		}
 		return $this->sql_find('SELECT '.$cols.' FROM '.$from." $cond$orderby LIMIT $offset,$pagesize", $key, $params);
 	}
 	

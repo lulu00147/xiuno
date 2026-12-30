@@ -890,4 +890,11 @@ ck('更新成功时原地同步请求级缓存', str_contains($dbFuncCursor2, 'f
 	&& str_contains($threadModelPerf, 'db_update_apply($g_thread_cache[$tid], $arr);')
 	&& str_contains(file_get_contents($root.'/model/user.func.php'), 'db_update_apply($g_static_users[$uid], $update);'));
 
+$dbSqliteDeep = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
+ck('深偏移查询走延迟关联，避免跳过行逐行回表', str_contains($dbSqliteDeep, 'static $pkmap = array(\'thread\'=>\'tid\', \'post\'=>\'pid\'')
+	&& str_contains($dbSqliteDeep, 'if($offset >= 1000 && !$col && $key !== \'\' && $key === $pk && $orderby !== \'\')')
+	&& str_contains($dbSqliteDeep, 'JOIN (SELECT \'.$keycol.\' FROM \'.$subfrom." $cond$orderby LIMIT $offset,$pagesize) x ON t.$keycol = x.$keycol"')
+	&& str_contains($dbSqliteDeep, "\$subfrom = \$table_sql.(\$index !== '' ? ' INDEXED BY '.db_ident(\$index) : '');")
+	&& str_contains(file_get_contents($root.'/xiunophp/db.func.php'), 'function db_orderby_to_sqladd($orderby, $prefix = \'\')'));
+
 test_finish();

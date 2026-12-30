@@ -539,6 +539,22 @@ ck('user__update 传 TRUE 经 RETURNING 取回更新后计数', is_array($u_fetc
 	&& intval($u_fetched['posts']) === intval($u_after['posts']));
 ck('user_update_group 复用传入的计数快照', user_update_group(1, $u_fetched) === FALSE);
 ck('db_find 支持显式索引并返回结果', is_array($idx_rows) && count($idx_rows) === 5);
+// 深偏移延迟关联：offset>=1000 时先覆盖索引取主键再回表，分页结果与直接查询一致
+db_begin();
+for($di = 0; $di < 1050; $di++) {
+	db_insert('thread', array('fid'=>999999, 'subject'=>'deep-'.$di, 'uid'=>1, 'create_date'=>$time, 'last_date'=>$time, 'firstpid'=>0, 'lastpid'=>$di));
+}
+db_commit();
+$deep_all = db_find('thread', array('fid'=>999999), array('tid'=>-1), 1, 2000, 'tid');
+$deep_expect = array_slice($deep_all, 1000, 20, TRUE);
+$deep_page = db_find('thread', array('fid'=>999999), array('tid'=>-1), 51, 20, 'tid');
+$deep_raw = db_find('thread', array('fid'=>999999), array('lastpid'=>-1), 51, 20, 'tid');
+$deep_raw_all = db_find('thread', array('fid'=>999999), array('lastpid'=>-1), 1, 2000, 'tid');
+$deep_idx = db_find('thread', array('fid'=>999999), array('tid'=>-1), 51, 20, 'tid', array(), NULL, 'bbs_thread_fid_tid');
+ck('db_find 深偏移延迟关联返回正确分页', array_keys($deep_page) === array_keys($deep_expect) && count($deep_page) === 20
+	&& array_keys($deep_raw) === array_keys(array_slice($deep_raw_all, 1000, 20, TRUE))
+	&& array_keys($deep_idx) === array_keys($deep_expect));
+db_delete('thread', array('fid'=>999999));
 db_delete('mythread', array('uid'=>1, 'tid'=>$t1));
 ck('mythread_create 跳过已存在查询', mythread_create(1, $t1, FALSE) !== FALSE && db_count('mythread', array('uid'=>1, 'tid'=>$t1)) === 1);
 $db->close();
