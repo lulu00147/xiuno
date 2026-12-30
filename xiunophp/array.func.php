@@ -48,16 +48,6 @@ function arrlist_values($arrlist, $key) {
 	return $return;
 }
 
-// 从一个二维数组中对某一列求和
-function arrlist_sum($arrlist, $key) {
-	if(!$arrlist) return 0;
-	$n = 0;
-	foreach($arrlist as $arr) {
-		$n += $arr[$key];
-	}
-	return $n;
-}
-
 // 将 key 更换为某一列的值
 function arrlist_change_key($arrlist, $key = '', $pre = '') {
 	$return = array();
