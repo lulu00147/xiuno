@@ -247,6 +247,103 @@ foreach(array(1, 20, 37) as $ps) {
 	}
 }
 
+// ----------------------------------------------------------> 多版块列表与置顶合并
+
+// 额外造两个版块的主题：lastpid 与原版块交错，覆盖 IN 条件、索引提示与全选去条件三条路径
+$GLOBALS['forumlist'][2] = array('fid'=>2, 'name'=>'f2', 'threads'=>100);
+$GLOBALS['forumlist'][3] = array('fid'=>3, 'name'=>'f3', 'threads'=>50);
+foreach(array(2=>100, 3=>50) as $fid=>$n) {
+	for($i = 1; $i <= $n; $i++) {
+		$tid = 500000 + $fid * 1000 + $i;
+		$lastpid = 30000 + $fid * 1000 + $i * 2;
+		$GLOBALS['db']->exec('INSERT INTO bbs_thread (tid, fid, uid, subject, create_date, last_date, firstpid, lastpid, posts) VALUES ('
+			.$tid.', '.$fid.', 1, \'X'.$i.'\', 1000, 2000, '.$tid.', '.$lastpid.', 0)');
+	}
+}
+
+function fzdb_fids_order(array $fids): array {
+	global $db;
+	$in = implode(',', array_map('intval', $fids));
+	$rows = $db->sql_find('SELECT tid FROM bbs_thread WHERE fid IN ('.$in.') ORDER BY lastpid DESC');
+	$out = array();
+	foreach($rows as $r) $out[] = (int)$r['tid'];
+	return $out;
+}
+
+function fzdb_fids_page(array $fids, int $page, int $pagesize, string $order = 'lastpid'): array {
+	$GLOBALS['fz_checked']++;
+	return thread_find_by_fids($fids, $page, $pagesize, $order, NULL, 'next');
+}
+
+foreach(array(array(1), array(2), array(1, 2), array(1, 2, 3)) as $fids) {
+	$full = fzdb_fids_order($fids);
+	foreach(array(1, 7, 20, 100) as $ps) {
+		$totalpage = (int)ceil(count($full) / $ps);
+		$pages = array(1, 2, $totalpage - 1, $totalpage, $totalpage + 1);
+		for($i = 0; $i < $iters; $i++) $pages[] = mt_rand(1, $totalpage + 2);
+		foreach($pages as $page) {
+			if($page < 1) continue;
+			$list = fzdb_fids_page($fids, $page, $ps);
+			$got = array_keys($list);
+			if($page > $totalpage) {
+				if($got) fz_bug('fids_page 数字页码', '越界页返回数据 fids='.implode(',', $fids).' page='.$page, $page);
+				continue;
+			}
+			$expect = array_slice($full, ($page - 1) * $ps, $ps);
+			if($got !== $expect) {
+				fz_bug('fids_page 数字页码', '页内容不符 fids='.implode(',', $fids).' page='.$page.' pagesize='.$ps, $page);
+				break;
+			}
+		}
+	}
+
+	// 游标翻页同样必须覆盖全量顺序且不重不漏
+	foreach(array(1, 7, 20) as $ps) {
+		$cursor = 0;
+		$joined = array();
+		$guard = 0;
+		while(TRUE) {
+			$guard++;
+			if($guard > 4000) { fz_bug('fids_cursor 前进', '翻页未收敛 fids='.implode(',', $fids), $ps); break; }
+			$GLOBALS['fz_checked']++;
+			$list = thread_find_by_fids($fids, 1, $ps + 1, 'lastpid', $cursor > 0 ? $cursor : NULL, 'next');
+			$more = count($list) > $ps;
+			$more AND $list = thread_cursor_trim($list, $ps, 'next');
+			list($prev, $next) = thread_cursor_page($list, 'lastpid', $cursor, 'next', $more);
+			foreach(array_keys($list) as $tid) $joined[] = (int)$tid;
+			if($cursor > 0 && $prev === 0) { fz_bug('fids_cursor 前进', '缺少上一页锚点 fids='.implode(',', $fids), $cursor); break; }
+			if($next === 0) break;
+			$cursor = $next;
+		}
+		if($joined !== $full) fz_bug('fids_cursor 前进', '游标覆盖与全量顺序不符 fids='.implode(',', $fids).' pagesize='.$ps, $ps);
+	}
+}
+
+// 置顶合并：第 1 页必须包含全部置顶，且其余条目与原列表一致
+$GLOBALS['db']->exec('INSERT INTO bbs_thread_top (tid, fid, top) VALUES (2, 1, 3)');
+$GLOBALS['db']->exec('UPDATE bbs_thread SET top=3 WHERE tid=2');
+$GLOBALS['db']->exec('INSERT INTO bbs_thread_top (tid, fid, top) VALUES (3, 1, 1)');
+$GLOBALS['db']->exec('UPDATE bbs_thread SET top=1 WHERE tid=3');
+thread_top_cache_delete();
+$plain = thread_find_by_fid(1, 1, 20, 'lastpid', FALSE);
+$merged = thread_find_by_fid(1, 1, 20, 'lastpid', TRUE);
+$plainKeys = array_keys($plain);
+$mergedKeys = array_keys($merged);
+$plainKeys = array_map('intval', $plainKeys);
+$mergedKeys = array_map('intval', $mergedKeys);
+if(!in_array(2, $mergedKeys, TRUE) || !in_array(3, $mergedKeys, TRUE)) {
+	fz_bug('top 合并', '第 1 页缺少置顶主题', 0);
+}
+$expectKeys = array_merge(array(2), array(3));
+foreach($plainKeys as $tid) {
+	if(!in_array($tid, $expectKeys, TRUE)) $expectKeys[] = $tid;
+}
+if($mergedKeys !== $expectKeys) fz_bug('top 合并', '置顶合并顺序或去重不正确', 0);
+$page2 = thread_find_by_fid(1, 2, 20, 'lastpid', TRUE);
+if(array_keys($page2) !== array_keys(thread_find_by_fid(1, 2, 20, 'lastpid', FALSE))) {
+	fz_bug('top 合并', '非首页仍合并置顶', 0);
+}
+
 // ----------------------------------------------------------> 回帖列表：游标前进/后退
 
 $fullpost = fzdb_post_order(1);

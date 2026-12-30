@@ -137,6 +137,7 @@ function fzm_runtime_expected(): array {
 	global $db, $time;
 	$today = strtotime('today', $time);
 	$r = array();
+	$r['users'] = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_user', array())['c'];
 	$r['threads'] = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_thread', array())['c'];
 	$r['posts'] = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_post WHERE isfirst=0', array())['c'];
 	$r['todaythreads'] = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_thread WHERE create_date>=?', array($today))['c'];
@@ -161,7 +162,8 @@ function fzm_check(): ?string {
 	}
 
 	// 用户：主题数与回帖数
-	foreach(array(1, 2, 3) as $uid) {
+	foreach($db->sql_find('SELECT uid FROM bbs_user') as $urow) {
+		$uid = (int)$urow['uid'];
 		$user = db_find_one('user', array('uid'=>$uid));
 		if(empty($user)) continue;
 		$tn = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_thread WHERE uid=?', array($uid))['c'];
@@ -376,6 +378,37 @@ for($it = 0; $it < $iters; $it++) {
 			break;
 		}
 	}
+}
+
+// 固定场景：删除用户必须级联清理其主题、回帖、附件，且不影响他人内容与计数
+// 用户必须走 user_create 建立（会同步 runtime.users；直接 SQL 插入会让删除时的扣减失真）
+user_create(array('gid'=>101, 'email'=>'u9@b.c', 'username'=>'u9', 'password'=>'x'));
+$duid = (int)$GLOBALS['db']->sql_find_one('SELECT uid FROM bbs_user WHERE username=?', array('u9'))['uid'];
+$_SESSION['tmp_files'] = array();
+$dp1 = 0;
+$dtid = thread_create(array('fid'=>1, 'uid'=>$duid, 'subject'=>'del-user', 'message'=>'m '.fzm_make_tmpfiles(1), 'time'=>$time, 'longip'=>0, 'doctype'=>0), $dp1);
+post_create(array('tid'=>$dtid, 'uid'=>$duid, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'r9', 'doctype'=>0), 1);
+post_create(array('tid'=>$dtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'r1', 'doctype'=>0), 1);
+$_SESSION['tmp_files'] = array();
+$kp1 = 0;
+$ktid = thread_create(array('fid'=>2, 'uid'=>1, 'subject'=>'keep', 'message'=>'k', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $kp1);
+post_create(array('tid'=>$ktid, 'uid'=>$duid, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'r9b', 'doctype'=>0), 2);
+$dattach = (int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_attach WHERE uid=?', array($duid))['c'];
+$GLOBALS['fz_checked']++;
+if($dtid === FALSE || $ktid === FALSE || $dattach < 1) {
+	fz_bug('user_delete 级联', '前置造数不足', $duid);
+} else {
+	user_delete($duid) === FALSE AND fz_bug('user_delete 级联', '删除用户返回失败', $duid);
+	$GLOBALS['fz_checked']++;
+	db_find_one('user', array('uid'=>$duid)) AND fz_bug('user_delete 级联', '用户行未删除', $duid);
+	db_find_one('thread', array('tid'=>$dtid)) AND fz_bug('user_delete 级联', '用户主题未删除', $duid);
+	if(!db_find_one('thread', array('tid'=>$ktid))) fz_bug('user_delete 级联', '他人主题被误删', $duid);
+	$left = (int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_post WHERE uid=?', array($duid))['c'];
+	$left !== 0 AND fz_bug('user_delete 级联', '用户回帖残留 '.$left, $duid);
+	$left = (int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_attach WHERE uid=?', array($duid))['c'];
+	$left !== 0 AND fz_bug('user_delete 级联', '用户附件残留 '.$left, $duid);
+	$why = fzm_check();
+	$why !== NULL AND fz_bug('user_delete 级联', '删除用户后不一致: '.$why, $duid);
 }
 
 $GLOBALS['db']->close();
