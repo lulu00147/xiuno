@@ -346,7 +346,8 @@ function humandate($timestamp, $lan = array()) {
 }
 
 function humannumber($num) {
-	$num > 100000 && $num = ceil($num / 10000).'万';
+	// 四舍五入到万：ceil 会让 100001 显示为 11万，在整万边界多进一位
+	$num > 100000 && $num = round($num / 10000).'万';
 	return $num;
 }
 
