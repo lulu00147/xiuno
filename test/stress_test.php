@@ -307,7 +307,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	$pdo->commit();
 
 	// 主题 + 首帖
-	$insPost = $pdo->prepare('INSERT INTO bbs_post (tid,pid,uid,isfirst,create_date,userip,images,files,doctype,quotepid,message,message_fmt) VALUES (?,?,?,?,?,?,0,0,0,0,?,?)');
+	$insPost = $pdo->prepare('INSERT INTO bbs_post (tid,pid,uid,isfirst,create_date,userip,images,files,doctype,quotepid,message) VALUES (?,?,?,?,?,?,0,0,0,0,?)');
 	$insThread = $pdo->prepare('INSERT INTO bbs_thread (fid,tid,top,uid,userip,subject,create_date,last_date,views,posts,images,files,mods,closed,firstpid,lastuid,lastpid) VALUES (?,?,0,?,?,?,?,?,?,0,0,0,0,0,?,0,?)');
 
 	$replies = new SplFixedArray($T + 1);
@@ -335,10 +335,9 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$date = stress_post_date($i, $N, $base, $span);
 		$subject = $words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].' '.$i;
 		$msg = stress_random_message($pools, $msgmin, $msgmax);
-		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
 		$views = mt_rand(0, 300);
-		$insPost->execute(array($i, $i, $uid, 1, $date, $ip, $msg, $fmt));
+		$insPost->execute(array($i, $i, $uid, 1, $date, $ip, $msg));
 		$insThread->execute(array($fid, $i, $uid, $ip, $subject, $date, $date, $views, $i, $i));
 		$thread_fid[$i] = $fid;
 		$fThreads[$fid]++;
@@ -358,9 +357,8 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$uid = mt_rand(1, 50) === 1 ? 0 : mt_rand(1, $U);
 		$date = stress_post_date($pid, $N, $base, $span);
 		$msg = stress_random_message($pools, $msgmin, $msgmax);
-		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
-		$insPost->execute(array($tid, $pid, $uid, 0, $date, $ip, $msg, $fmt));
+		$insPost->execute(array($tid, $pid, $uid, 0, $date, $ip, $msg));
 		$replies[$tid] = $replies[$tid] + 1;
 		$lastpid[$tid] = $pid;
 		$lastuid[$tid] = $uid;

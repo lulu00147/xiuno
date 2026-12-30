@@ -187,7 +187,7 @@ ck('编辑首帖保留当前版块选项', str_contains($postRoute, "\$forumlist
 	&& str_contains($postRoute, "\$newfid OR \$newfid = \$fid;"));
 ck('doctype 参数整数化并统一校验范围', substr_count($postRoute, 'post_message_check($message, $doctype);') === 2
 	&& str_contains(file_get_contents($root.'/route/thread.php'), 'post_message_check($message, $doctype);')
-	&& str_contains($postModel, "(\$doctype < 0 || \$doctype > 10)"));
+	&& str_contains($postModel, "(\$doctype < 0 || \$doctype > 1)"));
 ck('表格响应式包裹幂等', str_contains(file_get_contents($root.'/view/htm/thread.htm'), "jtable.parent().hasClass('table-responsive')"));
 ck('点击代理忽略空链接', str_contains(file_get_contents($root.'/view/js/bbs.js'), "if(!href || $(window).width() > 992) return;")
 	&& str_contains(file_get_contents($root.'/view/js/bbs.js'), 'if(href) window.open(href);'));
@@ -340,7 +340,8 @@ ck('文件控件重复选择复用隐藏域且不清空 name', str_contains($uiJ
 $pluginRoute = file_get_contents($root.'/admin/route/plugin.php');
 ck('插件状态变更校验安装状态', str_contains($pluginRoute, "plugin_already_installed") && substr_count($pluginRoute, "plugin_not_installed") === 3);
 $attachModel = file_get_contents($root.'/model/attach.func.php');
-ck('附件关联回写同时比较原文与格式化文本', str_contains($attachModel, '$message_old != $post[\'message\'] || $message_fmt_old != $post[\'message_fmt\']'));
+ck('附件关联回写只比较并更新原文', str_contains($attachModel, "\$message_old != \$post['message']") && !str_contains($attachModel, 'message_fmt'));
+ck('正文单存原文，读取时按 doctype 渲染', str_contains($postModel, 'function post_message_prepare(&$arr)') && str_contains($postModel, 'function post_message_render($message, $doctype, $gid)') && !str_contains($postModel, 'function post_message_fmt') && str_contains($postModel, "\$post['message_fmt'] = post_message_render(") && !str_contains(file_get_contents($root.'/install/install_sqlite.sql'), 'message_fmt'));
 ck('版块图标目录缺失时自动创建', str_contains($adminForumRoute, 'xn_mkdir_force($icondir)'));
 ck('版块图标上传控件不带 multiple', !str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'type="file" multiple'));
 

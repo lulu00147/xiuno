@@ -131,8 +131,7 @@ CREATE TABLE bbs_post (
   files INTEGER NOT NULL DEFAULT 0,
   doctype INTEGER NOT NULL DEFAULT 0,
   quotepid INTEGER NOT NULL DEFAULT 0,
-  message TEXT NOT NULL DEFAULT '',
-  message_fmt TEXT NOT NULL DEFAULT ''
+  message TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX bbs_post_tid_pid ON bbs_post(tid, pid);
 CREATE INDEX bbs_post_uid ON bbs_post(uid);

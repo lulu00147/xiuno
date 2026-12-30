@@ -56,7 +56,7 @@ if($action == 'create') {
 			'quotepid'=>$quotepid,
 			'message'=>$message,
 		);
-		$pid = post_create($post, $fid, $gid);
+		$pid = post_create($post, $fid);
 		empty($pid) AND message(-1, lang('create_post_failed'));
 		
 		$post = post_read($pid);
@@ -114,10 +114,6 @@ if($action == 'create') {
 		if($isfirst && !isset($forumlist_allowthread[$fid])) {
 			$forumlist_allowthread = array($fid => $forum) + $forumlist_allowthread;
 		}
-		
-		// 如果为数据库减肥，则 message 可能会被设置为空。
-		// if lost weight for the database, set the message field empty.
-		$post['message'] = $post['message'] !== '' ? $post['message'] : $post['message_fmt'];
 		
 		$attachlist = $imagelist = $filelist = array();
 		if($post['files']) {

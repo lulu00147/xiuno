@@ -6,11 +6,11 @@ $g_post_cache = array(); // 请求级缓存，见 post_read_cache()
 
 // ------------> 最原生的 CURD，无关联其他数据。
 
-// 只用传 message, message_fmt 自动生成
-function post__create($arr, $gid) {
+// 只用传 message，展示 HTML 在读取时生成
+function post__create($arr) {
 	// hook model_post__create_start.php
 	
-	post_message_fmt($arr, $gid);
+	post_message_prepare($arr);
 	
 	// hook model_post__create_insert_before.php
 	
@@ -72,19 +72,19 @@ function post_message_maxlen() {
 // 帖子正文与格式校验：空内容、doctype 范围、最大长度
 function post_message_check($message, $doctype) {
 	((string)$message === '') AND message('message', lang('please_input_message'));
-	($doctype < 0 || $doctype > 10) AND message(-1, lang('doc_type_not_supported'));
+	($doctype < 0 || $doctype > 1) AND message(-1, lang('doc_type_not_supported'));
 	xn_strlen((string)$message) > post_message_maxlen() AND message('message', lang('message_too_long'));
 }
 
 // 回帖
-function post_create($arr, $fid, $gid) {
+function post_create($arr, $fid) {
 	global $time;
 	
 	// hook model_post_create_start.php
 	
 	if(db_begin() === FALSE) return FALSE;
 	$snapshot = runtime_snapshot();
-	$pid = post__create($arr, $gid);
+	$pid = post__create($arr);
 	if(!$pid) return model_tx_rollback($snapshot);
 	
 	$tid = $arr['tid'];
@@ -129,15 +129,14 @@ function post_create($arr, $fid, $gid) {
 
 // 编辑回帖
 function post_update($pid, $arr) {
-	global $gid;
 
 	$post = post__read($pid);
 	if(empty($post)) return FALSE;
 	// hook model_post_update_start.php
 
-	// 未显式传入引用 pid 时沿用原值，编辑后仍生成引用块
+	// 未显式传入引用 pid 时沿用原值，读取展示时仍生成引用块
 	!isset($arr['quotepid']) AND $arr['quotepid'] = intval($post['quotepid'] ?? 0);
-	post_message_fmt($arr, $gid);
+	post_message_prepare($arr);
 	
 	// hook model_post_create_post__create_before.php
 	
@@ -386,6 +385,10 @@ function post_format(&$post) {
 	
 	// hook model_post_format_start.php
 	
+	// 正文按内容类型渲染为展示 HTML，引用块拼在正文前
+	$post['message_fmt'] = post_message_render($post['message'], $post['doctype'] ?? 0, $gid);
+	if(!empty($post['quotepid'])) $post['message_fmt'] = post_quote($post['quotepid']).$post['message_fmt'];
+	
 	$post['username'] = array_value($user, 'username');
 	$post['user_avatar_url'] = array_value($user, 'avatar_url');
 	$post['user'] = $user ? $user : user_guest();
@@ -412,32 +415,19 @@ function post_format(&$post) {
 
 }
 
-// 写入时格式化
-function post_message_fmt(&$arr, $gid) {
-	
-	// hook post_message_fmt_start.php
-
-	// 超长内容截取
+// 写入前处理正文：超长截取，只存原文
+function post_message_prepare(&$arr) {
 	$arr['message'] = xn_substr($arr['message'], 0, post_message_maxlen());
-	$doctype = intval($arr['doctype'] ?? 0);
-	
-	// 格式转换: 类型，0: html, 1: txt; 2: markdown; 3: ubb
-	// 入库的时候进行转换，编辑的时候，自行调取 message, 或者 message_fmt
-	if($doctype == 0) {
-		$arr['message_fmt'] = $gid == 1 ? $arr['message'] : xn_html_safe($arr['message']);
-	} elseif($doctype == 1) {
-		$arr['message_fmt'] = xn_txt_to_html($arr['message']);
-	} else {
-		$arr['message_fmt'] = htmlspecialchars($arr['message'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-	}
-	
-	// hook post_message_fmt_end.php
-	
-	// 对引用进行处理
-	!empty($arr['quotepid']) && $arr['quotepid'] > 0 && $arr['message_fmt'] = post_quote($arr['quotepid']).$arr['message_fmt'];
 }
 
-// 获取内容的简介 0: html, 1: txt; 2: markdown; 3: ubb
+// 读取时按内容类型渲染：0 为 HTML（管理员原样，其余过滤），1 为纯文本
+function post_message_render($message, $doctype, $gid) {
+	$message = (string)$message;
+	if(intval($doctype) === 0) return $gid == 1 ? $message : xn_html_safe($message);
+	return xn_txt_to_html($message);
+}
+
+// 获取内容的纯文本简介
 function post_brief($s, $len = 100) {
 	// hook post_brief_start.php
 	$s = strip_tags($s);

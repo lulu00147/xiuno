@@ -265,7 +265,6 @@ function attach_assoc_post($pid) {
 	
 	$tid = $post['tid'];
 	$message_old = $post['message'];
-	$message_fmt_old = $post['message_fmt'];
 	is_array($tmp_files) OR $tmp_files = array();
 	$attach_dir_save_rule = array_value($conf, 'attach_dir_save_rule', 'Ymd');
 	$day = date($attach_dir_save_rule, $time);
@@ -326,7 +325,6 @@ function attach_assoc_post($pid) {
 			break;
 		}
 		$post['message'] = str_replace($fileurl, $desturl, $post['message']);
-		$post['message_fmt'] = str_replace($fileurl, $desturl, $post['message_fmt']);
 		$unlink_paths[] = $src;
 	}
 	
@@ -339,10 +337,7 @@ function attach_assoc_post($pid) {
 		$stat = array('images'=>count($imagelist), 'files'=>count($filelist));
 		if($post['isfirst'] && thread__update($tid, $stat) === FALSE) $ok = FALSE;
 		if($ok) {
-			if($message_old != $post['message'] || $message_fmt_old != $post['message_fmt']) {
-				$stat['message'] = $post['message'];
-				$stat['message_fmt'] = $post['message_fmt'];
-			}
+			if($message_old != $post['message']) $stat['message'] = $post['message'];
 			if(post__update($pid, $stat) === FALSE) $ok = FALSE;
 		}
 	}

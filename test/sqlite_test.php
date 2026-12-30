@@ -385,12 +385,17 @@ sess_new('sid_ok_test');
 ck('sess_new 成功记录会话', ($g_session['sid'] ?? '') === 'sid_ok_test' && (int)db_count('session', array('sid'=>'sid_ok_test')) === 1);
 
 $qtid = db_insert('thread', array('fid'=>1, 'uid'=>1, 'subject'=>'quote-test', 'create_date'=>$_SERVER['time'], 'last_date'=>$_SERVER['time']));
-$qpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>1, 'create_date'=>$_SERVER['time'], 'message'=>'quoted body', 'message_fmt'=>'quoted body', 'files'=>0, 'images'=>0));
-$rpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'quotepid'=>$qpid, 'message'=>'reply', 'message_fmt'=>'', 'files'=>0, 'images'=>0));
+$qpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>1, 'create_date'=>$_SERVER['time'], 'message'=>'quoted body', 'files'=>0, 'images'=>0));
+$rpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'quotepid'=>$qpid, 'message'=>'reply', 'files'=>0, 'images'=>0));
 $gid = 1;
 $qup = post_update($rpid, array('doctype'=>0, 'message'=>'reply-new'));
-$qrow = db_find_one('post', array('pid'=>$rpid));
-ck('编辑回复保留引用并重建引用块', $qup !== FALSE && str_contains($qrow['message_fmt'], '<blockquote') && str_contains($qrow['message_fmt'], 'reply-new') && (int)$qrow['quotepid'] === $qpid);
+$qraw = db_find_one('post', array('pid'=>$rpid));
+$qrow = post_read($rpid);
+ck('数据库只存正文原文', $qraw['message'] === 'reply-new' && !array_key_exists('message_fmt', $qraw));
+ck('编辑回复保留引用并读取时重建引用块', $qup !== FALSE && str_contains($qrow['message_fmt'], '<blockquote') && str_contains($qrow['message_fmt'], 'reply-new') && (int)$qrow['quotepid'] === $qpid);
+$txtpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'doctype'=>1, 'message'=>"line1\nline2", 'files'=>0, 'images'=>0));
+$txtrow = post_read($txtpid);
+ck('读取时按 doctype 渲染纯文本正文', $txtrow['message_fmt'] === 'line1<br>line2' && $txtrow['message'] === "line1\nline2");
 $gid = 0;
 
 // 帖子列表附件批量预取（一次 SELECT 覆盖多楼附件，消除 N+1）
@@ -409,7 +414,7 @@ ck('帖子列表附件批量预取避免逐楼查询', count($prefetch_sqls) ===
 $rev_tid = 424243;
 db_begin();
 for($ri = 0; $ri < 210; $ri++) {
-	db_insert('post', array('tid'=>$rev_tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'r'.$ri, 'message_fmt'=>'r'.$ri, 'files'=>0, 'images'=>0));
+	db_insert('post', array('tid'=>$rev_tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'r'.$ri, 'files'=>0, 'images'=>0));
 }
 db_commit();
 $rev_list = post_find_by_tid($rev_tid, 103, 2, 210);

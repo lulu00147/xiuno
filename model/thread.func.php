@@ -49,7 +49,6 @@ function thread__find($cond = array(), $orderby = array(), $page = 1, $pagesize 
 }
 
 function thread_create($arr, &$pid) {
-	global $gid;
 	$fid = $arr['fid'];
 	$uid = $arr['uid'];
 	$subject = $arr['subject'];
@@ -73,7 +72,7 @@ function thread_create($arr, &$pid) {
 	
 	if(db_begin() === FALSE) return FALSE;
 	$snapshot = runtime_snapshot();
-	$pid = post__create($post, $gid);
+	$pid = post__create($post);
 	if(!$pid) return model_tx_rollback($snapshot);
 	
 	// 创建主题

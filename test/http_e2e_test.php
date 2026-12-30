@@ -206,9 +206,9 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array
 $j = json_decode($body, TRUE);
 ck('带 CSRF 发主题成功', is_array($j) && ($j['code'] ?? '') === '0');
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
-$thread = $pdo->query('SELECT t.*, p.message, p.message_fmt FROM bbs_thread t JOIN bbs_post p ON p.pid=t.firstpid WHERE t.tid=1')->fetch();
+$thread = $pdo->query('SELECT t.*, p.message FROM bbs_thread t JOIN bbs_post p ON p.pid=t.firstpid WHERE t.tid=1')->fetch();
 ck('主题标题按原始值入库', !empty($thread) && $thread['subject'] === '<b>XSS?</b>');
-ck('正文 HTML 过滤掉 script', !empty($thread) && !str_contains($thread['message_fmt'], '<script'));
+ck('正文只存原文，HTML 过滤在读取时进行', !empty($thread) && str_contains($thread['message'], '<script>alert(1)</script>') && !array_key_exists('message_fmt', $thread));
 $pdo = NULL;
 list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 ck('主题页输出转义不出现原始标签', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;') && !str_contains($body, '<b>XSS?</b>'));
@@ -341,8 +341,8 @@ ck('版块纯游标下一页返回剩余主题', $code === 200 && str_contains($
 
 // 8. 主题回帖纯游标分页：楼层号随 page 参数递增，◀ ▶ 往返无数字页码
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
-$ins = $pdo->prepare('INSERT INTO bbs_post (tid, uid, isfirst, create_date, message, message_fmt, files, images, doctype, quotepid) VALUES (1, 1, 0, ?, ?, ?, 0, 0, 0, 0)');
-for($i = 0; $i < 103; $i++) $ins->execute(array(time(), 'post-marker-'.$i, '<p>post-marker-'.$i.'</p>'));
+$ins = $pdo->prepare('INSERT INTO bbs_post (tid, uid, isfirst, create_date, message, files, images, doctype, quotepid) VALUES (1, 1, 0, ?, ?, 0, 0, 0, 0)');
+for($i = 0; $i < 103; $i++) $ins->execute(array(time(), 'post-marker-'.$i));
 $pdo->exec('UPDATE bbs_thread SET posts = posts + 103 WHERE tid=1');
 $pdo = NULL;
 list($code, $th1) = e2e_req('GET', $base.'/index.php?thread-1.htm');

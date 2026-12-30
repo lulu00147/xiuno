@@ -39,9 +39,10 @@ while($processed < $limit) {
 		$attach_url = $conf['upload_url']."attach/$day/";
 		if(!xn_mkdir_force($attach_dir)) continue;
 
-		$s = $post['message_fmt'];
 		$raw = $post['message'];
-		preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $s, $m);
+		$m = array(1 => array());
+		// 仅 HTML 正文含可本地化的 <img> 标签，纯文本正文不参与
+		intval($post['doctype']) === 0 AND preg_match_all('#<img[^>]+src="(https?://[^"]+)"#i', $raw, $m);
 		$n = 0;
 		$done = array();
 		foreach($m[1] as $url) {
@@ -76,14 +77,13 @@ while($processed < $limit) {
 				xn_unlink($attach_dir.$filename);
 				continue;
 			}
-			$s = str_replace($url, $attach_url.$filename, $s);
 			$raw = str_replace($url, $attach_url.$filename, $raw);
 			$done[$url] = TRUE;
 			$n++;
 		}
 
 		if($n > 0) {
-			$update = array('message'=>$raw, 'message_fmt'=>$s, 'images'=>$post['images'] + $n);
+			$update = array('message'=>$raw, 'images'=>$post['images'] + $n);
 			post__update($pid, $update);
 			$post['isfirst'] AND thread__update($post['tid'], array('images'=>$post['images'] + $n));
 		}

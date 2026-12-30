@@ -39,7 +39,7 @@ if(($argv[1] ?? '') === '--worker') {
 	$groups = (int)($argv[5] ?? 300);
 	$pdo = open_db($dbfile, $sync);
 	$st1 = $pdo->prepare('UPDATE bbs_thread SET views=views+1 WHERE tid=?');
-	$st2 = $pdo->prepare('INSERT INTO bbs_post(tid,uid,message,message_fmt,create_date,isfirst,userip,doctype) VALUES(?,?,?,?,?,?,?,?)');
+	$st2 = $pdo->prepare('INSERT INTO bbs_post(tid,uid,message,create_date,isfirst,userip,doctype) VALUES(?,?,?,?,?,?,?)');
 	$st3 = $pdo->prepare('UPDATE bbs_thread SET posts=posts+1,lastpid=lastpid+1,last_date=? WHERE tid=?');
 	$st4 = $pdo->prepare('UPDATE bbs_user SET posts=posts+1 WHERE uid=?');
 	$st5 = $pdo->prepare('REPLACE INTO bbs_cache(k,v,expiry) VALUES(?,?,?)');
@@ -50,7 +50,7 @@ if(($argv[1] ?? '') === '--worker') {
 		try {
 			if($tx) $pdo->exec('BEGIN IMMEDIATE');
 			$st1->execute(array($tid));
-			$st2->execute(array($tid, 7, 'reply '.$wid.'-'.$i, '<p>reply</p>', time(), 0, 123, 0));
+			$st2->execute(array($tid, 7, 'reply '.$wid.'-'.$i, time(), 0, 123, 0));
 			$st3->execute(array(time(), $tid));
 			$st4->execute(array(7));
 			$st5->execute(array('runtime', '{"users":1}', 0));
@@ -80,7 +80,7 @@ $pdo->exec('CREATE INDEX bbs_thread_fid_lastpid ON bbs_thread(fid, lastpid)');
 $pdo->exec('CREATE INDEX bbs_thread_lastpid ON bbs_thread(lastpid)');
 $pdo->exec('CREATE TABLE bbs_post (
 	pid INTEGER PRIMARY KEY AUTOINCREMENT, tid INTEGER NOT NULL DEFAULT 0, uid INTEGER NOT NULL DEFAULT 0,
-	message TEXT NOT NULL DEFAULT \'\', message_fmt TEXT NOT NULL DEFAULT \'\', create_date INTEGER NOT NULL DEFAULT 0,
+	message TEXT NOT NULL DEFAULT \'\', create_date INTEGER NOT NULL DEFAULT 0,
 	isfirst INTEGER NOT NULL DEFAULT 0, userip INTEGER NOT NULL DEFAULT 0, doctype INTEGER NOT NULL DEFAULT 0)');
 $pdo->exec('CREATE INDEX bbs_post_tid_pid ON bbs_post(tid, pid)');
 $pdo->exec('CREATE TABLE bbs_user (uid INTEGER PRIMARY KEY AUTOINCREMENT, posts INTEGER NOT NULL DEFAULT 0)');
@@ -109,7 +109,7 @@ function bench(string $name, int $n, callable $fn): void {
 
 if($mode === 'all' || $mode === 'single') {
 	$st1 = $pdo->prepare('UPDATE bbs_thread SET views=views+1 WHERE tid=?');
-	$st2 = $pdo->prepare('INSERT INTO bbs_post(tid,uid,message,message_fmt,create_date,isfirst,userip,doctype) VALUES(?,?,?,?,?,?,?,?)');
+	$st2 = $pdo->prepare('INSERT INTO bbs_post(tid,uid,message,create_date,isfirst,userip,doctype) VALUES(?,?,?,?,?,?,?)');
 	$st3 = $pdo->prepare('UPDATE bbs_thread SET posts=posts+1,lastpid=lastpid+1,last_date=? WHERE tid=?');
 	$st4 = $pdo->prepare('UPDATE bbs_user SET posts=posts+1 WHERE uid=?');
 	$st5 = $pdo->prepare('REPLACE INTO bbs_cache(k,v,expiry) VALUES(?,?,?)');
@@ -123,7 +123,7 @@ if($mode === 'all' || $mode === 'single') {
 	for($i = 0; $i < $N; $i++) {
 		$tid = $i + 1;
 		$st1->execute(array($tid));
-		$st2->execute(array($tid, 7, 'reply '.$i, '<p>reply</p>', time(), 0, 123, 0));
+		$st2->execute(array($tid, 7, 'reply '.$i, time(), 0, 123, 0));
 		$st3->execute(array(time(), $tid));
 		$st4->execute(array(7));
 		$st5->execute(array('runtime', '{"users":1}', 0));
@@ -135,7 +135,7 @@ if($mode === 'all' || $mode === 'single') {
 		$tid = $i + 1;
 		$pdo->exec('BEGIN IMMEDIATE');
 		$st1->execute(array($tid));
-		$st2->execute(array($tid, 7, 'reply '.$i, '<p>reply</p>', time(), 0, 123, 0));
+		$st2->execute(array($tid, 7, 'reply '.$i, time(), 0, 123, 0));
 		$st3->execute(array(time(), $tid));
 		$st4->execute(array(7));
 		$st5->execute(array('runtime', '{"users":1}', 0));
