@@ -3,6 +3,7 @@
 // hook model_post_start.php
 
 $g_post_cache = array(); // 请求级缓存，见 post_read_cache()
+$g_post_raw_cache = array(); // 请求级原始帖缓存，引用块渲染用，见 post_raw_prefetch()
 
 // ------------> 最原生的 CURD，无关联其他数据。
 
@@ -20,10 +21,10 @@ function post__create($arr) {
 }
 
 function post__update($pid, $arr) {
-	global $g_post_cache;
+	global $g_post_cache, $g_post_raw_cache;
 	// hook model_post__update_start.php
 	$r = db_update('post', array('pid'=>$pid), $arr);
-	unset($g_post_cache[$pid]);
+	unset($g_post_cache[$pid], $g_post_raw_cache[$pid]);
 	// hook model_post__update_end.php
 	return $r;
 }
@@ -36,10 +37,10 @@ function post__read($pid) {
 }
 
 function post__delete($pid) {
-	global $g_post_cache;
+	global $g_post_cache, $g_post_raw_cache;
 	// hook model_post__delete_start.php
 	$r = db_delete('post', array('pid'=>$pid));
-	unset($g_post_cache[$pid]);
+	unset($g_post_cache[$pid], $g_post_raw_cache[$pid]);
 	// hook model_post__delete_end.php
 	return $r;
 }
@@ -167,6 +168,28 @@ function post_read_cache($pid) {
 	return $g_post_cache[$pid];
 }
 
+// 批量预取原始帖供引用块渲染，避免列表逐条查询；不存在的 pid 记 NULL 防止重复回查
+function post_raw_prefetch($pids) {
+	global $g_post_raw_cache;
+	$need = array();
+	foreach($pids as $pid) {
+		$pid = intval($pid);
+		if($pid > 0 && !array_key_exists($pid, $g_post_raw_cache)) $need[$pid] = $pid;
+	}
+	foreach(array_chunk($need, 500) as $chunk) {
+		$list = db_find('post', array('pid'=>$chunk), array(), 1, count($chunk), 'pid');
+		foreach($chunk as $pid) $g_post_raw_cache[$pid] = is_array($list) ? ($list[$pid] ?? NULL) : NULL;
+	}
+}
+
+// 引用渲染读取原始帖：优先命中请求级缓存
+function post_raw_read($pid) {
+	global $g_post_raw_cache;
+	$pid = intval($pid);
+	if(!array_key_exists($pid, $g_post_raw_cache)) $g_post_raw_cache[$pid] = post__read($pid);
+	return $g_post_raw_cache[$pid];
+}
+
 // $tid 用来清理缓存
 function post_delete($pid) {
 	$post = post_read_cache($pid);
@@ -248,26 +271,6 @@ function post_delete_by_uid($uid) {
 	return $r;
 }
 
-function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0) {
-	// hook model_post_find_by_tid_start.php
-	
-	// 传入总楼层数时，后半段深页从末尾反向查询并反转，避免大 OFFSET 线性扫描
-	$qs = $total > 0 ? xn_page_bounds($total, $page, $pagesize) : NULL;
-	if($total > 0 && $qs === NULL) return array();
-	if($qs && $qs['reverse']) {
-		// xn_page_bounds 给出的是反转方向的升序区间：升序取回后翻转为倒序展示
-		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), 1, $qs['limit'], $qs['offset']);
-		$postlist AND $postlist = array_reverse($postlist, TRUE);
-	} else {
-		$postlist = post__find(array('tid'=>$tid), array('pid'=>1), $page, $pagesize);
-	}
-	
-	$postlist AND post_format_page($postlist, $page, $pagesize);
-	
-	// hook model_post_find_by_tid_end.php
-	return $postlist;
-}
-
 // 纯游标回帖分页：$cursor 为边界 pid，$dir=next 取更新回帖、prev 取更早回帖；多取一条判定方向边界后裁剪
 // 返回 array($postlist, $has_more)，列表始终按 pid 升序排列并按 $page 计算楼层号
 // $extra_uids 用于把主题作者等一并纳入用户批量预取，避免额外查询
@@ -302,9 +305,19 @@ function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array()) {
 	if(empty($postlist)) return;
 	$uids = $extra_uids;
 	$filepids = array();
+	$quotepids = array();
 	foreach($postlist as $post) {
 		$uids[] = $post['uid'];
 		$post['files'] > 0 AND $filepids[] = $post['pid'];
+		!empty($post['quotepid']) AND $quotepids[] = $post['quotepid'];
+	}
+	if($quotepids) {
+		// 被引用帖与其作者一并批量预取，避免逐楼引用各查一次
+		post_raw_prefetch($quotepids);
+		foreach($quotepids as $qpid) {
+			$quotepost = post_raw_read($qpid);
+			$quotepost AND $uids[] = $quotepost['uid'];
+		}
 	}
 	user_read_cache_multi($uids);
 	// 带附件的楼层一次性批量预取，避免 post_format 内逐楼查附件
@@ -440,7 +453,7 @@ function post_brief($s, $len = 100) {
 
 // 对内容进行引用
 function post_quote($quotepid) {
-	$quotepost = post__read($quotepid);
+	$quotepost = post_raw_read($quotepid);
 	if(empty($quotepost)) return '';
 	$uid = $quotepost['uid'];
 	$s = $quotepost['message'];

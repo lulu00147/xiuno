@@ -205,11 +205,15 @@ function xn_substr($s, $start, $len) {
 
 // txt 转换到 html
 function xn_txt_to_html($s) {
-	$s = htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-	$s = str_replace(" ", '&nbsp;', $s);
-	$s = str_replace("\t", ' &nbsp; &nbsp; &nbsp; &nbsp;', $s);
-	$s = str_replace("\r\n", "\n", $s);
-	$s = str_replace("\n", '<br>', $s);
+	$s = (string)$s;
+	// 无待转义字符且为合法 UTF-8 时跳过 htmlspecialchars；空格/制表/换行按需替换
+	if(strpbrk($s, "&<>\"'") !== FALSE || !mb_check_encoding($s, 'UTF-8')) {
+		$s = htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+	str_contains($s, ' ') AND $s = str_replace(' ', '&nbsp;', $s);
+	str_contains($s, "\t") AND $s = str_replace("\t", ' &nbsp; &nbsp; &nbsp; &nbsp;', $s);
+	str_contains($s, "\r") AND $s = str_replace("\r\n", "\n", $s);
+	str_contains($s, "\n") AND $s = str_replace("\n", '<br>', $s);
 	return $s;
 }
 

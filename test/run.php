@@ -16,7 +16,7 @@ $ext = dirname($php).DIRECTORY_SEPARATOR.'ext';
 
 // -n 忽略系统 ini，仅加载项目所需扩展 + 最高错误级别（按平台拼接扩展文件名）
 $is_win = PHP_OS_FAMILY === 'Windows';
-$exts = array('pdo_sqlite', 'curl', 'openssl', 'mbstring', 'gd', 'fileinfo', 'zip', 'sodium');
+$exts = array('pdo_sqlite', 'curl', 'openssl', 'mbstring', 'gd', 'fileinfo', 'sodium');
 $opts = array('-n', '-d', 'extension_dir='.$ext);
 foreach($exts as $name) {
 	$file = $is_win ? 'php_'.$name.'.dll' : $name.'.so';

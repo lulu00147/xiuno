@@ -1,42 +1,16 @@
 <?php
 
-// 官方写法收敛测试：zip/encrypt/http 去掉低版本降级分支后行为不变
+// 官方写法收敛测试：encrypt/http/HTML 过滤等去掉低版本与死代码后行为不变
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
-// ---- ZipArchive 往返 ----
-// 先加载提供 xn_unlink 的工具库（xn_zip 依赖它），避免重复声明
+$tmp = sys_get_temp_dir().'/xiuno_compat_'.getmypid().'/';
+is_dir($tmp) || mkdir($tmp, 0777, TRUE);
+
+// 加载待测 xiunophp 工具函数
 include $root.'/xiunophp/array.func.php';
 include $root.'/xiunophp/misc.func.php';
 include $root.'/xiunophp/file.func.php';
-include $root.'/xiunophp/xn_zip.func.php';
-
-$tmp = sys_get_temp_dir().'/xiuno_zip_'.getmypid().'/';
-is_dir($tmp.'src/sub') || mkdir($tmp.'src/sub', 0777, TRUE);
-is_dir($tmp.'dest') || mkdir($tmp.'dest', 0777, TRUE);
-file_put_contents($tmp.'src/a.txt', 'hello');
-file_put_contents($tmp.'src/sub/b.txt', 'world');
-ck('xn_zip 返回成功标记', xn_zip($tmp.'out.zip', $tmp.'src') === TRUE && is_file($tmp.'out.zip'));
-xn_unzip($tmp.'out.zip', $tmp.'dest');
-ck('xn_unzip 还原文件', is_file($tmp.'dest/src/a.txt') && file_get_contents($tmp.'dest/src/a.txt') === 'hello');
-ck('xn_unzip 还原子目录', is_file($tmp.'dest/src/sub/b.txt') && file_get_contents($tmp.'dest/src/sub/b.txt') === 'world');
-
-// 解压目标不带尾斜杠时，同样应去掉多余的单层包裹
-is_dir($tmp.'flat') || mkdir($tmp.'flat', 0777, TRUE);
-$z = new ZipArchive();
-$z->open($tmp.'wrap.zip', ZipArchive::CREATE);
-$z->addFromString('flat/a.txt', 'wrapped');
-$z->close();
-ck('xn_unzip 无尾斜杠仍去单层包裹', xn_unzip($tmp.'wrap.zip', $tmp.'flat') === TRUE
-	&& is_file($tmp.'flat/a.txt') && file_get_contents($tmp.'flat/a.txt') === 'wrapped');
-ck('xn_unzip 去包裹后无临时目录残留', !file_exists($tmp.'flat__xn__tmp__dir__'));
-$z = new ZipArchive();
-$z->open($tmp.'multi.zip', ZipArchive::CREATE);
-$z->addFromString('extra/a.txt', 'nested');
-$z->addFromString('other.txt', 'other');
-$z->close();
-ck('xn_unzip 顶层多条目时不展平', xn_unzip($tmp.'multi.zip', $tmp.'extra') === TRUE
-	&& is_file($tmp.'extra/extra/a.txt') && is_file($tmp.'extra/other.txt') && !is_file($tmp.'extra/a.txt'));
 
 // ---- AES-256-GCM 加解密往返 ----
 include $root.'/xiunophp/xn_encrypt.func.php';
@@ -56,7 +30,7 @@ ck('random_int 可用', is_int(random_int(1, 10)));
 
 // ---- 已删除的低版本兼容文件不再存在 ----
 ck('MySQL 驱动与安装脚本已删除', !is_file($root.'/xiunophp/db_pdo_mysql.class.php') && !is_file($root.'/install/install.sql'));
-ck('xn_zip_old 降级实现已删除', !is_file($root.'/xiunophp/xn_zip_old.func.php'));
+ck('未使用的 zip 工具及旧降级实现已删除', !is_file($root.'/xiunophp/xn_zip.func.php') && !is_file($root.'/xiunophp/xn_zip_old.func.php'));
 ck('md5.js 死文件已删除', !is_file($root.'/view/js/md5.js'));
 ck('未引用静态资源已删除', !is_file($root.'/view/js/upload.js') && !is_file($root.'/view/js/bootstrap-plugin.js')
 	&& !is_file($root.'/view/js/jquery.qrcode.min.js') && !is_file($root.'/view/img/water-small-xiuno.png'));
@@ -69,8 +43,6 @@ ck('第三方前端库与字体已移除', !is_file($root.'/view/js/jquery.min.j
 // ---- 残留降支检查（源码级）----
 $encSrc = file_get_contents($root.'/xiunophp/xn_encrypt.func.php');
 ck('encrypt 使用官方 AES-GCM 且无公司私有扩展探测', str_contains($encSrc, 'aes-256-gcm') && !str_contains($encSrc, "function_exists('xiuno_"));
-$zipSrc = file_get_contents($root.'/xiunophp/xn_zip.func.php');
-ck('zip 无 ZipArchive 降级', !str_contains($zipSrc, 'class_exists'));
 $miscSrc = file_get_contents($root.'/xiunophp/misc.func.php');
 ck('http 无 curl 降级分支', !str_contains($miscSrc, "function_exists('curl_"));
 ck('custom_* 动态覆盖已移除', !str_contains($miscSrc, "function_exists('custom_"));
@@ -203,7 +175,7 @@ $threadModel = file_get_contents($root.'/model/thread.func.php');
 $postModel = file_get_contents($root.'/model/post.func.php');
 $userModel = file_get_contents($root.'/model/user.func.php');
 ck('写操作即时失效请求级缓存', substr_count($threadModel, 'unset($g_thread_cache[$tid])') >= 2
-	&& substr_count($postModel, 'unset($g_post_cache[$pid])') >= 2
+	&& substr_count($postModel, 'unset($g_post_cache[$pid], $g_post_raw_cache[$pid])') >= 2
 	&& substr_count($userModel, 'unset($g_static_users[$uid])') >= 2);
 ck('插件校验先于加锁', strpos($pluginRoute, 'plugin_action_check($dir') < strpos($pluginRoute, 'plugin_lock_start();'));
 
@@ -846,11 +818,15 @@ ck('主题列表改纯游标分页，多取一条判定边界', str_contains($pa
 	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url('));
 ck('回帖列表改纯游标分页并保留楼层号参数', str_contains($postModelCursor, 'function post_find_page($tid, $pagesize, $cursor = 0, $dir = \'next\', $page = 1, $extra_uids = array())')
 	&& str_contains($postModelCursor, 'function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array())')
-	&& str_contains($postModelCursor, 'function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0)')
+	&& !str_contains($postModelCursor, 'function post_find_by_tid(')
 	&& str_contains($threadRouteCursor, 'list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page, array($thread[\'uid\'], $thread[\'lastuid\']));')
 	&& str_contains($threadRouteCursor, "'page'=>max(1, \$page - 1)")
 	&& str_contains($threadRouteCursor, "'page'=>\$page + 1")
 	&& !str_contains($threadRouteCursor, 'pagination(url("thread-'));
+ck('引用块渲染批量预取被引用帖', str_contains($postModelCursor, 'function post_raw_prefetch($pids)')
+	&& str_contains($postModelCursor, 'function post_raw_read($pid)')
+	&& str_contains($postModelCursor, 'post_raw_prefetch($quotepids);')
+	&& str_contains($postModelCursor, "post_quote(\$post['quotepid'])"));
 ck('主题页作者并入回帖用户批量预取', str_contains($threadModelPerf, 'function thread_read_cache_raw($tid)')
 	&& str_contains($threadModelPerf, 'function thread_format_cache(&$thread)')
 	&& str_contains($threadRouteCursor, '$thread = thread_read_cache_raw($tid);')

@@ -396,6 +396,10 @@ ck('编辑回复保留引用并读取时重建引用块', $qup !== FALSE && str_
 $txtpid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'doctype'=>1, 'message'=>"line1\nline2", 'files'=>0, 'images'=>0));
 $txtrow = post_read($txtpid);
 ck('读取时按 doctype 渲染纯文本正文', $txtrow['message_fmt'] === 'line1<br>line2' && $txtrow['message'] === "line1\nline2");
+ck('xn_txt_to_html 快速路径与转义结果一致', xn_txt_to_html("a b") === 'a&nbsp;b'
+	&& xn_txt_to_html("a\tb") === 'a &nbsp; &nbsp; &nbsp; &nbsp;b'
+	&& xn_txt_to_html("a\r\nb") === 'a<br>b'
+	&& xn_txt_to_html('a & <b>') === 'a&nbsp;&amp;&nbsp;&lt;b&gt;');
 $gid = 0;
 
 // 帖子列表附件批量预取（一次 SELECT 覆盖多楼附件，消除 N+1）
@@ -404,23 +408,35 @@ db_insert('attach', array('tid'=>$qtid, 'pid'=>$qpid, 'uid'=>1, 'isimage'=>0, 'f
 db_insert('attach', array('tid'=>$qtid, 'pid'=>$rpid, 'uid'=>1, 'isimage'=>1, 'filename'=>'prefetch-b.png', 'filesize'=>10));
 attach_cache_clear();
 $db->sqls = array();
-$prefetch_list = post_find_by_tid($qtid, 1, 10);
+list($prefetch_list) = post_find_page($qtid, 10, 0, 'next', 1);
 $prefetch_sqls = array_filter($db->sqls, function($s) { return str_contains($s, '`bbs_attach`'); });
 ck('帖子列表附件批量预取避免逐楼查询', count($prefetch_sqls) === 1
 	&& !empty($prefetch_list[$qpid]['filelist'][0]) && $prefetch_list[$qpid]['filelist'][0]['filename'] === 'prefetch-a.zip'
 	&& empty($prefetch_list[$rpid]['filelist']) && !empty($GLOBALS['g_static_attach_by_pid'][$rpid][1]));
 
-// 回帖列表深页反向查询：210 楼、每页 2 楼，第 103 页（页序倒推 2 条）
+// 引用帖批量预取：多楼引用不同帖子时合并为一次查询，并在被引用帖更新后失效
+$q2pid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'quoted body 2', 'files'=>0, 'images'=>0));
+$r2pid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'quotepid'=>$q2pid, 'message'=>'reply 2', 'files'=>0, 'images'=>0));
+$GLOBALS['g_post_raw_cache'] = array();
+$GLOBALS['g_post_cache'] = array();
+$GLOBALS['g_static_users'] = array();
+$db->sqls = array();
+list($qpage) = post_find_page($qtid, 10, 0, 'next', 1);
+$quote_sqls = array_filter($db->sqls, function($s) { return str_contains($s, '`bbs_post`') && str_contains($s, '`pid` IN'); });
+ck('引用帖批量预取并渲染引用块', count($quote_sqls) === 1
+	&& str_contains($qpage[$rpid]['message_fmt'], '<blockquote') && str_contains($qpage[$rpid]['message_fmt'], 'quoted body')
+	&& str_contains($qpage[$r2pid]['message_fmt'], '<blockquote') && str_contains($qpage[$r2pid]['message_fmt'], 'quoted body 2'));
+$qup2 = post_update($q2pid, array('doctype'=>0, 'message'=>'quoted body 2 new'));
+list($qpage2) = post_find_page($qtid, 10, 0, 'next', 1);
+ck('被引用帖更新后引用块重新渲染', $qup2 !== FALSE && str_contains($qpage2[$r2pid]['message_fmt'], 'quoted body 2 new'));
+
+// 回帖列表游标分页：210 楼用于后续游标与深页测试
 $rev_tid = 424243;
 db_begin();
 for($ri = 0; $ri < 210; $ri++) {
 	db_insert('post', array('tid'=>$rev_tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'r'.$ri, 'files'=>0, 'images'=>0));
 }
 db_commit();
-$rev_list = post_find_by_tid($rev_tid, 103, 2, 210);
-$rev_msgs = array_map(function($p) { return $p['message']; }, array_values($rev_list));
-ck('post_find_by_tid 深页反向查询与正序深偏移结果一致',
-	$rev_msgs === array('r5', 'r4') && $rev_list[array_key_first($rev_list)]['floor'] === 205);
 
 // 回帖纯游标分页：多取一条判定方向边界、prev 反向取后翻转、楼层号按页参数计算
 list($pp1, $pm1) = post_find_page($rev_tid, 2, 0, 'next', 1);

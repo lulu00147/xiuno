@@ -5,6 +5,8 @@ function xn_html_safe($doc, $arg = array()) {
 	$doc = (string)$doc;
 	if($doc === '') return '';
 	$doc = str_replace("\x00", '', $doc);
+	// 不含标签、实体与回车符的合法 UTF-8 纯文本经 DOM 过滤后与原串一致，直接返回
+	if(strpbrk($doc, "<>&\r") === FALSE && mb_check_encoding($doc, 'UTF-8')) return $doc;
 
 	libxml_use_internal_errors(TRUE);
 	$dom = new DOMDocument('1.0', 'UTF-8');

@@ -1,6 +1,6 @@
 <?php
 
-// 安全与边界测试：加密、CSRF、HTML 过滤、SSRF、文件/压缩包、配置开关
+// 安全与边界测试：加密、CSRF、HTML 过滤、SSRF、文件、配置开关
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -19,7 +19,6 @@ $_SERVER['useragent'] = 'UA';
 $_SERVER['lang'] = array();
 include $root.'/xiunophp/xiunophp.php';
 include $root.'/model/misc.func.php';
-include $root.'/xiunophp/xn_zip.func.php';
 include $root.'/model/form.func.php';
 include $root.'/model/user.func.php';
 
@@ -136,13 +135,7 @@ $syn_url4 = user_synlogin_url($syn_user, 'http://other.example.com/cb?');
 ck('同步登录 token 位于锚点前且不重复分隔符', str_starts_with($syn_url3, 'http://other.example.com/cb?x=1&token=') && str_ends_with($syn_url3, '#frag')
 	&& str_starts_with($syn_url4, 'http://other.example.com/cb?token=') && !str_contains($syn_url4, '?&'));
 
-// 7. Zip Slip 防护
-$zipfile = $tmp.'evil.zip';
-$z = new ZipArchive();
-$z->open($zipfile, ZipArchive::CREATE);
-$z->addFromString('../evil.txt', 'bad');
-$z->close();
-ck('xn_unzip 拒绝目录穿越条目', xn_unzip($zipfile, $tmp.'dest') === FALSE && !is_file($tmp.'evil.txt'));
+// 7. HTML 过滤与表单字段校验
 $safe_nested = xn_html_safe('<foo><script>alert(1)</script>ok</foo>');
 $safe_attr = xn_html_safe('<custom><img src="/a.png" onerror="alert(1)">hi</custom>');
 ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($safe_nested, '<script') && str_contains($safe_nested, 'ok')
@@ -150,6 +143,8 @@ ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($saf
 ck('xn_html_safe 允许 background-image 的 URL 值', str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png);color:red">x</p>'), 'background-image:url(https://a/b.png)'));
 ck('xn_html_safe 拒绝含分隔符的 background-image URL', !str_contains(xn_html_safe('<p style="background-image:url(https://a/b.png;evil)">x</p>'), 'background-image'));
 ck('xn_html_safe 保留泰文内容', str_contains(xn_html_safe('<p>สวัสดี</p>'), 'สวัสดี'));
+ck('xn_html_safe 纯文本快速路径保持原样', xn_html_safe("纯文本 plain\nline2\tend") === "纯文本 plain\nline2\tend"
+	&& xn_html_safe('a & b') === 'a &amp; b' && xn_html_safe('a > b') === 'a &gt; b');
 ck('Base64 解码统一入口兼容 data URL 与原始串', base64_decode_file_data('data:image/png;base64,aGVsbG8=') === 'hello'
 	&& base64_decode_file_data('aGVs bG8=') === 'hello' && base64_decode_file_data('data:image/png,') === ''
 	&& base64_decode_file_data('data:image/png') === FALSE);
@@ -157,22 +152,6 @@ $_REQUEST['b64_probe'] = 'data:text/plain;base64,aGVsbG8=';
 ck('param_base64 复用解码入口并支持长度截断', param_base64('b64_probe') === 'hello' && param_base64('b64_probe', 2) === 'he');
 ck('form_style 仅接受合法尺寸值', form_style(100, '80%') === ' style="width: 100px; height: 80%"'
 	&& form_style('100px;background:url(x)') === '' && form_style('expression(alert(1))') === '');
-$zipfile2 = $tmp.'good.zip';
-$z = new ZipArchive();
-$z->open($zipfile2, ZipArchive::CREATE);
-$z->addFromString('sub/a.txt', 'ok');
-$z->close();
-ck('xn_unzip 正常解压', xn_unzip($zipfile2, $tmp.'dest2') === TRUE && file_get_contents($tmp.'dest2/sub/a.txt') === 'ok');
-is_dir($tmp.'pre') || mkdir($tmp.'pre', 0777, TRUE);
-$zipfile3 = $tmp.'pre.zip';
-$z = new ZipArchive();
-$z->open($zipfile3, ZipArchive::CREATE);
-$z->addFromString('pre/a.txt', 'keep');
-$z->close();
-mkdir($tmp.'pre__xn__tmp__dir__', 0777, TRUE);
-ck('xn_unzip 临时目录冲突时保留已解压内容', xn_unzip($zipfile3, $tmp.'pre') === FALSE
-	&& file_get_contents($tmp.'pre/pre/a.txt') === 'keep' && is_dir($tmp.'pre__xn__tmp__dir__'));
-
 // 7b. http_referer 仅允许站内地址
 $_SERVER['HTTP_HOST'] = 'bbs.test';
 $_SERVER['PHP_SELF'] = '/index.php';

@@ -514,6 +514,7 @@ function stress_reset_request(): void {
 	$GLOBALS['g_static_users'] = array();
 	$GLOBALS['g_thread_cache'] = array();
 	$GLOBALS['g_post_cache'] = array();
+	$GLOBALS['g_post_raw_cache'] = array();
 	$GLOBALS['g_static_attach_by_pid'] = array();
 	$GLOBALS['g_session_fetch'] = array();
 	$GLOBALS['uid'] = 0;
@@ -582,7 +583,7 @@ $topUid = (int)$meta['top_uid'];
 $hotPages = max(1, (int)ceil(($meta['hot_replies'] + 1) / 100));
 $hotDeepPage = min(3, $hotPages);
 $hotMidPage = max(1, (int)floor($hotPages / 2));
-$hotAnchorList = post_find_by_tid($hotTid, $hotMidPage, 100);
+$hotAnchorList = post__find(array('tid'=>$hotTid), array('pid'=>1), $hotMidPage, 100);
 $hotAnchorPid = $hotAnchorList ? intval(array_key_last($hotAnchorList)) : 0;
 
 $homePages = max(1, (int)ceil($meta['threads'] / 20));
@@ -942,7 +943,7 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	$writeTid = (int)($meta['write_tid'] ?? $normalTid);
 	$hotPages = max(1, (int)ceil(($meta['hot_replies'] + 1) / 100));
 	$hotDeepPage = min(3, $hotPages);
-	$hotAnchorList = $hotPages >= 2 ? post_find_by_tid($hotTid, $hotDeepPage - 1, 100) : array();
+	$hotAnchorList = $hotPages >= 2 ? post__find(array('tid'=>$hotTid), array('pid'=>1), $hotDeepPage - 1, 100) : array();
 	$hotAnchorPid = $hotAnchorList ? intval(array_key_last($hotAnchorList)) : 0;
 	$topUid = (int)$meta['top_uid'];
 	$normalSubject = (string)$meta['normal_subject'];
