@@ -1,6 +1,6 @@
 <?php
 
-// 基础冒烟测试：URL/SQL/IP/密码/表单转义/路由文件完整性（无数据库依赖）
+// 冒烟测试：URL 路由、SQL 条件拼装、IP、密码散列、表单转义与路由文件完整性（不依赖数据库）
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 

@@ -22,14 +22,14 @@ include $root.'/model/misc.func.php';
 include $root.'/model/form.func.php';
 include $root.'/model/user.func.php';
 
-// 1. 密码：仅官方 password_hash
+// 1. 密码散列：仅接受官方 password_hash
 $h = user_password_hash('P@ssw0rd!中文');
 ck('官方散列长度', strlen($h) >= 60);
 ck('官方散列校验', user_password_verify('P@ssw0rd!中文', array('password'=>$h)));
 ck('旧 md5 散列拒绝', !user_password_verify('P@ssw0rd!中文', array('password'=>md5(md5('P@ssw0rd!中文').'salt'))));
 ck('空散列拒绝', !user_password_verify('x', array('password'=>'')));
 
-// 2. AES-256-GCM 令牌：随机 IV、篡改拒绝
+// 2. AES-256-GCM 令牌：随机 IV 与篡改拒绝
 $a = xn_encrypt('payload-中文');
 $b = xn_encrypt('payload-中文');
 ck('AES-GCM 往返', xn_decrypt($a) === 'payload-中文');
@@ -40,7 +40,7 @@ $tampered = rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
 ck('AES-GCM 篡改拒绝', xn_decrypt($tampered) === '');
 ck('错误密钥拒绝', xn_decrypt($a, 'other-key') === '');
 
-// 3. CSRF
+// 3. CSRF 令牌
 $_SESSION = array();
 $token = csrf_token();
 ck('CSRF token 为 64 位十六进制', strlen($token) === 64 && ctype_xdigit($token));
@@ -70,7 +70,7 @@ ck('javascript: 协议移除', !str_contains($safe, 'javascript:'));
 ck('保留安全标签与相对链接', str_contains($safe, '<p>ok') && str_contains($safe, 'href="/ok?a=1&amp;b=2"'));
 ck('危险 style 丢弃', !str_contains($safe, 'javascript'));
 
-// 5. SSRF 地址判定
+// 5. SSRF 地址校验
 ck('回环地址拒绝', !http_url_is_public('http://127.0.0.1/'));
 ck('私网地址拒绝', !http_url_is_public('http://10.1.2.3/') && !http_url_is_public('http://192.168.1.1/'));
 ck('链路本地拒绝', !http_url_is_public('http://169.254.169.254/latest/meta-data/'));
@@ -83,12 +83,12 @@ $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 ck('可信代理声明 https', request_is_https() === TRUE);
 unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 
-// 5b. jump/pagination 输出转义
+// 6. 跳转与分页输出转义
 $jump = jump('hi<script>', '\"><script>alert(1)</script>');
 ck('jump 转义消息与 URL', !str_contains($jump, '\"><script>') && str_contains($jump, '&quot;&gt;&lt;script&gt;'));
 ck('pagination_tpl 转义 URL', str_contains(pagination_tpl('"><x>', '1'), '&quot;&gt;&lt;x&gt;'));
 
-// 6. 文件与 JSON 辅助
+// 7. 文件与 JSON 辅助函数
 ck('file_ext 无后缀返回 attach', file_ext('noext') === 'attach');
 ck('file_pre 无后缀返回原名', file_pre('noext') === 'noext');
 ck('file_pre 保留目录并只截断文件名前缀', file_pre('a/b/c/conf.php') === 'a/b/c/conf'
@@ -110,7 +110,7 @@ $f = $tmp.'atomic.txt';
 ck('原子写入', file_put_contents_atomic($f, 'hello') === 5 && file_get_contents($f) === 'hello');
 ck('json decode BOM', xn_json_decode("\xEF\xBB\xBF{\"a\":1}") === array('a'=>1));
 
-// 6b. 同步登录返回地址校验
+// 8. 同步登录返回地址校验
 ck('同步登录允许跨域 http/https 地址', user_return_url_check('http://sub.example.com/path?x=1')
 	&& user_return_url_check('https://sub.example.com:8443/'));
 $bad_return_urls = array(
@@ -135,7 +135,7 @@ $syn_url4 = user_synlogin_url($syn_user, 'http://other.example.com/cb?');
 ck('同步登录 token 位于锚点前且不重复分隔符', str_starts_with($syn_url3, 'http://other.example.com/cb?x=1&token=') && str_ends_with($syn_url3, '#frag')
 	&& str_starts_with($syn_url4, 'http://other.example.com/cb?token=') && !str_contains($syn_url4, '?&'));
 
-// 7. HTML 过滤与表单字段校验
+// 9. HTML 过滤与表单字段校验
 $safe_nested = xn_html_safe('<foo><script>alert(1)</script>ok</foo>');
 $safe_attr = xn_html_safe('<custom><img src="/a.png" onerror="alert(1)">hi</custom>');
 ck('xn_html_safe 展开未知标签后继续过滤子节点', !str_contains($safe_nested, '<script') && str_contains($safe_nested, 'ok')
@@ -155,7 +155,7 @@ ck('form_style 仅接受合法尺寸值', form_style(100, '80%') === ' style="wi
 	&& form_style('100px;background:url(x)') === '' && form_style('expression(alert(1))') === '');
 ck('form_esc 快速路径与转义结果一致', form_esc('普通文本123') === '普通文本123' && form_esc('a&b') === 'a&amp;b'
 	&& form_esc('<x>') === '&lt;x&gt;' && form_esc('"q"') === '&quot;q&quot;');
-// 7b. http_referer 仅允许站内地址
+// 10. http_referer 仅允许站内地址
 $_SERVER['HTTP_HOST'] = 'bbs.test';
 $_SERVER['PHP_SELF'] = '/index.php';
 $_SERVER['HTTPS'] = 'off';
@@ -175,7 +175,7 @@ foreach($referer_cases as $in=>$expect) {
 	ck('http_referer '.$in, http_referer() === $expect);
 }
 
-// 8. 生产代码不再使用 md5 / XXTEA / addslashes
+// 11. 生产代码禁用 md5、XXTEA、addslashes
 $bad = array();
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 foreach($it as $file) {
@@ -189,7 +189,7 @@ foreach($it as $file) {
 ck('生产代码无 md5/XXTEA/addslashes', empty($bad));
 if($bad) echo '  '.implode(', ', $bad)."\n";
 
-// 9. 插件清缓存不影响运行期锁文件
+// 12. 插件清理缓存不删除运行期锁文件
 include $root.'/model/plugin.func.php';
 file_put_contents($tmp.'model_user.func.php', '<?php // compiled');
 file_put_contents($tmp.'view_htm_index.htm', '<?php // compiled template');

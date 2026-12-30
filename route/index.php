@@ -48,7 +48,7 @@ if($cursor <= 0 && $order == $conf['order_default']) {
 	$threadlist = $toplist3 + $threadlist;
 }
 
-// SEO
+// 页面头部信息
 $header['title'] = $conf['sitename']; 				// site title
 $header['keywords'] = ''; 					// site keyword
 $header['description'] = $conf['sitebrief']; 			// site description

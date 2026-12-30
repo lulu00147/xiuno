@@ -3,12 +3,12 @@
  * SQLite 写性能基准（可选，不纳入 run.php 默认套件）。
  *
  * 用法：
- *   php test/bench_sqlite.php all     单进程 + 并发对比（默认）
+ *   php test/bench_sqlite.php all     单进程与并发对比（默认）
  *   php test/bench_sqlite.php single  单进程读写
- *   php test/bench_sqlite.php conc    并发写：WAL+NORMAL 自动提交 vs BEGIN IMMEDIATE 批事务
+ *   php test/bench_sqlite.php conc    并发写：WAL+NORMAL 自动提交对比 BEGIN IMMEDIATE 批事务
  *
- * 覆盖：WAL + synchronous=NORMAL（每连接）、单语句/多语句事务、并发进程数、
- *       DELETE journal / synchronous=FULL 对照。数据写入系统临时目录。
+ * 覆盖：WAL + synchronous=NORMAL、单语句/多语句事务、并发进程数、
+ *       DELETE 日志模式与 synchronous=FULL 对照。数据写入系统临时目录。
  */
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 if(!extension_loaded('pdo_sqlite')) exit("需要 pdo_sqlite 扩展。\n");
@@ -31,7 +31,7 @@ function open_db(string $dbfile, string $sync = 'NORMAL', string $journal = ''):
 	return $pdo;
 }
 
-// ---------------- worker 模式（由主进程调度） ----------------
+// ---------------- 工作进程模式（由主进程调度） ----------------
 if(($argv[1] ?? '') === '--worker') {
 	$wid = (int)($argv[2] ?? 1);
 	$sync = $argv[3] ?? 'NORMAL';
@@ -156,7 +156,7 @@ if($mode === 'all' || $mode === 'single') {
 	bench("LIKE '%keyword%' 全表扫描", 30, fn() => $pdo->query("SELECT * FROM bbs_thread WHERE subject LIKE '%number 4999%'")->fetchAll());
 }
 
-// ---------------- 并发对比 ----------------
+// ---------------- 并发写对比 ----------------
 function run_workers(string $script, string $dbfile, int $n, string $sync, string $tx, int $groups = 300, string $journal = ''): array {
 	$extdir = ini_get('extension_dir');
 	if(!$extdir || !is_dir($extdir)) $extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
@@ -184,7 +184,7 @@ function run_workers(string $script, string $dbfile, int $n, string $sync, strin
 }
 
 if($mode === 'all' || $mode === 'conc') {
-	// 释放单进程阶段持有的语句与连接，避免切换日志模式时仍占用文件
+	// 释放单进程阶段持有的语句与连接，避免切换日志模式时仍占用数据库文件
 	unset($st1, $st2, $st3, $st4, $st5, $insThread, $sel);
 	$pdo = NULL;
 	function set_journal(string $dbfile, string $journal): void {
@@ -194,7 +194,7 @@ if($mode === 'all' || $mode === 'conc') {
 		$p = NULL;
 	}
 	set_journal($dbfile, 'wal');
-	// 保持一个长连接，避免 WAL 在“最后一个连接关闭”时反复清理 -wal/-shm（Windows 下短连接密集开关有瞬时只读竞态）
+	// 保持长连接，避免 WAL 在最后一个连接关闭时反复清理 -wal/-shm（Windows 下短连接密集开关存在瞬时只读竞态）
 	$keeper = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5));
 	echo "--- 并发写：5 条写/组，WAL + synchronous=NORMAL ---\n";
 	foreach(array('auto', 'tx') as $tx) {
@@ -218,6 +218,6 @@ if($mode === 'all' || $mode === 'conc') {
 	$keeper = NULL;
 }
 
-// 清理
+// 清理临时数据
 $pdo = NULL;
 foreach(array('', '-wal', '-shm', '-journal') as $suffix) is_file($dbfile.$suffix) && unlink($dbfile.$suffix);

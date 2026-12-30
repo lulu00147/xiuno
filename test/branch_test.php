@@ -1,6 +1,6 @@
 <?php
 
-// 分支覆盖测试：数据库驱动/缓存边界、工具函数分支、模型写入与回滚路径
+// 分支覆盖测试：数据库驱动与缓存边界、工具函数分支、模型写入与回滚路径
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -129,7 +129,7 @@ ck('无 sqlite_sequence 表时 truncate 安全返回', $mem->truncate('cmem') !=
 ck('count/maxid 驱动方法返回整数', $mem->count('cmem') === 0 && $mem->maxid('cmem', 'id') === 0);
 $mem->close();
 
-// 事务失败路径：用仅实现 exec/errorInfo 的替身触发 PDOException
+// 事务失败路径：用仅实现 exec/errorInfo 的替身对象触发 PDOException
 class branch_fake_link {
 	public $sqls = array();
 	public function exec($sql) {
@@ -191,11 +191,11 @@ $args = array($non_trans, &$attempt);
 ck('非瞬时错误不重试', $rt->invokeArgs($db, $args) === FALSE && $attempt === 0);
 $db->connect();
 
-// db_new 返回值错误检查分支（构造后无错误）
+// 正常配置返回实例，构造阶段不产生错误文本
 $db_err_guard = db_new(array('type' => 'pdo_sqlite', 'pdo_sqlite' => array('master' => array('host' => ':memory:', 'tablepre' => 'bbs_'))));
 ck('正常配置 db_new 返回实例且无错误文本', $db_err_guard instanceof db_pdo_sqlite && $db_err_guard->errstr === '');
 
-// db_update_fetch 旧版本不支持 RETURNING 时退化 UPDATE + SELECT
+// db_update_fetch：不支持 RETURNING 时退化为 UPDATE + SELECT
 class branch_fake_db_fallback {
 	public $tablepre = 'bbs_';
 	public $errno = 0;
@@ -214,7 +214,7 @@ ck('db_update_apply 支持普通字段与 +/- 字段', (function() {
 })());
 ck('db_array_to_insert_params 空数组返回空串', db_array_to_insert_params(array(), $p) === '');
 
-// db_shutdown 事务未提交时自动回滚
+// db_shutdown：事务未提交时自动回滚
 $db->close();
 $db->connect();
 db_begin();
@@ -264,7 +264,7 @@ ck('cache_db 底层失败返回 FALSE 并同步错误', $bad_cache_db->set('a', 
 	&& $bad_cache_db->get_multi(array('a')) === FALSE && $bad_cache_db->delete('a') === FALSE
 	&& $bad_cache_db->truncate() === FALSE && $bad_cache_db->errno !== 0);
 
-// 3. 数组/文件/杂项工具分支
+// 3. 数组、文件与工具函数分支
 ck('array_value 默认值', array_value(array(), 'k', 'd') === 'd' && array_value(array('k' => 0), 'k', 'd') === 0);
 ck('array_diff_value 只保留不同值', array_diff_value(array('a' => 1, 'b' => 2), array('a' => 1, 'b' => 3)) === array('b' => 2));
 $al = array(array('n' => 2, 'v' => 'b'), array('n' => 1, 'v' => 'a'));
@@ -409,7 +409,7 @@ ck('thread_update 更新主题字段并同步缓存', $r_up !== FALSE && db_find
 $r_up2 = thread_update(999999, array('subject' => 'x'));
 ck('thread_update 不存在返回 FALSE', $r_up2 === FALSE);
 
-// 附件关联：临时文件搬到 upload/attach/Ymd 并更新帖子统计
+// 附件关联：临时文件迁移到 upload/attach/Ymd 并更新帖子统计
 $uid = 1;
 $tmpname = 'branch_tmp.png';
 $tmpfile = $conf['upload_path'].'tmp/'.$tmpname;
@@ -434,7 +434,7 @@ ck('post_brief 截断与转义', str_contains(post_brief('<b>abc</b>', 2), '...'
 ck('post_message_render 按 doctype/gid 渲染', post_message_render('<b>x</b>', 0, 1) === '<b>x</b>'
 	&& post_message_render('<b>x</b>', 0, 0) === '<b>x</b>' && post_message_render("a b\nc", 1, 0) === 'a&nbsp;b<br>c');
 
-// 附件删除与失败回滚分支
+// 附件删除与失败回滚
 $aid = db_find_one('attach', array('pid' => $reply_pid))['aid'];
 ck('attach_delete 删除附件并重算帖子统计', attach_delete($aid) !== FALSE && db_count('attach', array('aid' => $aid)) === 0
 	&& (int)db_find_one('post', array('pid' => $reply_pid))['images'] === 0);
@@ -445,7 +445,7 @@ ck('attach_type 识别类型与兜底', attach_type('a.png', array('image' => ar
 	&& attach_type('a.xyz', array('image' => array('png'))) === 'other');
 ck('attach_format 空值安全', (function() { $a = array(); attach_format($a); return $a === array(); })());
 
-// post 删除与批量删除
+// 回帖删除与批量删除
 $del_pid = post_create(array('tid' => $tid, 'uid' => 1, 'isfirst' => 0, 'create_date' => $time, 'userip' => $longip, 'doctype' => 0, 'quotepid' => 0, 'message' => 'to delete'), 1);
 ck('post_delete 删除回帖并扣减统计', post_delete($del_pid) !== FALSE && db_find_one('post', array('pid' => $del_pid)) === NULL);
 ck('post_delete 不存在的帖子返回 TRUE', post_delete(999999) === TRUE);
@@ -454,7 +454,7 @@ ck('thread_delete 不存在返回 TRUE', thread_delete(999999) === TRUE);
 ck('thread_find_by_tids 接受逗号分隔字符串', thread_find_by_tids('') === array()
 	&& is_array(thread_find_by_tids('1,2')));
 
-// 队列/日志/会话/定时任务
+// 队列、管理日志、会话与定时任务
 queue_destroy('qb');
 queue_push('qb', 'live', 60);
 queue_push('qb', 'dead', -10);
@@ -482,7 +482,7 @@ $g_runtime_saved = $runtime;
 cron_run(1);
 ck('cron_run 强制执行并写入上次执行时间', (int)runtime_get('cron_1_last_date') > 0 && (int)runtime_get('cron_2_last_date') > 0);
 
-// 用户/组/版块分支
+// 用户、用户组与版块分支
 $u_new = user_create(array('gid' => 101, 'email' => 'branch@example.com', 'username' => 'branchuser', 'password' => user_password_hash('Pass!123')));
 ck('user_create/user_read_by_email/username/field', is_int($u_new) && user_read_by_email('branch@example.com')['uid'] === $u_new
 	&& user_read_by_username('branchuser')['uid'] === $u_new
@@ -519,7 +519,7 @@ ck('forum_delete 清理版块', forum_delete($f_new) !== FALSE);
 forum_list_cache();
 ck('forum_delete 后不可读', forum_read($f_new) === array());
 
-// 5. 插件编译基础分支
+// 5. 模板解析与插件编译基础分支
 $ptmp = $tmp.'tpl/';
 is_dir($ptmp) || mkdir($ptmp, 0777, TRUE);
 $ptpl = $ptmp.'demo.htm';
@@ -554,7 +554,7 @@ $cleared = plugin_clear_tmp_dir();
 $conf['tmp_path'] = $saved_tmp_dir;
 ck('plugin_clear_tmp_dir 清理临时目录文件', $cleared === TRUE && !is_file($clear_dir.'junk.txt'));
 
-// 6. 会话启动分支与表单/校验工具
+// 6. 会话基础、表单与校验函数
 ck('sess_open/close 无副作用', sess_open('', '') === TRUE && sess_close() === TRUE);
 ck('sess_restart 重载会话数据', (function() { global $sid; $sid = 'restart_sid'; db_insert('session', array('sid'=>'restart_sid','data'=>'','version'=>0)); sess_restart(); return TRUE; })());
 ck('is_username/is_email/is_password 校验', is_username('good_user', $e) && !is_username('bad name', $e)
@@ -564,7 +564,7 @@ ck('form_select/form_radio/form_checkbox 选项选中', str_contains(form_select
 	&& str_contains(form_checkbox('c', 1, 'a', 1), 'checked'));
 
 
-// 7. 其余工具与模型分支补全
+// 7. 工具函数与 HTML 过滤分支
 ck('param_force 嵌套数组按默认项回退', param_force(array('x' => array(1, 2)), array('')) === array('x' => '')
 	&& param_force('5', '') === '5' && param_force(array(1), '') === '');
 ck('humandate 覆盖月/天/小时/分钟/秒分支', str_contains(humandate($_SERVER['time'] - 30), '秒前')
@@ -616,7 +616,7 @@ foreach($xss_cases as $label => $case) {
 	ck('xn_html_safe '.$label, $ok);
 }
 
-// 会话处理器与写入分支
+// 8. 会话处理器与写入分支
 $handler = new xn_session_handler();
 ck('会话处理器 open/close/create_sid', $handler->open('', '') === TRUE && $handler->close() === TRUE
 	&& strlen($handler->create_sid()) === 32);
@@ -658,7 +658,7 @@ $g_session = db_find_one('session', array('sid' => $sid_test));
 $handler->destroy($sid_test);
 ck('会话处理器 destroy/gc 删除会话', db_count('session', array('sid' => $sid_test)) === 0 && is_int($handler->gc(0)));
 
-// 会话启动/重建分支（输出已缓冲，CLI 下可启动）
+// 9. 会话启动与重建分支（输出已缓冲，CLI 下可启动）
 $GLOBALS['g_session_fetch']['fetch_sid'] = array('sid' => 'fetch_sid', 'uid' => 0, 'fid' => 0, 'version' => 0, 'data' => '', 'last_date' => $time, 'url' => '', 'ip' => 0, 'useragent' => '');
 ck('sess_read 命中 validateId 预取行并消费缓存', sess_read('fetch_sid') === '' && !isset($GLOBALS['g_session_fetch']['fetch_sid']));
 $_SERVER['REQUEST_URI_NO_PATH'] = '';
@@ -682,7 +682,7 @@ try {
 ck('sess_start/sess_regenerate 启动并重建会话', $session_started);
 if(session_status() === PHP_SESSION_ACTIVE) session_write_close();
 
-// 版块读取/过滤/模组列表分支
+// 10. 版块读取、权限过滤与版主列表分支
 $conf['cache']['enable'] = FALSE;
 $f_db = forum_read(1);
 ck('forum_read 缓存关闭时直读数据库', is_array($f_db) && (int)$f_db['fid'] === 1);

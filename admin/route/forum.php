@@ -57,7 +57,7 @@ if(empty($action) || $action == 'list') {
 				// hook admin_forum_list_update_before.php
 				forum_update($k, $arr) === FALSE AND message(-1, lang('update_failed'));
 			}
-			// icon
+			// 处理版块图标
 			if(!empty($iconarr[$k]) && extension_loaded('gd')) {
 				$data = base64_decode_file_data(array_value($iconarr, $k));
 				$info = $data === FALSE ? FALSE : getimagesizefromstring($data);

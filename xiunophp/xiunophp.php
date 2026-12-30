@@ -67,7 +67,7 @@ $useragent = (string)_SERVER('HTTP_USER_AGENT', '');
 $errno = 0;
 $errstr = '';
 
-// error_handle
+// 开发模式下注册错误处理器
 DEBUG AND set_error_handler('error_handle', -1);
 empty($conf['timezone']) AND $conf['timezone'] = 'Asia/Shanghai';
 date_default_timezone_set($conf['timezone']);
@@ -79,7 +79,7 @@ $_SERVER['REQUEST_URI'] = request_uri_normalize($_SERVER['REQUEST_URI']); // 兼
 // 使用 array_replace 保留数字键：array_merge 会重排数字键，导致查询串中的 0/1 等键篡改路由参数
 $_REQUEST = array_replace($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER['REQUEST_URI']));
 
-// IP 地址
+// 客户端与服务器 IP
 !isset($_SERVER['REMOTE_ADDR']) AND $_SERVER['REMOTE_ADDR'] = '';
 !isset($_SERVER['SERVER_ADDR']) AND $_SERVER['SERVER_ADDR'] = '';
 

@@ -85,12 +85,10 @@ if(empty($action)) {
 		// hook user_login_post_password_check_after.php
 		!$check AND message('password', lang('password_incorrect'));
 
-		// 更新登录时间和次数
-		// update login times
+		// 更新登录时间、IP 与登录次数
 		user_update($_user['uid'], array('login_ip'=>$longip, 'login_date' =>$time , 'logins+'=>1));
 
-		// 全局变量 $uid 会在结束后，在函数 register_shutdown_function() 中存入 session (文件: model/session.func.php)
-		// global variable $uid will save to session in register_shutdown_function() (file: model/session.func.php)
+		// 全局 $uid 会在请求结束时由注册的关闭函数写入会话（见 model/session.func.php）
 		$uid = $_user['uid'];
 		$user = $_user;
 		$gid = intval($user['gid']);

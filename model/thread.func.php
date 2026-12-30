@@ -172,7 +172,7 @@ function thread_update($tid, $arr) {
 	return $r;
 }
 
-// views + 1
+// 浏览量递增
 function thread_inc_views($tid, $n = 1) {
 	// hook model_thread_inc_views_start.php
 	global $conf, $db;

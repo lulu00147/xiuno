@@ -1,6 +1,6 @@
 <?php
 
-// 加载期弃用检测：真实入口初始化框架 + 加载全部 model，捕获任何 E_DEPRECATED/WARNING
+// 加载期告警检测：按真实入口加载框架与全部模型，捕获任何弃用或警告信息
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -11,14 +11,14 @@ $conf = array(
 	'timezone' => 'Asia/Shanghai',
 );
 
-// 阶段1：真实加载框架层（xiunophp.php 内 error_handle 会把 deprecation 直接输出）
+// 第一阶段：加载框架层（error_handle 会直接输出弃用告警）
 ob_start();
 include $root.'/xiunophp/xiunophp.php';
 $frameworkOutput = ob_get_clean();
 ck('框架层无告警', $frameworkOutput === '');
 if($frameworkOutput !== '') echo "  $frameworkOutput\n";
 
-// 阶段2：严格收集器加载全部 model
+// 第二阶段：用严格错误收集器加载全部模型
 $issues = array();
 set_error_handler(function($no, $str, $file, $line) use (&$issues, $root) {
 	$issues[] = array($no, $str, str_replace($root, '', $file), $line);
@@ -27,7 +27,7 @@ set_error_handler(function($no, $str, $file, $line) use (&$issues, $root) {
 error_reporting(E_ALL);
 $loaded = 0;
 foreach(glob($root.'/model/*.php') as $f) {
-	if(basename($f) === 'plugin_compile.func.php') continue; // 由 plugin.func.php require_once
+	if(basename($f) === 'plugin_compile.func.php') continue; // 由 plugin.func.php require_once 引入
 	include $f;
 	$loaded++;
 }

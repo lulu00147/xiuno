@@ -1,12 +1,12 @@
 <?php
 
 /*
- * 一键运行全部测试： php test/run.php
+ * 一键运行全部测试：php test/run.php
  *
- * - 使用「运行本脚本的 PHP 二进制」及其同目录 ext/，无需手工配置 ini。
- * - 每个测试在独立子进程运行（各测试的 DEBUG 常量不同，必须隔离）。
- * - 以 exit code 汇总：全部通过返回 0，任一失败返回 1。
- * - 百万随机帖子压力测试较慢，不纳入默认套件，单独运行：php test/stress_test.php
+ * - 使用运行本脚本的 PHP 二进制及其同目录 ext/，无需手工配置 ini。
+ * - 各测试在独立子进程中运行（DEBUG 常量不同，必须隔离）。
+ * - 以退出码汇总：全部通过返回 0，任一失败返回 1。
+ * - 压力测试与写基准较慢，不纳入默认套件，需单独运行 test/stress_test.php、test/bench_sqlite.php。
  */
 
 if(PHP_SAPI !== 'cli') exit('CLI only.');
@@ -14,7 +14,7 @@ if(PHP_SAPI !== 'cli') exit('CLI only.');
 $php = PHP_BINARY;
 $ext = dirname($php).DIRECTORY_SEPARATOR.'ext';
 
-// -n 忽略系统 ini，仅加载项目所需扩展 + 最高错误级别（按平台拼接扩展文件名）
+// -n 忽略系统 ini，仅加载项目所需扩展并开启最高错误级别（按平台拼接扩展文件名）
 $is_win = PHP_OS_FAMILY === 'Windows';
 $exts = array('pdo_sqlite', 'curl', 'openssl', 'mbstring', 'gd', 'fileinfo', 'sodium');
 $opts = array('-n', '-d', 'extension_dir='.$ext);

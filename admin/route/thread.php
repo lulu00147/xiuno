@@ -15,7 +15,7 @@ if(empty($action) || $action == 'list') {
 		
 	// hook admin_thread_list_start.php
 	
-	// ajax 扫描全表
+	// AJAX 分页扫描主题
 	$threads = $runtime['threads'];
 	$page = 1; // 从第一页开始
 	$totalpage = max(1, ceil($threads / $pagesize));

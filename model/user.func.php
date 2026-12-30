@@ -353,7 +353,7 @@ function user_update_group($uid, $user = FALSE) {
 	return FALSE;
 }
 
-// uids: 1,2,3,4 -> array()
+// 按 UID 批量读取用户（参数为逗号分隔字符串）
 function user_find_by_uids($uids) {
 	// hook model_user_find_by_uids_start.php
 	$list = array();

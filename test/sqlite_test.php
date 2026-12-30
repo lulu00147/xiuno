@@ -1,6 +1,6 @@
 <?php
 
-// SQLite 集成测试：安装脚本、WAL/NORMAL、CRUD、引用转义、事务、缓存、runtime 写放大收敛
+// SQLite 集成测试：安装脚本、WAL/NORMAL、CRUD、转义、事务、缓存与运行时写放大
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -28,7 +28,7 @@ include $root.'/model/user.func.php';
 
 ck('db_new 返回 SQLite 驱动', $db instanceof db_pdo_sqlite);
 
-// 1. WAL + NORMAL + busy_timeout
+// 1. WAL、synchronous=NORMAL 与 busy_timeout
 $jm = $db->sql_find_one('PRAGMA journal_mode');
 $sync = $db->sql_find_one('PRAGMA synchronous');
 $bt = $db->sql_find_one('PRAGMA busy_timeout');
@@ -36,7 +36,7 @@ ck('journal_mode = wal', strtolower((string)($jm['journal_mode'] ?? '')) === 'wa
 ck('synchronous = NORMAL(1)', (int)($sync['synchronous'] ?? -1) === 1);
 ck('busy_timeout = 5000', (int)($bt['timeout'] ?? 0) === 5000);
 
-// 2. SQLite 安装脚本（事务内执行）
+// 2. 安装脚本建表（事务内执行）
 install_sql_file($root.'/install/install_sqlite.sql');
 $r = $db->sql_find_one("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name LIKE 'bbs_%'");
 ck('安装脚本创建 14 张表', (int)($r['n'] ?? 0) === 14);
@@ -47,7 +47,7 @@ ck('用户组初始化 8 条', (int)($r['n'] ?? 0) === 8);
 $u = db_find_one('user', array('uid' => 1));
 ck('管理员初始记录存在', !empty($u) && $u['username'] === 'admin');
 
-// 3. CRUD 与字符串转义（单引号/反斜杠/注入）
+// 3. CRUD 与字符串转义（单引号、反斜杠、注入）
 $tid = db_insert('thread', array('fid' => 1, 'uid' => 1, 'subject' => 'hello', 'create_date' => 100, 'last_date' => 100));
 ck('db_insert 返回自增 tid=1', $tid === 1);
 $weird = "O'Reilly\\path' OR '1'='1";
@@ -67,7 +67,7 @@ $mid = count($db->stmts);
 $b = $db->sql_find_one('SELECT * FROM bbs_thread WHERE tid=?', array(2));
 ck('预处理语句缓存复用', !empty($a) && $mid === $before + 1 && count($db->stmts) === $mid && $b === NULL);
 
-// 预处理语句缓存在 DDL 后失效（DROP/ALTER 关键字识别）
+// 预处理语句缓存在 DDL 后失效（识别 DROP/ALTER 关键字）
 $db->exec('CREATE TABLE bbs_tmp_ddl (id INTEGER)');
 $db->sql_find_one('SELECT * FROM bbs_tmp_ddl WHERE id=?', array(1));
 $cached = isset($db->stmts['SELECT * FROM bbs_tmp_ddl WHERE id=?']);
@@ -80,7 +80,7 @@ $db->exec('ALTER TABLE bbs_tmp_ddl ADD COLUMN name TEXT');
 ck('ALTER TABLE 清空预处理缓存', $cached && $db->stmts === array());
 $db->exec('DROP TABLE bbs_tmp_ddl');
 
-// 4. COUNT / MAXID / DELETE / TRUNCATE 重置自增
+// 4. 计数、最大值、删除与清空重置自增
 ck('db_count', db_count('thread') === 1);
 ck('db_maxid', db_maxid('thread', 'tid') === 1);
 ck('db_delete', db_delete('thread', array('tid' => $tid)) === 1);
@@ -115,14 +115,14 @@ ck('嵌套事务内层回滚', db_count('thread', array('subject' => 'inner')) =
 db_commit();
 ck('嵌套事务外层提交', db_count('thread', array('subject' => 'outer')) === 1 && $db->tx_depth === 0);
 
-// 6. 官方密码散列可完整存入 TEXT 字段
+// 6. 官方密码散列完整存入 TEXT 字段
 $hash = user_password_hash('SqliteTest-2026');
 ck('password_hash 长度 > 32', strlen($hash) > 32);
 db_update('user', array('uid' => 1), array('password' => $hash));
 $u = db_find_one('user', array('uid' => 1));
 ck('散列完整读回', $u['password'] === $hash);
 
-// 7. cache_db 读写、过期、清空
+// 7. 数据库缓存驱动的读写、过期与清空
 cache_set('k1', array('a' => 1, 'b' => "x'y"), 60);
 ck('cache_db set/get', cache_get('k1') === array('a' => 1, 'b' => "x'y"));
 cache_set('k1', array('a' => 2), 60);
@@ -132,7 +132,7 @@ ck('cache_db 过期返回 NULL', cache_get('k2') === NULL);
 ck('cache_db delete', cache_delete('k1') === TRUE && cache_get('k1') === NULL);
 cache_set('k3', 3);
 ck('cache_db truncate', cache_truncate() === TRUE && cache_get('k3') === NULL);
-// 请求级批量预取：单条查询取回多键，命中内存池不再回查
+// 缓存预取：单条查询取回多个键，命中请求级缓存池后不再回查
 cache_set('pm1', array('a'=>1), 60);
 cache_set('pm2', 'x', 60);
 $GLOBALS['g_cache_prefetch'] = array();
@@ -147,11 +147,11 @@ ck('预取池随 cache_set 更新、cache_delete 失效', cache_get('pm1') === '
 	&& cache_delete('pm1') === TRUE && cache_get('pm1') === NULL);
 $GLOBALS['g_cache_prefetch'] = array();
 
-// 8. close 后可自动重连
+// 8. 关闭连接后自动重连
 $db->close();
 ck('close 后自动重连查询', db_count('forum') === 1);
 
-// 9. runtime_save 仅数据变化时写缓存
+// 9. runtime_save 仅在数据变化时写缓存
 include $root.'/model/runtime.func.php';
 class cache_fake_runtime {
 	public $cachepre = '';
@@ -173,7 +173,7 @@ runtime_save();
 ck('runtime 为 NULL 时安全退出', $fake->sets === 1);
 $_SERVER['cache'] = $orig_cache;
 
-// 10. kv 过期与 thread_find_by_tids 键/顺序
+// 10. KV 过期与批量主题读取的键与顺序
 include $root.'/model/kv.func.php';
 include $root.'/model/group.func.php';
 include $root.'/model/thread.func.php';
@@ -205,7 +205,7 @@ $GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'), 2 => arra
 $t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_date'=>400, 'last_date'=>400));
 ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
 ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
-// 更新后请求级缓存原地合并：raw 主题缓存同步计数，已格式化主题缓存仍失效重建
+// 更新后请求级缓存原地合并：原始主题缓存同步计数，已格式化主题缓存失效重建
 $GLOBALS['g_thread_cache'][$t2] = db_find_one('thread', array('tid'=>$t2));
 $before_posts = intval($GLOBALS['g_thread_cache'][$t2]['posts']);
 thread__update($t2, array('posts+'=>1));
@@ -227,7 +227,7 @@ ck('db_cond_to_params 多值列表生成 IN', str_contains($in_thread_sql, '`tid
 $db->sqls = array();
 $single_n = db_count('thread', array('tid'=>array($t1)));
 ck('db_cond_to_params 单值列表退化为等值', $single_n === 1 && str_contains(implode("\n", $db->sqls), '`tid`=?'));
-// 游标索引提示只用于 lastpid；tid 排序不能强制走 lastpid 索引
+// 游标索引提示仅用于 lastpid 排序，tid 排序不得强制走 lastpid 索引
 $GLOBALS['forumlist'][3] = array('fid'=>3, 'name'=>'Third');
 $db->sqls = array();
 $cur_tid = thread_find_by_fids(array(1, 2), 2, 2, 'tid', 3, 'next');
@@ -239,12 +239,12 @@ thread_find_by_fids(array(1, 2), 2, 2, 'lastpid', 10, 'next');
 $cur_last_sql = implode("\n", array_filter($db->sqls, function($s) { return str_contains($s, 'FROM `bbs_thread`'); }));
 ck('thread_find_by_fids lastpid 游标保留 lastpid 索引提示', str_contains($cur_last_sql, 'INDEXED BY `bbs_thread_lastpid`'));
 unset($GLOBALS['forumlist'][3]);
-// thread__find 单次查询返回完整行并按 tid 建键
+// thread__find 单次查询返回完整行并按主题 ID 建键
 $db->sqls = array();
 $found = thread__find(array('fid' => 1), array('tid' => -1), 1, 20);
 ck('thread__find 单次查询且字段完整', count($db->sqls) === 1 && count($found) === 3 && isset($found[$t3]) && $found[$t3]['subject'] === 't3');
 
-// 取消置顶应删除 thread_top 记录，而非残留 top=0 行
+// 取消置顶删除 thread_top 记录，不保留 top=0 行
 include $root.'/model/thread_top.func.php';
 thread_top_change($t3, 1);
 ck('置顶写入 thread_top', (int)db_count('thread_top', array('tid' => $t3)) === 1 && (int)db_find_one('thread', array('tid' => $t3))['top'] === 1);
@@ -289,7 +289,7 @@ $own_post['uid'] = 1;
 post_format($own_post);
 ck('登录作者可编辑删除自己的帖子', !empty($own_post['allowupdate']) && !empty($own_post['allowdelete']));
 
-// 11. 模型写入失败时不更新统计/权限/会话状态
+// 11. 模型写入失败时不更新统计、权限与会话状态
 include $root.'/model/mythread.func.php';
 include $root.'/model/attach.func.php';
 include $root.'/model/forum.func.php';
@@ -411,7 +411,7 @@ ck('xn_txt_to_html 快速路径与转义结果一致', xn_txt_to_html("a b") ===
 	&& xn_txt_to_html('a & <b>') === 'a&nbsp;&amp;&nbsp;&lt;b&gt;');
 $gid = 0;
 
-// 帖子列表附件批量预取（一次 SELECT 覆盖多楼附件，消除 N+1）
+// 帖子附件批量预取：一次查询覆盖多楼附件，消除 N+1 查询
 db_update('post', array('tid'=>$qtid), array('files'=>1));
 db_insert('attach', array('tid'=>$qtid, 'pid'=>$qpid, 'uid'=>1, 'isimage'=>0, 'filename'=>'prefetch-a.zip', 'filesize'=>10));
 db_insert('attach', array('tid'=>$qtid, 'pid'=>$rpid, 'uid'=>1, 'isimage'=>1, 'filename'=>'prefetch-b.png', 'filesize'=>10));
@@ -423,7 +423,7 @@ ck('帖子列表附件批量预取避免逐楼查询', count($prefetch_sqls) ===
 	&& !empty($prefetch_list[$qpid]['filelist'][0]) && $prefetch_list[$qpid]['filelist'][0]['filename'] === 'prefetch-a.zip'
 	&& empty($prefetch_list[$rpid]['filelist']) && !empty($GLOBALS['g_static_attach_by_pid'][$rpid][1]));
 
-// 引用帖批量预取：多楼引用不同帖子时合并为一次查询，并在被引用帖更新后失效
+// 引用帖批量预取：多楼引用合并为一次查询，被引用帖更新后缓存失效
 $q2pid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'message'=>'quoted body 2', 'files'=>0, 'images'=>0));
 $r2pid = db_insert('post', array('tid'=>$qtid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$_SERVER['time'], 'quotepid'=>$q2pid, 'message'=>'reply 2', 'files'=>0, 'images'=>0));
 $GLOBALS['g_post_raw_cache'] = array();
@@ -439,7 +439,7 @@ $qup2 = post_update($q2pid, array('doctype'=>0, 'message'=>'quoted body 2 new'))
 list($qpage2) = post_find_page($qtid, 10, 0, 'next', 1);
 ck('被引用帖更新后引用块重新渲染', $qup2 !== FALSE && str_contains($qpage2[$r2pid]['message_fmt'], 'quoted body 2 new'));
 
-// 回帖列表游标分页：210 楼用于后续游标与深页测试
+// 回帖游标分页：准备 210 楼用于后续游标测试
 $rev_tid = 424243;
 db_begin();
 for($ri = 0; $ri < 210; $ri++) {
@@ -447,7 +447,7 @@ for($ri = 0; $ri < 210; $ri++) {
 }
 db_commit();
 
-// 回帖纯游标分页：多取一条判定方向边界、prev 反向取后翻转、楼层号按页参数计算
+// 回帖纯游标分页：多取一条判定边界，prev 方向反取后翻转，楼层号按 page 计算
 list($pp1, $pm1) = post_find_page($rev_tid, 2, 0, 'next', 1);
 $pp1_msgs = array_map(function($p) { return $p['message']; }, array_values($pp1));
 $pp1_floors = array_map(function($p) { return $p['floor']; }, array_values($pp1));
@@ -469,7 +469,7 @@ ck('列表游标翻页锚点计算收敛', thread_cursor_page($tl_cursor, 'lastp
 	&& thread_cursor_page($tl_cursor, 'lastpid', 45, 'prev', TRUE) === array(50, 40)
 	&& thread_cursor_page($tl_cursor, 'lastpid', 45, 'prev', FALSE) === array(0, 40));
 
-// 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
+// 回归：主题移动校验、权限过滤与置顶扫描开关
 $f1_before = db_find_one('forum', array('fid'=>1));
 $t1_before = db_find_one('thread', array('tid'=>$t1));
 $r_mv = thread_update($t1, array('fid'=>999999));
@@ -501,7 +501,7 @@ $page_notop = thread_find_by_fid(1, 1, 2, 'lastpid', FALSE);
 ck('thread_find_by_fid 可选跳过置顶注入供后台扫描', count($page_withtop) === 3 && count($page_notop) === 2
 	&& isset($page_withtop[$t1]) && !isset($page_notop[$t1]));
 thread_top_change($t1, 0);
-// 游标（keyset）相邻页：按 lastpid 锚点直达上下页，不依赖 OFFSET
+// 游标（键集）翻页：按 lastpid 锚点直达相邻页，不依赖 OFFSET
 $cur_next = thread_find_by_fids(array(1), 2, 2, 'lastpid', 20, 'next');
 $cur_prev = thread_find_by_fids(array(1), 2, 2, 'lastpid', 10, 'prev');
 ck('thread_find_by_fids 游标下一页与上一页定位正确', array_key_first($cur_next) === $t1 && !isset($cur_next[$t2]) && !isset($cur_next[$t3])
@@ -515,11 +515,11 @@ $cur_anchor_first = thread_list_cursor($cursor_rows, 'lastpid', FALSE);
 ck('thread_list_cursor 取页首与页尾锚点', $cur_anchor_last === 10 && $cur_anchor_first === 30);
 ck('thread_list_cursor 空列表与无排序值返回 NULL', thread_list_cursor(array(), 'lastpid', TRUE) === NULL
 	&& thread_list_cursor(array(array('lastpid'=>0)), 'lastpid', FALSE) === NULL);
-// 列表多取一条用于判断是否还有下一页，避免额外存在性查询
+// 列表多取一条判断是否还有下一页，避免额外存在性查询
 $cur_extra = thread_find_by_fids(array(1), 1, 2, 'lastpid', 20, 'next');
 ck('列表多取一条可判定游标边界', count($cur_extra) === 2 && array_key_first($cur_extra) === $t1);
 
-// 置顶列表缓存：预取后命中内存池，变更后失效
+// 置顶映射缓存：预取后命中请求级缓存池，变更后失效
 $top_l = thread_top_find(0);
 $GLOBALS['g_cache_prefetch'] = array();
 cache_prefetch(array('thread_top_map'));
@@ -532,7 +532,7 @@ $top_f1 = thread_top_find(1);
 thread_top_change($t3, 0);
 $top_f0 = thread_top_find(1);
 ck('thread_top_change 失效对应版块置顶缓存', isset($top_f1[$t3]) && !isset($top_f0[$t3]));
-// 深页区间：非整除总数反向偏移需与正向分页严格一致
+// 深页区间：非整除总数下反向偏移需与正向分页一致
 $pb_mid = xn_page_bounds(100010, 2502, 20);
 $pb_last = xn_page_bounds(100010, 5001, 20);
 $pb_first = xn_page_bounds(100010, 1, 20);
@@ -574,7 +574,7 @@ ck('user__update 传 TRUE 经 RETURNING 取回更新后计数', is_array($u_fetc
 	&& intval($u_fetched['posts']) === intval($u_after['posts']));
 ck('user_update_group 复用传入的计数快照', user_update_group(1, $u_fetched) === FALSE);
 ck('db_find 支持显式索引并返回结果', is_array($idx_rows) && count($idx_rows) === 5);
-// 深偏移延迟关联：offset>=1000 时先覆盖索引取主键再回表，分页结果与直接查询一致
+// 深偏移延迟关联：offset>=1000 时先走覆盖索引取主键再回表，结果与直接查询一致
 db_begin();
 for($di = 0; $di < 1050; $di++) {
 	db_insert('thread', array('fid'=>999999, 'subject'=>'deep-'.$di, 'uid'=>1, 'create_date'=>$time, 'last_date'=>$time, 'firstpid'=>0, 'lastpid'=>$di));

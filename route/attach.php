@@ -40,11 +40,9 @@ if(empty($action) || $action == 'create') {
 	
 	file_put_contents_atomic($tmpfile, $data) === FALSE AND message(-1, lang('write_to_file_failed'));
 	
-	// 保存到 session，发帖成功以后，关联到帖子。
-	// save attach information to session, associate to post after create thread.
+	// 临时附件信息写入会话，发帖成功后由 attach_assoc_post() 关联到回帖
 
-	// 抛弃之前的 $_SESSION 数据，重新启动 session，降低 session 并发写入的问题
-	// Discard the previous $_SESSION data, restart the session, reduce the problem of concurrent session write
+	// 丢弃内存中的会话数据并重新加载，降低会话并发写入冲突
 	sess_restart();
 	
 	empty($_SESSION['tmp_files']) AND $_SESSION['tmp_files'] = array();

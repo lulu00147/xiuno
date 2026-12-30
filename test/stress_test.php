@@ -1,7 +1,7 @@
 <?php
 
 /*
- * 百万随机帖子压力测试（可选，不纳入 run.php 默认套件，因为要生成约 100 万行数据）。
+ * 百万/千万随机帖子压力测试（可选，不纳入 run.php 默认套件，需生成大量数据）。
  *
  * 用法示例（Windows 运行时）：
  *   ./_php861/php.exe -n -d extension_dir=./_php861/ext -d extension=php_pdo_sqlite.dll \
@@ -14,30 +14,30 @@
  *   --users=20000     用户数
  *   --forums=10       版块数
  *   --seed=20261220   随机种子
- *   --iter=100        模型层每项迭代次数（HTTP 约为其 1/3）
+ *   --iter=100        模型层每项迭代次数（HTTP 项约为其 1/3）
  *   --msgmin=500      随机帖子正文最少字数（Unicode 字符）
  *   --msgmax=5000     随机帖子正文最多字数（Unicode 字符）
  *   --dir=PATH        工作目录（默认系统临时目录 xiuno_stress_<pid>）
  *   --reuse           复用 --dir 中已生成的数据（需同时指定 --dir）
  *   --keep            保留临时目录与数据库
- *   --no-http         只做模型层与查询计划分析，不启动内置服务器
+ *   --no-http         只做模型层基准与查询计划分析，不启动内置服务器
  *   --analyze         生成数据后执行 ANALYZE（用于对比统计信息对查询计划的影响）
  *
  * 覆盖：
- *   1. 生成百万随机帖子（主题/回帖/用户/版块/我的主题，正文随机内容且长度在 msgmin~msgmax 字之间），记录各阶段耗时与库大小；
- *   2. 模型层基准：首页/版块/主题页/用户主题页/发主题/回帖，输出 p50/p95/p99、QPS 与每次 SQL 数；
- *   3. 关键 SQL 的 EXPLAIN QUERY PLAN；
- *   4. HTTP 端到端（内置服务器 + curl）：真实请求首页、版块、主题页、用户页、登录后回帖。
+ *   1. 生成随机数据（主题/回帖/用户/版块/我的主题，正文按 msgmin~msgmax 字数随机），记录各阶段耗时与库大小；
+ *   2. 模型层基准：首页、版块、主题页、用户主题、发主题与回帖，输出 p50/p95/p99、QPS 与每次 SQL 数；
+ *   3. 关键 SQL 的查询计划（EXPLAIN QUERY PLAN）；
+ *   4. HTTP 端到端（内置服务器 + curl）：请求首页、版块、主题页、用户页与登录后回帖。
  */
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 if(!extension_loaded('pdo_sqlite')) exit("需要 pdo_sqlite 扩展。\n");
 
-// 千万级数据需要保存每主题的汇总数组，CLI 压测脚本放宽内存上限
+// 千万级数据需保存每主题汇总数组，CLI 压测脚本放宽内存上限
 ini_set('memory_limit', '2048M');
 
 include __DIR__.'/bootstrap.php';
 
-// 生产模式：DEBUG=0 不启用 SQL 日志（DEBUG=1 会把每条 SQL 写入日志，严重拖慢写操作基准）
+// 生产模式：DEBUG=0 关闭 SQL 日志（DEBUG=1 会逐条写入 SQL 日志，严重拖慢写基准）
 !defined('DEBUG') AND define('DEBUG', 0);
 
 $opts = array(
@@ -164,12 +164,12 @@ function stress_lexicon(): array {
 	);
 }
 
-// 主题标题沿用中文词表
+// 主题标题使用中文词表
 function stress_words(): array {
 	return stress_lexicon()['zh'];
 }
 
-// 为每种语言构造随机短句片段池（片段与字符长度），供随机正文拼装
+// 为每种语言构造随机短句片段池（含片段与字符长度），供正文拼装
 function stress_fragments(): array {
 	$pools = array();
 	foreach(stress_lexicon() as $lang=>$words) {
@@ -194,7 +194,7 @@ function stress_fragments(): array {
 	return $pools;
 }
 
-// 正文语言分布：汉语 41%、英语 40%、日语 8%、韩语 5%、法德西俄合计 6%
+// 正文语言权重：汉语 41%、英语 40%、日语 8%、韩语 5%、法德西俄合计 6%
 function stress_pick_language(): string {
 	$r = mt_rand(1, 100);
 	if($r <= 41) return 'zh';
@@ -205,7 +205,7 @@ function stress_pick_language(): string {
 	return $others[mt_rand(0, count($others) - 1)];
 }
 
-// 随机拼装 $min~$max 字的正文：按语言片段池随机拼接后按目标字数截断，每帖内容与长度均随机
+// 随机拼装 min~max 字正文：按语言片段池拼接后截断到目标字数，每帖内容与长度均随机
 function stress_random_message(array $pools, int $min, int $max): string {
 	$pool = $pools[stress_pick_language()];
 	$frags = $pool['frags'];
@@ -254,7 +254,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		is_file($dbfile.$suffix) AND unlink($dbfile.$suffix);
 	}
 	$pdo = stress_pdo($dbfile);
-	// 造数阶段是一次性批量写入：关闭每次提交的 fsync 并放大页缓存，缩短千万级数据准备时间
+	// 造数阶段为一次性批量写入：关闭逐次提交 fsync 并放大页缓存，缩短千万级数据准备时间
 	$pdo->exec('PRAGMA synchronous = OFF');
 	$pdo->exec('PRAGMA cache_size = -65536');
 	$pdo->exec(file_get_contents(APP_PATH.'install/install_sqlite.sql'));
@@ -348,7 +348,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	$t3 = microtime(TRUE);
 	printf("  主题 %d / 首帖 %d 行            %.2fs  (%s 行/s)\n", $T, $T, $t3 - $t2, number_format($T / max($t3 - $t2, 0.001), 0));
 
-	// 回帖：99% 均匀分布，1% 落到前 20 个热帖，制造长帖
+	// 回帖分布：99% 均匀分布，1% 落入前 20 个热帖以构造长帖
 	$hot = min(20, $T);
 	$t4 = microtime(TRUE);
 	$pdo->beginTransaction();
@@ -371,7 +371,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	$replyTotal = $N - $T;
 	printf("  回帖 %d 行                    %.2fs  (%s 行/s)\n", $replyTotal, $t5 - $t4, number_format($replyTotal / max($t5 - $t4, 0.001), 0));
 
-	// 汇总：thread.last_* / user / forum / mythread
+	// 汇总：主题最后回复字段、用户、版块与我的主题
 	$hotTid = 1;
 	$hotReplies = -1;
 	$normalTid = 1;
@@ -384,7 +384,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	}
 	$hotReplies = (int)$replies[$hotTid];
 	$normalReplies = (int)$replies[$normalTid];
-	// 写基准使用独立主题，避免反复压测把用于读基准的普通帖/热帖越写越长
+	// 写基准使用独立主题，避免反复压测使读基准的普通帖与热帖不断增长
 	$writeTid = 0;
 	for($i = 1; $i <= $T; $i++) {
 		if($i === $normalTid || $i === $hotTid) continue;
@@ -428,7 +428,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		printf("  ANALYZE                       %.2fs\n", microtime(TRUE) - $ta);
 	}
 
-	// 校验
+	// 数据校验
 	$cntPost = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
 	$cntThread = (int)$pdo->query('SELECT COUNT(*) FROM bbs_thread')->fetchColumn();
 	$cntUser = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
@@ -438,7 +438,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	ck('user 行数 = '.number_format($U), $cntUser === $U);
 	ck('mythread 行数只含有效用户', $cntMy > 0 && $cntMy <= $T);
 
-	// 只回读三个基准主题的标题，避免在内存中保存全部主题标题
+	// 只回读三个基准主题的标题，避免在内存中保存全部标题
 	$subjects = array();
 	$st = $pdo->prepare('SELECT subject FROM bbs_thread WHERE tid=?');
 	foreach(array($hotTid, $normalTid, $writeTid) as $_tid) {
@@ -496,7 +496,7 @@ $_SERVER['HTTP_USER_AGENT'] = 'xiuno-stress-test';
 $lang = include APP_PATH.'lang/zh-cn/bbs.php';
 
 include APP_PATH.'xiunophp/xiunophp.php';
-// 保留错误显示，但关闭 DEBUG 的 SQL 日志与错误处理器，贴近线上行为
+// 保留错误显示，关闭 DEBUG 下的 SQL 日志与错误处理器，贴近线上行为
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 include APP_PATH.'model/plugin.func.php';
@@ -593,7 +593,7 @@ $f1Threads = (int)($forumlist[1]['threads'] ?? 1);
 $f1Pages = max(1, (int)ceil($f1Threads / 20));
 $f1MidPage = min($f1Pages, (int)floor($f1Pages / 2) + 1);
 $f1LastPage = $f1Pages;
-// 游标锚点：模拟用户在第 middle 页点击 ▶/◀ 时的相邻页锚点
+// 游标锚点：模拟用户在主序列中间页点击下一页/上一页时的锚点
 $homeAnchorList = $homeMidPage > 1 ? thread_find_by_fids($fids, $homeMidPage, 20, 'lastpid') : array();
 $homeNextCursor = thread_list_cursor($homeAnchorList, 'lastpid', TRUE);
 $homePrevCursor = thread_list_cursor($homeAnchorList, 'lastpid', FALSE);
@@ -651,7 +651,7 @@ if($f1NextCursor) {
 		thread_list_access_filter($threadlist, 0);
 	});
 }
-// 主题页按路由真实流程：原始主题行 + 回帖游标页（作者并入用户批量预取）+ 格式化回写
+// 主题页按路由真实流程：读取原始主题行，回帖游标分页（作者并入用户批量预取），再回写格式化主题缓存
 $rows[] = stress_bench('主题页 普通帖（~10 楼）', $threadIters, function() use ($normalTid) {
 	$thread = thread_read_cache_raw($normalTid);
 	list($postlist, $has_more) = post_find_page($normalTid, 100, 0, 'next', 1, array($thread['uid'], $thread['lastuid']));
@@ -683,7 +683,7 @@ $rows[] = stress_bench('缓存读取 cache_get(runtime)', $cacheIters, function(
 	cache_get('runtime');
 });
 
-// 写操作：用普通会员 gid=101，消息带 <p> 标签且长度为 msgmin~msgmax 随机，走完整 HTML 过滤
+// 写操作：普通会员 gid=101，正文带 <p> 标签且长度在 msgmin~msgmax 随机，走完整 HTML 过滤
 $writeGid = 101;
 $writeLongip = ip2long('1.2.3.4');
 $benchPools = stress_fragments();
@@ -785,7 +785,7 @@ function stress_ext_args(): array {
 	if(!$extdir || !is_dir($extdir)) $extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
 	$real = realpath($extdir);
 	$real AND $extdir = $real;
-	// 内置服务器属于 cli SAPI：显式开启 OPcache 与输出缓冲，贴近线上 php.ini 默认（output_buffering=4096）
+	// 内置服务器属于 CLI SAPI：显式开启 OPcache 与输出缓冲，贴近线上 php.ini 默认（output_buffering=4096）
 	$cmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir, '-d', 'opcache.enable_cli=1', '-d', 'output_buffering=4096');
 	$is_win = PHP_OS_FAMILY === 'Windows';
 	foreach(array('pdo_sqlite', 'mbstring', 'gd', 'openssl', 'fileinfo') as $name) {
@@ -798,7 +798,7 @@ function stress_ext_args(): array {
 	return $cmd;
 }
 
-// 按 Cookie 会话复用 curl 句柄（HTTP keep-alive），避免把 TCP 建连耗时计入每次请求
+// 按 Cookie 会话复用 curl 句柄（HTTP keep-alive），避免把 TCP 建连耗时计入请求
 function stress_curl(string $method, string $url, ?array $data = NULL, ?string $jar = NULL, bool $ajax = FALSE): array {
 	!isset($GLOBALS['stress_curl_handles']) AND $GLOBALS['stress_curl_handles'] = array();
 	$key = $jar ?? '';
@@ -898,7 +898,7 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	$siteconf['url_rewrite_on'] = 0;
 	file_put_contents($site.'conf/conf.php', "<?php\r\nreturn ".var_export($siteconf, TRUE).";\r\n");
 
-	// 为 HTTP 登录准备会员账号密码
+	// 为 HTTP 登录准备会员账号与密码
 	$pdo = stress_pdo($dbfile);
 	$hash = password_hash('StressPass!2026', PASSWORD_DEFAULT);
 	$pdo->prepare('UPDATE bbs_user SET email=?, username=?, gid=101, password=? WHERE uid=2')->execute(array('member@example.com', 'member', $hash));
@@ -934,7 +934,7 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 
 	$jar = $workdir.'http_cookies.txt';
 	is_file($jar) AND unlink($jar);
-	// 预热一次，建立会话与缓存
+	// 预热一次：建立会话与缓存
 	list($c, $b) = stress_curl('GET', $base.'/', NULL, $jar);
 
 	$normalTid = (int)$meta['normal_tid'];
@@ -1006,7 +1006,7 @@ function stress_http_bench(string $root, string $workdir, string $dbfile, array 
 	stress_print_header();
 	foreach($rows as $r) stress_print_row($r);
 
-	// 服务器日志检查
+	// 检查服务器日志
 	$logtext = (string)file_get_contents($logfile);
 	if(preg_match_all('/PHP (Fatal|Parse|Warning|Deprecated|Notice)[^\r\n]*/', $logtext, $mm)) {
 		foreach(array_slice($mm[0], 0, 5) as $line) echo "  服务器日志异常: $line\n";

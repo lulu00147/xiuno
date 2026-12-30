@@ -1,11 +1,11 @@
 <?php
 
-// 生产模式(DEBUG=0) model.min.php：生成、关键函数加载、源码更新自动重建
+// 生产模式（DEBUG=0）模型合并文件：首次生成、关键函数加载、源码更新自动重建
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 define('DEBUG', 0); // 须在 bootstrap 之前定义
 include __DIR__.'/bootstrap.php';
 
-// DEBUG=0 时框架会关闭错误显示，用 shutdown 钩子兜底捕获致命错误
+// DEBUG=0 时框架关闭错误显示，使用 shutdown 钩子捕获致命错误
 register_shutdown_function(function() {
 	$e = error_get_last();
 	if($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_COMPILE_ERROR, E_CORE_ERROR))) {
@@ -21,16 +21,16 @@ include $root.'/model/plugin.func.php'; // 与 index.php 一致，先定义 plug
 
 $min = $tmp.'model.min.php';
 
-// 1. 首次生成
+// 1. 首次生成模型合并文件
 include $root.'/model.inc.php';
 ck('合并文件生成', is_file($min) && filesize($min) > 1000);
 ck('关键函数加载', function_exists('user_password_hash') && function_exists('thread_find_by_tids') && function_exists('attach_find_by_pid'));
 
-// 2. 源码更新触发重建：把合并文件时间回退，用子进程重新加载（避免本进程函数重复声明）
+// 2. 源码更新触发重建：回退合并文件修改时间后用子进程重新加载，避免本进程函数重复声明
 clearstatcache(TRUE, $min);
 touch($min, time()-86400*365);
 clearstatcache(TRUE, $min);
-// 清除节流标记，确保子进程按源文件 mtime 判定重建
+// 清除节流标记，确保子进程按源文件修改时间判定重建
 is_file($min.'.check') AND unlink($min.'.check');
 
 $code = 'define("DEBUG",0);define("APP_PATH",'.var_export($root.'/', TRUE).');'

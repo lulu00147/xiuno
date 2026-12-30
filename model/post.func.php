@@ -96,7 +96,6 @@ function post_create($arr, $fid) {
 	// 回帖
 	if($tid > 0) {
 		
-		// todo: 如果是老帖，不更新 lastpid
 		if(thread__update($tid, array('posts+'=>1, 'lastpid'=>$pid, 'lastuid'=>$uid, 'last_date'=>$time)) === FALSE) $ok = FALSE;
 		if($ok && $uid) {
 			$user = user__update($uid, array('posts+'=>1), TRUE);

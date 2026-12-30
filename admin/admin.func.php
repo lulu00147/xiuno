@@ -69,7 +69,7 @@ function admin_asset_url($url) {
 	return (str_starts_with($url, '/') || str_contains($url, '://')) ? $url : '../'.$url;
 }
 
-// bootstrap style
+// Bootstrap 风格标签页
 function admin_tab_active($arr, $active) {
 	// hook admin_tab_active_start.php
 	$s = '';

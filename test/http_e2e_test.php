@@ -1,6 +1,6 @@
 <?php
 
-// HTTP 端到端集成测试：临时副本 + PHP 内置服务器，覆盖安装、登录、CSRF、发帖、后台转义回归
+// HTTP 端到端测试：临时站点副本 + PHP 内置服务器，覆盖安装、登录、CSRF、发帖、后台转义与游标分页
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
@@ -72,7 +72,7 @@ function e2e_cli(array $phpcmd, array $args): array {
 
 $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_e2e_'.getmypid().DIRECTORY_SEPARATOR;
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
-// 复制运行所需目录（不含测试、运行时与本地配置）
+// 复制运行所需目录，不含测试、运行时数据与本地配置
 foreach(array('admin', 'install', 'lang', 'model', 'route', 'tool', 'xiunophp') as $dir) {
 	test_copy_tree($root.'/'.$dir, $tmp.$dir);
 }
@@ -91,7 +91,7 @@ foreach(array('pdo_sqlite', 'mbstring', 'gd', 'openssl', 'curl') as $name) {
 	$file = PHP_OS_FAMILY === 'Windows' ? 'php_'.$name.'.dll' : $name.'.so';
 	is_file($extdir.DIRECTORY_SEPARATOR.$file) AND $phpcmd = array_merge($phpcmd, array('-d', 'extension='.$file));
 }
-// 找一个空闲端口
+// 申请空闲端口
 $probe = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
 $addr = stream_socket_get_name($probe, FALSE);
 fclose($probe);
@@ -118,7 +118,7 @@ $base = 'http://127.0.0.1:'.$port;
 $cookie_file = $tmp.'cookies.txt';
 $dbfile = $tmp.'db/xiuno.sqlite';
 
-// 0. http_request 重定向方法语义与错误状态处理
+// 0. http_request：重定向方法语义与错误状态
 file_put_contents($tmp.'http_probe.php', <<<'PHP'
 <?php
 $op = $_GET['op'] ?? '';
@@ -143,7 +143,7 @@ $errno = 0; $errstr = '';
 $r = http_request($probe.'?op=status&code=404', 'GET', '', '', 5, 1, $probe_opts);
 ck('http_request 非 2xx 返回 FALSE 并记录错误', $r === FALSE && $errno === -1 && str_contains($errstr, '404'));
 
-// 1. 安装（安装入口不走前台 CSRF）；先验证方法限制与失败路径错误信息已转义
+// 1. 安装：安装入口不校验前台 CSRF，校验请求方法限制与错误信息转义
 list($code, $body) = e2e_req('GET', $base.'/install/index.php?action=env');
 ck('安装环境检测列出 OpenSSL 并通过', $code === 200 && preg_match('/OpenSSL.*?text-success/s', $body) === 1);
 list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=env', array());
@@ -170,7 +170,7 @@ $pdo = NULL;
 list($code, $body) = e2e_req('GET', $base.'/index.php');
 ck('首页 200', $code === 200 && str_contains($body, 'Xiuno BBS'));
 
-// 3. 登录：无 CSRF 拒绝，有 CSRF 成功并重建 session
+// 3. 登录：无 CSRF 令牌拒绝，令牌有效则重建会话
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
 $token = test_csrf_token($loginhtml);
 $sid_before = '';
@@ -196,7 +196,7 @@ foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
 ck('会话 ID 登录后重建', !empty($sess) && $sid_after !== '' && $sid_after === ($sess['sid'] ?? '') && $sid_before !== $sid_after);
 $pdo = NULL;
 
-// 4. 发主题：原始入库、输出转义、HTML 过滤
+// 4. 发主题：正文只存原文、输出转义与 HTML 过滤
 list($code, $formhtml) = e2e_req('GET', $base.'/index.php?thread-create.htm');
 $token2 = test_csrf_token($formhtml);
 ck('登录态可访问发帖页', $code === 200 && strlen($token2) === 64);
@@ -222,7 +222,7 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array
 $j = json_decode($body, TRUE);
 ck('回帖成功返回楼层 HTML', is_array($j) && ($j['code'] ?? '') === '0' && str_contains((string)($j['message'] ?? ''), 'reply-body'));
 
-// 5. 后台：退出后以管理员登录，二次密码登录 + 版块编辑原始入库/输出转义无二次转义
+// 5. 后台：退出后以管理员登录，校验二次密码登录与版块编辑输出转义
 list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm', null, TRUE);
 $j = json_decode($body, TRUE);
 ck('GET 退出被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
@@ -270,7 +270,7 @@ ck('后台编辑页不再二次转义', str_contains($formhtml2, 'value="A&amp;B
 list($code, $forumhtml) = e2e_req('GET', $base.'/index.php?forum-1.htm');
 ck('前台版块名/简介输出转义', str_contains($forumhtml, 'A&amp;B &quot;quote&quot; &lt;x&gt;') && !str_contains($forumhtml, '<script>alert(1)</script>'));
 
-// 5b. 版主操作回归：关闭主题（覆盖按 tid 遍历及 modlog 记录）
+// 6. 版主操作：关闭主题时按 tid 遍历并写入管理日志
 list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('tidarr' => array(1), 'close' => 1, '_token' => $itoken), TRUE);
 $j = json_decode($body, TRUE);
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
@@ -279,7 +279,7 @@ $logcount = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=1 AND ac
 ck('版主关闭主题生效并记录日志', is_array($j) && ($j['code'] ?? '') === '0' && $closed === 1 && $logcount === 1);
 $pdo = NULL;
 
-// 5c. CLI 工具不受运行级别/会话限制：重置密码与远程图片本地化脚本
+// 7. CLI 工具：不受运行级别与会话限制，覆盖重置密码与远程图片本地化
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/resetpw.php', 'user1', 'ResetPass!2026'));
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $hash = (string)$pdo->query("SELECT password FROM bbs_user WHERE username='user1'")->fetchColumn();
@@ -288,12 +288,12 @@ $pdo = NULL;
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/save_remote_image.php', '1'));
 ck('CLI save_remote_image 可执行', $rc === 0 && str_contains($out, '已处理 1 篇帖子'));
 
-// 5d. 插件写操作拒绝 GET
+// 8. 插件写操作拒绝 GET 请求
 list($code, $body) = e2e_req('GET', $base.'/admin/index.php?plugin-enable-nonexistent.htm', null, TRUE);
 $j = json_decode($body, TRUE);
 ck('后台插件写操作拒绝 GET', is_array($j) && ($j['code'] ?? '') === '-1');
 
-// 6. 后台各列表页可正常渲染（模板变量与转义回归）
+// 9. 后台各列表页正常渲染（模板变量与转义）
 $admin_pages = array(
 	'index' => '后台首页',
 	'setting-base' => '站点设置',
@@ -308,7 +308,7 @@ foreach($admin_pages as $q => $label) {
 	ck($label.'页面正常渲染', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
 }
 
-// 7. 纯游标分页：首页/版块列表无数字页码，按 ◀ ▶ 游标往返
+// 10. 主题列表纯游标分页：无数字页码，按游标往返
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 $stmt = $pdo->prepare('INSERT INTO bbs_thread (fid, uid, subject, create_date, last_date, lastpid) VALUES (1, 1, ?, ?, ?, ?)');
 for($i = 0; $i < 25; $i++) $stmt->execute(array('cursor-item-'.$i, time(), time(), 900000 + $i));
@@ -339,7 +339,7 @@ list($code, $forum2) = e2e_req('GET', $e2e_abs($mf[1] ?? ''));
 ck('版块纯游标下一页返回剩余主题', $code === 200 && str_contains($forum2, 'cursor-item-0')
 	&& !str_contains($forum2, 'cursor-item-24'));
 
-// 8. 主题回帖纯游标分页：楼层号随 page 参数递增，◀ ▶ 往返无数字页码
+// 11. 回帖纯游标分页：楼层号随 page 递增，按游标往返
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 $ins = $pdo->prepare('INSERT INTO bbs_post (tid, uid, isfirst, create_date, message, files, images, doctype, quotepid) VALUES (1, 1, 0, ?, ?, 0, 0, 0, 0)');
 for($i = 0; $i < 103; $i++) $ins->execute(array(time(), 'post-marker-'.$i));
@@ -358,7 +358,7 @@ list($code, $thback) = e2e_req('GET', $e2e_abs($mth[1] ?? ''));
 ck('主题页纯游标上一页回到首屏', $code === 200 && str_contains($thback, 'post-marker-0')
 	&& !str_contains($thback, 'post-marker-102'));
 
-// 停止服务器并清理
+// 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);
 if($GLOBALS['test_failed'] > 0 && $logtext !== '') {

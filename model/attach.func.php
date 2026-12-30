@@ -238,7 +238,7 @@ function attach_type($name, $types) {
 	return 'other';
 }
 
-// 扫描垃圾的附件，每日清理一次
+// 清理超过一天的临时附件，由每日定时任务调用
 function attach_gc() {
 	global $time, $conf;
 	// hook model_attach_gc_start.php

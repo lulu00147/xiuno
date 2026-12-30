@@ -1,13 +1,13 @@
 <?php
 
-// 官方写法收敛测试：encrypt/http/HTML 过滤等去掉低版本与死代码后行为不变
+// 收敛回归：校验收敛后的公共函数、模板缓存、路由与前端行为保持等价
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
 
 $tmp = sys_get_temp_dir().'/xiuno_compat_'.getmypid().'/';
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 
-// 加载待测 xiunophp 工具函数
+// 加载待测的 xiunophp 工具函数
 include $root.'/xiunophp/array.func.php';
 include $root.'/xiunophp/misc.func.php';
 include $root.'/xiunophp/file.func.php';
@@ -24,11 +24,11 @@ foreach(array('hello', '中文测试', '', str_repeat('x', 100), 'token:1:123456
 ck('xn_encrypt 篡改拒绝', xn_decrypt('AAAA'.substr(xn_encrypt('x'), 4)) === '');
 ck('xn_key 读配置', xn_key() === 'test-key-1234567890abcdef');
 
-// ---- 官方函数写法 ----
+// ---- 官方函数写法检查 ----
 ck('str_starts_with 可用', str_starts_with('https://x', 'https://'));
 ck('random_int 可用', is_int(random_int(1, 10)));
 
-// ---- 已删除的低版本兼容文件不再存在 ----
+// ---- 低版本兼容文件清理检查 ----
 ck('MySQL 驱动与安装脚本已删除', !is_file($root.'/xiunophp/db_pdo_mysql.class.php') && !is_file($root.'/install/install.sql'));
 ck('未使用的 zip 工具及旧降级实现已删除', !is_file($root.'/xiunophp/xn_zip.func.php') && !is_file($root.'/xiunophp/xn_zip_old.func.php'));
 ck('md5.js 死文件已删除', !is_file($root.'/view/js/md5.js'));
@@ -40,7 +40,7 @@ ck('第三方前端库与字体已移除', !is_file($root.'/view/js/jquery.min.j
 	&& !is_file($root.'/view/css/bootstrap2.css') && !is_file($root.'/view/css/bootstrap-bbs.css')
 	&& !is_file($root.'/view/css/bootstrap-bbs.min.css') && !is_dir($root.'/view/font'));
 
-// ---- 残留降支检查（源码级）----
+// ---- 低版本降级分支残留检查（源码级） ----
 $encSrc = file_get_contents($root.'/xiunophp/xn_encrypt.func.php');
 ck('encrypt 使用官方 AES-GCM 且无公司私有扩展探测', str_contains($encSrc, 'aes-256-gcm') && !str_contains($encSrc, "function_exists('xiuno_"));
 $miscSrc = file_get_contents($root.'/xiunophp/misc.func.php');
@@ -75,7 +75,7 @@ ck('置顶列表缓存带统一失效入口', str_contains(file_get_contents($ro
 	&& str_contains(file_get_contents($root.'/model/thread_top.func.php'), "cache_delete('thread_top_map')")
 	&& str_contains(file_get_contents($root.'/model/thread.func.php'), 'thread_top_cache_delete();'));
 
-// ---- 代码态 @ 抑制符为 0（token 级，排除注释与字符串）----
+// ---- @ 抑制符为零（token 级扫描，排除注释与字符串） ----
 $suppressed = 0;
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 foreach($it as $f) {
@@ -87,7 +87,7 @@ foreach($it as $f) {
 }
 ck('代码态无 @ 抑制符', $suppressed === 0);
 
-// ---- 格式化函数行为不变 ----
+// ---- 格式化函数行为回归 ----
 $installSql = file_get_contents($root.'/install/install_sqlite.sql');
 ck('password 字段可容纳官方散列', str_contains($installSql, 'password TEXT NOT NULL') && !str_contains($installSql, 'salt'));
 ck('官方散列超过旧 char(32)', strlen(password_hash('abc', PASSWORD_DEFAULT)) > 32);
@@ -95,7 +95,7 @@ ck('humandate 秒级', str_contains(humandate($_SERVER['time'] - 5), '秒前'));
 ck('humannumber 万', humannumber(200000) === '20万');
 ck('humansize K', humansize(2048) === '2.00K');
 
-// ---- 本轮收敛回归 ----
+// ---- 路由、后台、表单与模板收敛回归 ----
 $threadTpl = file_get_contents($root.'/view/htm/thread.htm');
 $bbsJs = file_get_contents($root.'/view/js/bbs.js');
 ck('删除首帖跳转携带版块号', str_contains($threadTpl, 'data-fid="') && str_contains($bbsJs, "jthis.data('fid')"));
@@ -192,7 +192,7 @@ ck('附件列表标题走语言键', str_contains(file_get_contents($root.'/mode
 ck('表名前缀由驱动统一添加', str_contains(file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php'), 'db_ident($this->tablepre.$table)')
 	&& !str_contains(file_get_contents($root.'/xiunophp/db.func.php'), '$d->count($d->tablepre'));
 
-// ---- 前端与后台收敛回归 ----
+// ---- 前端与后台交互收敛回归 ----
 $postTpl = file_get_contents($root.'/view/htm/post.htm');
 ck('附件列表标签闭合且进度条变量已声明', !str_contains($postTpl, '<ul class="attachlist"><ul>') && str_contains($postTpl, 'var jprogressbar'));
 $xiunoJs = file_get_contents($root.'/view/js/xiuno.js');
@@ -319,7 +319,7 @@ ck('正文单存原文，读取时按 doctype 渲染', str_contains($postModel, 
 ck('版块图标目录缺失时自动创建', str_contains($adminForumRoute, 'xn_mkdir_force($icondir)'));
 ck('版块图标上传控件不带 multiple', !str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), 'type="file" multiple'));
 
-// ---- 静态风格六条规范回归 ----
+// ---- 静态风格六条约束回归 ----
 $allSrc = '';
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 foreach($it as $f) {
@@ -438,7 +438,7 @@ ck('帖子与附件 ID 参数整数化', str_contains($postRouteSrc, "\$tid = in
 ck('核心工具对未初始化超级全局安全兜底', str_contains(file_get_contents($root.'/xiunophp/misc.func.php'), "_SERVER('lang', array())")
 	&& str_contains(file_get_contents($root.'/xiunophp/xn_html_safe.func.php'), "\$child = \$first ? \$first : \$next;"));
 
-// ---- 本轮收敛断言 ----
+// ---- 公共函数与路由校验收敛 ----
 ck('插件清缓存同时清理模板编译产物并保留锁', str_contains(file_get_contents($root.'/model/plugin.func.php'), "glob(\$conf['tmp_path'].'*')")
 	&& str_contains(file_get_contents($root.'/model/plugin.func.php'), "!is_file(\$file) || str_ends_with(\$file, '.lock')"));
 $adminGroupRoute = file_get_contents($root.'/admin/route/group.php');
@@ -462,7 +462,7 @@ ck('后台查找页与缓存页补齐页面标题', str_contains(file_get_conten
 ck('头部 BASE_HREF 与页脚配置值转义', str_contains(file_get_contents($root.'/view/htm/header.inc.htm'), 'form_esc(BASE_HREF)')
 	&& str_contains(file_get_contents($root.'/view/htm/footer.inc.htm'), "intval(\$conf['url_rewrite_on'] ?? 0)"));
 
-// ---- 本轮收敛断言（第二轮） ----
+// ---- 模板编译缓存与路由边界 ----
 $xiunophpSrc = file_get_contents($root.'/xiunophp/xiunophp.php');
 ck('请求参数合并保留数字键', str_contains($xiunophpSrc, 'array_replace($_COOKIE, $_POST, $_GET, xn_url_parse($_SERVER[\'REQUEST_URI\']));')
 	&& !str_contains($xiunophpSrc, 'array_merge($_COOKIE, $_POST, $_GET'));
@@ -483,7 +483,7 @@ touch($tplInner, time() + 5);
 clearstatcache();
 $tpl_mtime2 = plugin_template_mtime($tplOuter);
 ck('模板依赖文件更新会刷新编译判断时间', $tpl_mtime2 > $tpl_mtime1 && $tpl_mtime2 >= time() + 4);
-// 依赖清单：编译后仅比对 mtime 即可判定过期，不再每请求读取模板全文
+// 依赖清单：编译后只比对依赖文件修改时间即可判定过期，无需每请求读取模板全文
 $tplCompiled = $tmp.'tpl_outer.compiled';
 file_put_contents($tplOuter, '<template include="'.$tplInner.'"><slot name="x">X</slot></template>');
 touch($tplInner, time());
@@ -550,7 +550,7 @@ foreach(array('lang/zh-cn/bbs.php', 'lang/en-us/bbs.php', 'lang/zh-cn/bbs_admin.
 ck('中文移动主题文案正确且版块列表复用通用编辑键', str_contains(file_get_contents($root.'/lang/zh-cn/bbs.php'), "'move_thread' => '移动主题'")
 	&& str_contains(file_get_contents($root.'/admin/view/htm/forum_list.htm'), "lang('edit')"));
 
-// ---- 本轮收敛断言（第三轮） ----
+// ---- 事务收尾、校验、路径解析与模型清单 ----
 $postModelSrc = file_get_contents($root.'/model/post.func.php');
 $pluginCompileSrc = file_get_contents($root.'/model/plugin_compile.func.php');
 $forumAccessSrc = file_get_contents($root.'/model/forum_access.func.php');
@@ -577,7 +577,7 @@ $listPart = substr($modelIncSrc, 0, strpos($modelIncSrc, '$model_load_files = TR
 preg_match_all("/APP_PATH\.'([^']+)',/", $listPart, $mList);
 ck('模型合并清单与静态包含语句一致', $mInc[1] === $mList[1] && count($mInc[1]) === 17);
 
-// ---- 本轮收敛断言（第四轮） ----
+// ---- 版主弹窗、批量删除与事务收尾 ----
 $bbsSrc = file_get_contents($root.'/view/js/bbs.js');
 $modScripts = array();
 foreach(array('mod_close', 'mod_delete', 'mod_move', 'mod_top') as $mod) {
@@ -603,7 +603,7 @@ ck('事务收尾封装覆盖置顶与用户组模型', str_contains(file_get_con
 	&& str_contains(file_get_contents($root.'/model/group.func.php'), 'model_tx_rollback()')
 	&& str_contains($attachModelSrc, 'model_tx_rollback(NULL, TRUE)'));
 
-// ---- 本轮收敛断言（第五轮） ----
+// ---- 帖路由校验、会话行与插件状态 ----
 $routePostSrc = file_get_contents($root.'/route/post.php');
 $postModelSrc5 = file_get_contents($root.'/model/post.func.php');
 $sessModelSrc = file_get_contents($root.'/model/session.func.php');
@@ -618,7 +618,7 @@ ck('插件状态写入统一由 plugin_state_set 封装', str_contains($pluginMo
 ck('表单尺寸样式限制合法单位', str_contains(file_get_contents($root.'/model/form.func.php'), "preg_match('#^-?\\d+(?:\\.\\d+)?(?:px|%|em|rem|vw|vh)?$#', \$val)"));
 ck('Redis 删除返回值显式比较', str_contains(file_get_contents($root.'/xiunophp/cache_redis.class.php'), '$this->link->del($k) > 0;'));
 
-// ---- 本轮收敛断言（第六轮） ----
+// ---- 配置写入、图片处理与缓存失败路径 ----
 $fileFuncSrc = file_get_contents($root.'/xiunophp/file.func.php');
 $forumModelSrc = file_get_contents($root.'/model/forum.func.php');
 $attachModelSrc6 = file_get_contents($root.'/model/attach.func.php');
@@ -651,7 +651,7 @@ ck('令牌过期、请求重试与缓存失败路径收敛', str_contains($admin
 	&& str_contains($cacheDbSrc6, 'public function fail()')
 	&& substr_count($cacheDbSrc6, 'return $this->fail();') === 5);
 
-// ---- 本轮收敛断言（第七轮） ----
+// ---- 表单错误处理、目录创建与样式白名单 ----
 $formErrorTemplates = array('view/htm/post.htm', 'view/htm/user_create.htm', 'view/htm/user_login.htm',
 	'view/htm/my_password.htm', 'admin/view/htm/other_cache.htm', 'admin/view/htm/setting_base.htm',
 	'admin/view/htm/user_create.htm', 'admin/view/htm/user_update.htm');
@@ -671,7 +671,7 @@ ck('递归建目录与键规范化收敛为公共函数',
 	&& str_contains(file_get_contents($root.'/model/kv.func.php'), 'return xn_key_normalize($k);'));
 ck('CSS 背景图 URL 白名单拒绝分隔符', str_contains($htmlSafeSrc6, '<>();]+\)$#i'));
 
-// ---- 本轮收敛断言（第八轮） ----
+// ---- 数据库/缓存实例入口与后台权限字段 ----
 $dbFuncSrc8 = file_get_contents($root.'/xiunophp/db.func.php');
 $cacheFuncSrc8 = file_get_contents($root.'/xiunophp/cache.func.php');
 $adminGroupSrc8 = file_get_contents($root.'/admin/route/group.php');
@@ -690,7 +690,7 @@ ck('快速回复错误分支统一由 xn.form_error 处理',
 	!str_contains($threadTplSrc8, 'xn.is_number(code)')
 	&& str_contains($threadTplSrc8, 'xn.form_error(jform, jsubmit, code, message);'));
 
-// ---- 本轮收敛断言（第九轮） ----
+// ---- URL 参数、用户缓存与错误重试 ----
 $httpFuncSrc9 = file_get_contents($root.'/xiunophp/http.func.php');
 $dbSqliteSrc9 = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
 $cacheFuncSrc9 = file_get_contents($root.'/xiunophp/cache.func.php');
@@ -706,7 +706,7 @@ ck('瞬时错误重试与缓存错误日志统一入口', substr_count($dbSqlite
 	&& str_contains(file_get_contents($root.'/xiunophp/cache_memcached.class.php'), 'cache_error_log($this->errstr);')
 	&& str_contains($xiunophpMiscSrc9, "\$seconds = (int)(isset(\$_SERVER['time']) ? \$_SERVER['time'] : time()) - (int)\$timestamp;"));
 
-// ---- 本轮收敛断言（第十轮） ----
+// ---- 正文上限、图片尺寸与前端状态机 ----
 $xiunoJsSrc10 = file_get_contents($root.'/view/js/xiuno.js');
 $uiJsSrc10 = file_get_contents($root.'/view/js/ui.js');
 ck('正文上限与图片默认尺寸单一来源', substr_count($postModelSrc, '2028000') === 1
@@ -721,7 +721,7 @@ ck('前端状态机与下拉关闭收敛', str_contains($uiJsSrc10, 'function cl
 	&& str_contains($uiJsSrc10, "finish(ok ? 0 : -1, ok ? 'success' : 'error');")
 	&& substr_count($uiJsSrc10, 'xn.eval_script(r.script_sections, eval_args);') === 2);
 
-// ---- 本轮收敛断言（第十一轮） ----
+// ---- 前端尺寸计算与类名工具 ----
 $uiJsSrc11 = file_get_contents($root.'/view/js/ui.js');
 ck('尺寸计算按方向扣除内边距与边框', str_contains($uiJsSrc11, "var side1 = dimension === 'width' ? 'Left' : 'Top';")
 	&& str_contains($uiJsSrc11, "var side2 = dimension === 'width' ? 'Right' : 'Bottom';")
@@ -731,7 +731,7 @@ ck('类名增删收敛为单一遍历函数', str_contains($uiJsSrc11, 'function
 	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, true);')
 	&& str_contains($uiJsSrc11, 'return eachClassName(this, names, false);'));
 
-// ---- 本轮收敛断言（第十二轮） ----
+// ---- 前端集合筛选与事件取消 ----
 $uiJsSrc12 = file_get_contents($root.'/view/js/ui.js');
 ck('集合筛选与事件取消收敛为单一入口', str_contains($uiJsSrc12, 'function filterCollection(collection, fn, invert)')
 	&& str_contains($uiJsSrc12, 'return filterCollection(this, fn, false);')
@@ -740,17 +740,17 @@ ck('集合筛选与事件取消收敛为单一入口', str_contains($uiJsSrc12, 
 	&& substr_count($uiJsSrc12, 'cancelEvent(e);') === 2
 	&& str_contains($uiJsSrc12, "if(el.tagName === 'SELECT' && el.multiple)"));
 
-// ---- 本轮收敛断言（第十三轮） ----
+// ---- 按钮复位与样式校验 ----
 ck('按钮复位不误清空未记录默认文案且校验样式一次清理',
 	str_contains(file_get_contents($root.'/view/js/ui.js'), 'if(default_text !== null && default_text !== undefined) jthis.text(default_text);')
 	&& str_contains(file_get_contents($root.'/view/js/ui.js'), "jform.find('.is-invalid, .has-danger, .form-control-danger').removeClass('is-invalid has-danger form-control-danger');"));
 
-// ---- 本轮收敛断言（第十四轮） ----
+// ---- 后台主题开关分支与调试输出 ----
 ck('后台主题开关分支合并且调试输出无空语句',
 	str_contains(file_get_contents($root.'/admin/route/thread.php'), "thread_update(\$tid, array('closed'=>\$op == 'close' ? 1 : 0))")
 	&& !str_contains(file_get_contents($root.'/xiunophp/misc.func.php'), "\$s .= '';"));
 
-// ---- 本轮收敛断言（第十五轮） ----
+// ---- 测试辅助函数 ----
 $bootstrapSrc = file_get_contents($root.'/test/bootstrap.php');
 $e2eSrc = file_get_contents($root.'/test/http_e2e_test.php');
 $stressSrc = file_get_contents($root.'/test/stress_test.php');
@@ -762,16 +762,16 @@ ck('测试辅助函数目录复制与 Token 提取单一来源',
 	&& !str_contains($e2eSrc.$stressSrc, 'function test_copy_tree(')
 	&& !str_contains($e2eSrc.$stressSrc, 'function test_csrf_token('));
 
-// ---- 本轮收敛断言（第十六轮） ----
+// ---- 文件读取重试 ----
 ck('文件重试读取末次失败不再空等',
 	str_contains(file_get_contents($root.'/xiunophp/file.func.php'), "\$times > 0 AND usleep(100000);"));
 
-// ---- 本轮收敛断言（第十七轮） ----
+// ---- 安装消息模板数组消息处理 ----
 ck('安装消息模板与前后台一致处理数组消息',
 	str_contains(file_get_contents($root.'/install/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;')
 	&& str_contains(file_get_contents($root.'/admin/view/htm/message.htm'), 'is_array($message) ? form_esc(print_r($message, 1)) : $message;'));
 
-// ---- 安全专项：改密后旧会话失效 ----
+// ---- 会话安全：改密后失效其他会话 ----
 $myRouteSec = file_get_contents($root.'/route/my.php');
 $adminUserRouteSec = file_get_contents($root.'/admin/route/user.php');
 $resetpwSrcSec = file_get_contents($root.'/tool/resetpw.php');
@@ -782,7 +782,7 @@ ck('改密/重置密码后失效该用户其他会话', str_contains($sessModelS
 	&& str_contains($adminUserRouteSec, "isset(\$update['password']) AND sess_delete_by_uid(\$_uid);")
 	&& str_contains($resetpwSrcSec, "sess_delete_by_uid(\$user['uid']);"));
 
-// ---- 性能优化断言（第十四轮） ----
+// ---- 性能：多版块索引、写路径与预取 ----
 $threadModelPerf = file_get_contents($root.'/model/thread.func.php');
 $dbSqlitePerf = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
 $dbFuncPerf = file_get_contents($root.'/xiunophp/db.func.php');
@@ -799,7 +799,7 @@ ck('多版块列表避免 IN 临时排序并支持深尾页反向', str_contains
 ck('发主题跳过新主题我的主题查重', str_contains($threadModelPerf, 'mythread_create($uid, $tid, FALSE)')
 	&& str_contains($mythreadModelPerf, 'function mythread_create($uid, $tid, $check = TRUE)'));
 
-// ---- 游标分页与写路径 RETURNING 断言 ----
+// ---- 性能：游标分页与写路径 RETURNING ----
 $dbSqliteCursor = file_get_contents($root.'/xiunophp/db_pdo_sqlite.class.php');
 $userModelCursor = file_get_contents($root.'/model/user.func.php');
 $indexRouteCursor = file_get_contents($root.'/route/index.php');
@@ -812,7 +812,7 @@ ck('列表相邻页走游标键集查询', str_contains($threadModelPerf, "funct
 	&& str_contains($indexRouteCursor, "thread_find_by_fids(\$fids, 1, \$pagesize + 1, \$order, \$cursor > 0 ? \$cursor : NULL, \$dir)")
 	&& str_contains($forumRouteCursor, "thread_find_by_fid(\$fid, 1, \$pagesize + 1, \$orderby, FALSE, \$cursor > 0 ? \$cursor : NULL, \$dir)"));
 
-// ---- 纯游标分页 + 帖子反向深页 + 请求级缓存预取断言 ----
+// ---- 性能：纯游标分页、引用预取与键集翻页 ----
 $cacheDbCursor = file_get_contents($root.'/xiunophp/cache_db.class.php');
 $cacheRedisCursor = file_get_contents($root.'/xiunophp/cache_redis.class.php');
 $cacheMemCursor = file_get_contents($root.'/xiunophp/cache_memcached.class.php');
@@ -872,7 +872,7 @@ ck('用户计数更新经 RETURNING 取回并复用分组判定', str_contains($
 	&& str_contains(file_get_contents($root.'/model/post.func.php'), "user__update(\$uid, array('posts+'=>1), TRUE)")
 	&& str_contains(file_get_contents($root.'/model/thread.func.php'), "user__update(\$uid, array('threads+'=>1), TRUE)"));
 
-// ---- 路由原始行读取与更新后缓存原地合并 ----
+// ---- 性能：原始行读取与缓存原地合并 ----
 $dbFuncCursor2 = file_get_contents($root.'/xiunophp/db.func.php');
 $attachRouteCursor2 = file_get_contents($root.'/route/attach.php');
 ck('路由只读原始主题行减少无谓格式化', str_contains(file_get_contents($root.'/model/post.func.php'), '$thread = thread_read_cache_raw($tid);')

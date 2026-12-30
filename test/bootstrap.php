@@ -1,7 +1,7 @@
 <?php
 
 /*
- * 测试公共初始化。需要 DEBUG=0 的测试须在引入本文件前自行 define('DEBUG', 0)。
+ * 测试公共初始化。需要 DEBUG=0 的测试须在引入本文件前自行定义 DEBUG 常量。
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -21,7 +21,7 @@ function test_finish(): void {
 	exit($failed ? 1 : 0);
 }
 
-// 测试公共工具：递归复制目录与提取 CSRF Token
+// 测试公共工具：递归复制目录、提取 CSRF 令牌
 function test_copy_tree(string $src, string $dst): void {
 	if(!is_dir($dst)) mkdir($dst, 0777, TRUE);
 	foreach(scandir($src) as $item) {

@@ -203,7 +203,7 @@ function xn_substr($s, $start, $len) {
 	return mb_substr($s, $start, $len, 'UTF-8');
 }
 
-// txt 转换到 html
+// 纯文本转 HTML
 function xn_txt_to_html($s) {
 	$s = (string)$s;
 	// 无待转义字符且为合法 UTF-8 时跳过 htmlspecialchars；空格/制表/换行按需替换
@@ -260,7 +260,7 @@ function pagination_tpl($url, $text, $active = '') {
 	return str_replace(array('{url}', '{text}', '{active}'), array($url, $text, $active), $g_pagination_tpl);
 }
 
-// bootstrap 翻页，命名与 bootstrap 保持一致；$prev_url/$next_url 可携带游标，覆盖相邻页链接
+// 分页导航（Bootstrap 样式）；$prev_url/$next_url 可携带游标，用于覆盖相邻页链接
 function pagination($url, $totalnum, $page, $pagesize = 20, $prev_url = '', $next_url = '') {
 	$pagesize = max(1, (int)$pagesize);
 	$totalnum = max(0, (int)$totalnum);
