@@ -402,18 +402,19 @@ function post_format(&$post) {
 	$post['message_fmt'] = post_message_render($post['message'], $post['doctype'] ?? 0, $gid);
 	if(!empty($post['quotepid'])) $post['message_fmt'] = post_quote($post['quotepid']).$post['message_fmt'];
 	
-	$post['username'] = array_value($user, 'username');
-	$post['user_avatar_url'] = array_value($user, 'avatar_url');
+	$post['username'] = $user['username'] ?? '';
+	$post['user_avatar_url'] = $user['avatar_url'] ?? '';
 	$post['user'] = $user ? $user : user_guest();
 	!isset($post['floor']) AND  $post['floor'] = '';
 	
 	$thread = thread_read_cache($post['tid']);
 	$fid = $thread['fid'] ?? 0;
 	
-	// 权限判断：游客（uid=0）不可凭 uid 相等获得作者权限
+	// 权限判断：游客（uid=0）不可凭 uid 相等获得作者权限；仅版主/管理组（gid 1-5）需查版主权限
 	$isowner = $uid > 0 && $uid == $post['uid'];
-	$post['allowupdate'] = $isowner || forum_access_mod($fid, $gid, 'allowupdate');
-	$post['allowdelete'] = $isowner || forum_access_mod($fid, $gid, 'allowdelete');
+	$canmod = $gid >= 1 && $gid <= 5;
+	$post['allowupdate'] = $isowner || ($canmod && forum_access_mod($fid, $gid, 'allowupdate'));
+	$post['allowdelete'] = $isowner || ($canmod && forum_access_mod($fid, $gid, 'allowdelete'));
 	
 	if($post['files'] > 0) {
 		$attachinfo = attach_find_by_pid($post['pid']);

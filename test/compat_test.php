@@ -704,7 +704,7 @@ ck('瞬时错误重试与缓存错误日志统一入口', substr_count($dbSqlite
 	&& str_contains($cacheFuncSrc9, 'function cache_error_log($errstr)')
 	&& str_contains($cacheRedis, 'cache_error_log($this->errstr);')
 	&& str_contains(file_get_contents($root.'/xiunophp/cache_memcached.class.php'), 'cache_error_log($this->errstr);')
-	&& str_contains($xiunophpMiscSrc9, "\$seconds = (int)_SERVER('time', time()) - (int)\$timestamp;"));
+	&& str_contains($xiunophpMiscSrc9, "\$seconds = (int)(isset(\$_SERVER['time']) ? \$_SERVER['time'] : time()) - (int)\$timestamp;"));
 
 // ---- 本轮收敛断言（第十轮） ----
 $xiunoJsSrc10 = file_get_contents($root.'/view/js/xiuno.js');

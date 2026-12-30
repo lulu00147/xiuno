@@ -145,6 +145,7 @@ ck('xn_html_safe 拒绝含分隔符的 background-image URL', !str_contains(xn_h
 ck('xn_html_safe 保留泰文内容', str_contains(xn_html_safe('<p>สวัสดี</p>'), 'สวัสดี'));
 ck('xn_html_safe 纯文本快速路径保持原样', xn_html_safe("纯文本 plain\nline2\tend") === "纯文本 plain\nline2\tend"
 	&& xn_html_safe('a & b') === 'a &amp; b' && xn_html_safe('a > b') === 'a &gt; b');
+ck('xn_html_safe 含 NUL 时移除且不走快速路径', xn_html_safe("a\0b") === 'ab' && !str_contains(xn_html_safe("a\0<script>x</script>b"), '<script'));
 ck('Base64 解码统一入口兼容 data URL 与原始串', base64_decode_file_data('data:image/png;base64,aGVsbG8=') === 'hello'
 	&& base64_decode_file_data('aGVs bG8=') === 'hello' && base64_decode_file_data('data:image/png,') === ''
 	&& base64_decode_file_data('data:image/png') === FALSE);

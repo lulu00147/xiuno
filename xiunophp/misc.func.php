@@ -319,8 +319,8 @@ function pagination_cursor($prev_url = '', $next_url = '') {
 }
 
 function humandate($timestamp, $lan = array()) {
-	$seconds = (int)_SERVER('time', time()) - (int)$timestamp;
-	$lan = _SERVER('lang') ?: $lan;
+	$seconds = (int)(isset($_SERVER['time']) ? $_SERVER['time'] : time()) - (int)$timestamp;
+	$lan = !empty($_SERVER['lang']) ? $_SERVER['lang'] : $lan;
 	if(!$lan) $lan = array(
 		'month_ago'=>'月前',
 		'day_ago'=>'天前',
