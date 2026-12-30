@@ -182,6 +182,13 @@ ck('管理员密码为官方散列', !empty($admin) && password_verify('Passw0rd
 $pdo->exec("INSERT INTO bbs_user (gid,email,username,password,create_ip,create_date,login_ip,login_date,logins) VALUES (101,'user1@example.com','user1',".$pdo->quote(password_hash('UserPass!2026', PASSWORD_DEFAULT)).",0,0,0,0,1)");
 $pdo = NULL;
 
+// 1.1 安装完成后入口拒绝重装，且不会创建第二个站点库
+list($code, $guarded) = e2e_req('GET', $base.'/install/index.php');
+ck('安装后入口拒绝重装', $code === 200 && (str_contains($guarded, '程序已经安装过了') || str_contains($guarded, 'have been installed')));
+list($code, $guarded2) = e2e_req('POST', $base.'/install/index.php?action=db', array('path'=>'./db/other.sqlite', 'adminemail'=>'x@y.c', 'adminuser'=>'x', 'adminpass'=>'Passw0rd!2026'));
+ck('安装后提交不会重建站点', $code === 200 && !is_file($tmp.'db/other.sqlite')
+	&& (str_contains($guarded2, '程序已经安装过了') || str_contains($guarded2, 'have been installed')));
+
 // 2. 首页
 list($code, $body) = e2e_req('GET', $base.'/index.php');
 ck('首页 200', $code === 200 && str_contains($body, 'Xiuno BBS'));
@@ -485,10 +492,14 @@ is_dir($pdir.'/hook') || mkdir($pdir.'/hook', 0777, TRUE);
 file_put_contents($pdir.'/conf.json', json_encode(array('name'=>'Test Marker', 'uid'=>1, 'username'=>'admin', 'brief'=>'t',
 	'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0), JSON_UNESCAPED_UNICODE));
 file_put_contents($pdir.'/hook/index_start.htm', '<p id="test-marker">MARK</p>');
+file_put_contents($pdir.'/install.php', "<?php\nfile_put_contents(APP_PATH.'plugin/testmarker/script-install.txt', 'ok');\n");
+file_put_contents($pdir.'/unstall.php', "<?php\nfile_put_contents(APP_PATH.'plugin/testmarker/script-unstall.txt', 'ok');\n");
+file_put_contents($pdir.'/setting.php', "<?php\necho 'setting-script-run';\n");
 ck('插件测试目录已创建', is_file($pdir.'/conf.json') && is_file($pdir.'/hook/index_start.htm'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-testmarker.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 ck('插件安装成功', is_array($j) && ($j['code'] ?? '') === '0');
+ck('插件安装脚本执行', is_file($pdir.'/script-install.txt'));
 list($code, $h1) = e2e_req('GET', $base.'/index.php');
 ck('插件模板钩子生效', $code === 200 && str_contains($h1, 'test-marker'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-disable-testmarker.htm', array('_token'=>$itoken), TRUE);
@@ -499,12 +510,15 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-enable-testm
 $j = json_decode($body, TRUE);
 list($code, $h3) = e2e_req('GET', $base.'/index.php');
 ck('重新启用插件后钩子恢复', is_array($j) && ($j['code'] ?? '') === '0' && str_contains($h3, 'test-marker'));
+list($code, $setbody) = e2e_req('GET', $base.'/admin/index.php?plugin-setting-testmarker.htm');
+ck('插件设置脚本可执行', $code === 200 && str_contains($setbody, 'setting-script-run'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-testmarker.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 list($code, $h4) = e2e_req('GET', $base.'/index.php');
 $pconf = xn_json_decode(file_get_contents($pdir.'/conf.json'));
 ck('卸载插件后钩子消失且状态复位', is_array($j) && ($j['code'] ?? '') === '0' && !str_contains($h4, 'test-marker')
 	&& empty($pconf['installed']) && empty($pconf['enable']));
+ck('插件卸载脚本执行', is_file($pdir.'/script-unstall.txt'));
 e2e_rmdir($pdir);
 // 6.4 回帖编辑/引用/删除与关闭主题限制
 $admin_cookie = $GLOBALS['cookie_file'];
