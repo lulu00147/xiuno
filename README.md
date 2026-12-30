@@ -384,7 +384,8 @@ flowchart LR
 - `sqlite_test.php` 增加确定性回归：单行查询后 `PRAGMA wal_checkpoint(PASSIVE)` 必须可执行。
 - `sqlite_test.php` 增加持续性资源断言：打开过单行查询游标后连续写入 1200 行，WAL 必须 ≤ 8 MB、主库 ≥ 64 KB，且 `wal_checkpoint(PASSIVE)` 的 `checkpointed == log`、`busy == 0`；
 - `fuzz_model_test.php` 在套件末尾校验同一资源不变量：WAL 大小、主库大小与检查点计数；
-- 负向验证：临时去掉 `closeCursor()` 时，模型 fuzz 报 `wal=26 MB、db=4 KB`，sqlite 资源断言失败；恢复后全部通过。
+- 负向验证：临时去掉 `closeCursor()` 时，模型 fuzz 报 `wal=26 MB、db=4 KB`，sqlite 资源断言失败；恢复后全部通过；
+- 修复后复测：默认写路径 p50 稳定在约 340 µs、WAL 4.1 MB；剩余跨阶段约 2 倍波动来自宿主 CPU 频率状态——同进程纯算术校准在 1.85 ms 与 4.4–4.8 ms 间切换（`% Processor Performance` 峰值约 248%，低状态接近基频），应用延迟与算术耗时同比例变化，归一化后稳定。延迟类断言不适合本机，资源/状态断言才可靠。
 
 ## 7. 术语表
 
