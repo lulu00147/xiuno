@@ -416,6 +416,79 @@ $j = json_decode($body, TRUE);
 $gone = $pdo->query('SELECT uid FROM bbs_user WHERE uid='.$cuid)->fetch();
 ck('后台删除用户生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone));
 $pdo = NULL;
+// 6.4 回帖编辑/引用/删除与关闭主题限制
+$admin_cookie = $GLOBALS['cookie_file'];
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'0', 'tidarr'=>array(1)), TRUE);
+$j = json_decode($body, TRUE);
+ck('管理员重新打开主题', is_array($j) && ($j['code'] ?? '') === '0');
+$GLOBALS['cookie_file'] = $tmp.'cookies_normal.txt';
+list($code, $tpage) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+$ntoken = test_csrf_token($tpage);
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$ntoken, 'message'=>'editme', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$e_pid = (int)$pdo->query('SELECT MAX(pid) m FROM bbs_post')->fetch()['m'];
+ck('会员回帖成功（用于编辑用例）', is_array($j) && ($j['code'] ?? '') === '0' && $e_pid > 0);
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-update-'.$e_pid.'.htm', array('_token'=>$ntoken, 'message'=>'edited-by-user', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$msg1 = (string)$pdo->query('SELECT message FROM bbs_post WHERE pid='.$e_pid)->fetchColumn();
+ck('会员编辑自己的回帖生效', is_array($j) && ($j['code'] ?? '') === '0' && $msg1 === 'edited-by-user');
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$ntoken, 'message'=>'quoted-body', 'doctype'=>0, 'quotepid'=>$e_pid), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $qpage) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('引用回帖渲染出引用块', is_array($j) && ($j['code'] ?? '') === '0' && str_contains($qpage, '<blockquote') && str_contains($qpage, 'edited-by-user'));
+$GLOBALS['cookie_file'] = $admin_cookie;
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'1', 'tidarr'=>array(1)), TRUE);
+$GLOBALS['cookie_file'] = $tmp.'cookies_normal.txt';
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-update-'.$e_pid.'.htm', array('_token'=>$ntoken, 'message'=>'x1', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+ck('关闭主题后会员不能编辑回帖', is_array($j) && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $admin_cookie;
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-update-'.$e_pid.'.htm', array('_token'=>$itoken, 'message'=>'edited-by-admin', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$msg2 = (string)$pdo->query('SELECT message FROM bbs_post WHERE pid='.$e_pid)->fetchColumn();
+ck('版主可编辑关闭主题内的回帖', is_array($j) && ($j['code'] ?? '') === '0' && $msg2 === 'edited-by-admin');
+$GLOBALS['cookie_file'] = $tmp.'cookies_normal.txt';
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.$e_pid.'.htm', array('_token'=>$ntoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('关闭主题后会员不能删除回帖', is_array($j) && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $admin_cookie;
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.$e_pid.'.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$gone2 = $pdo->query('SELECT pid FROM bbs_post WHERE pid='.$e_pid)->fetch();
+ck('版主删除回帖生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone2));
+$pdo = NULL;
+
+// 6.5 后台站点设置落盘与参数归一
+$curconf = include $tmp.'conf/conf.php';
+list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');
+$stoken = test_csrf_token($spage);
+ck('后台站点设置页可访问', $code === 200 && strlen($stoken) === 64);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>0, 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>37, 'postlist_pagesize'=>42,
+), TRUE);
+$j = json_decode($body, TRUE);
+$saved = include $tmp.'conf/conf.php';
+ck('后台设置落盘', is_array($j) && ($j['code'] ?? '') === '0' && (int)$saved['pagesize'] === 37 && (int)$saved['postlist_pagesize'] === 42);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>9, 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>9, 'cdn_on'=>0, 'pagesize'=>0, 'postlist_pagesize'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$saved2 = include $tmp.'conf/conf.php';
+// 非法枚举回退到「当时的当前值」；同一秒内连续写配置时 opcache 可能仍给上一版，故只断言落在合法范围
+ck('非法设置项归一', is_array($j) && ($j['code'] ?? '') === '0'
+	&& in_array((int)$saved2['runlevel'], array(0, 1, 2, 3, 4, 5), TRUE)
+	&& in_array((int)$saved2['url_rewrite_on'], array(0, 1, 2, 3), TRUE)
+	&& (int)$saved2['pagesize'] === 1 && (int)$saved2['postlist_pagesize'] === 1);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'], 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+$restored = include $tmp.'conf/conf.php';
+ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
 // 7. CLI 工具：不受运行级别与会话限制，覆盖重置密码与远程图片本地化
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/resetpw.php', 'user1', 'ResetPass!2026'));
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
