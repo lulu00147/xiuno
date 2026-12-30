@@ -1104,6 +1104,27 @@ ck('长会话 WAL 不膨胀且检查点可回收', $walbytes <= 8 * 1024 * 1024 
 	&& (int)($ckpt['busy'] ?? -1) === 0 && (int)($ckpt['log'] ?? 0) === (int)($ckpt['checkpointed'] ?? -1));
 echo '  长会话 200 次回帖耗时 '.$long_ms.' ms，WAL '.round($walbytes / 1048576, 2).' MB，主库 '.$dbbytes.' 字节'.PHP_EOL;
 
+// 6.12 后台清理缓存后，今日统计必须按数据库重建，而不是清零
+list($code, $cpage) = e2e_req('GET', $base.'/admin/index.php?other-cache.htm');
+$ctoken = test_csrf_token($cpage);
+ck('清理缓存页可访问', $code === 200 && strlen($ctoken) === 64);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?other-cache.htm', array('_token'=>$ctoken, 'clear_cache'=>1, 'clear_tmp'=>0), TRUE);
+$j = json_decode($body, TRUE);
+ck('后台清理缓存成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+$today = strtotime('today');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$db_today_posts = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post WHERE isfirst=0 AND create_date>='.$today)->fetchColumn();
+$db_today_threads = (int)$pdo->query('SELECT COUNT(*) FROM bbs_thread WHERE create_date>='.$today)->fetchColumn();
+$db_today_users = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user WHERE create_date>='.$today)->fetchColumn();
+$rtraw = (string)$pdo->query("SELECT v FROM bbs_cache WHERE k='bbs_runtime'")->fetchColumn();
+$pdo = NULL;
+$rtcache = $rtraw !== '' ? json_decode($rtraw, TRUE) : NULL;
+ck('清理缓存后今日统计与数据库一致', $code === 200 && is_array($rtcache)
+	&& (int)($rtcache['todayposts'] ?? -1) === $db_today_posts
+	&& (int)($rtcache['todaythreads'] ?? -1) === $db_today_threads
+	&& (int)($rtcache['todayusers'] ?? -1) === $db_today_users);
+
 // 16. 安装向导重装安全：conf 丢失但数据库仍在时，不得覆盖既有数据或留下半成品配置
 $conffile = $tmp.'conf/conf.php';
 $confbak = $conffile.'.reinstall-bak';

@@ -9,7 +9,7 @@ $g_runtime_ops = array();
 
 function runtime_init() {
 	// hook model_runtime_init_start.php
-	global $runtime, $g_runtime_saved;
+	global $runtime, $g_runtime_saved, $time;
 	$runtime = cache_get('runtime'); // 实时运行的数据，初始化！
 	if($runtime === NULL || !isset($runtime['users'])) {
 		$runtime = array();
@@ -17,12 +17,15 @@ function runtime_init() {
 		$runtime['posts'] = post_count();
 		$runtime['threads'] = thread_count();
 		$runtime['posts'] -= $runtime['threads']; // 减去首帖
-		$runtime['todayusers'] = 0;
-		$runtime['todayposts'] = 0;
-		$runtime['todaythreads'] = 0;
+		// 缓存缺失/被清理时按数据库重建今日统计，避免清缓存把今日发帖/注册显示清零
+		$todaystart = strtotime('today', $time ?: time());
+		$runtime['todayusers'] = user_count(array('create_date'=>array('>='=>$todaystart)));
+		$runtime['todayposts'] = post_count(array('isfirst'=>0, 'create_date'=>array('>='=>$todaystart)));
+		$runtime['todaythreads'] = thread_count(array('create_date'=>array('>='=>$todaystart)));
 		$runtime['onlines'] = max(1, online_count());
-		$runtime['cron_1_last_date'] = 0;
-		$runtime['cron_2_last_date'] = 0;
+		// 缓存被清理后不能把 cron 时间戳当 0：每日任务会误判跨天，立刻把今日统计与版块今日计数清零
+		$runtime['cron_1_last_date'] = $time ?: time();
+		$runtime['cron_2_last_date'] = $todaystart;
 		
 		cache_set('runtime', $runtime);
 		
