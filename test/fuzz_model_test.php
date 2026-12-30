@@ -78,7 +78,57 @@ $GLOBALS['longip'] = 0;
 $GLOBALS['uid'] = 1;
 $GLOBALS['gid'] = 1;
 $GLOBALS['runtime'] = runtime_init();
+// 生产引导会预置组/版块缓存，模型函数依赖这些全局（user_update_group、权限判定）
+$GLOBALS['grouplist'] = group_find();
+$GLOBALS['forumlist'] = forum_find();
 $GLOBALS['fzm_seq'] = 0;
+
+// 固定覆盖：版块权限矩阵（accesson 开关、组级禁止、版块覆盖、版主名单与列表过滤一致）
+$pgids = array(0, 1, 2, 4, 5, 6, 7, 101);
+$pacc = array('allowread', 'allowpost', 'allowattach', 'allowdown', 'allowthread');
+for($pi = 0; $pi < min(20, $iters); $pi++) {
+	$fid = fz_pick(array(1, 2));
+	$on = mt_rand(0, 1);
+	forum_update($fid, array('accesson'=>$on));
+	foreach($pgids as $g) {
+		$row = array();
+		foreach($pacc as $a) $row[$a] = mt_rand(0, 1);
+		$on AND forum_access_replace($fid, $g, $row);
+	}
+	$gid = fz_pick($pgids);
+	$access = fz_pick($pacc);
+	$GLOBALS['forumlist'] = forum_find();
+	$GLOBALS['grouplist'] = group_find();
+	$forum = $GLOBALS['forumlist'][$fid] ?? array();
+	$group = $GLOBALS['grouplist'][$gid] ?? array();
+	$expect = $gid == 1 ? TRUE : (empty($forum['accesson']) ? !empty($group[$access])
+		: ((!isset($group[$access]) || $group[$access]) && !empty($forum['accesslist'][$gid][$access])));
+	$got = forum_access_user($fid, $gid, $access);
+	$GLOBALS['fz_checked']++;
+	$got !== $expect AND fz_bug('权限矩阵', '单版块权限不符 fid='.$fid.' gid='.$gid.' access='.$access, $fid);
+	$expectedFids = array();
+	foreach($GLOBALS['forumlist'] as $f=>$fo) {
+		$okone = $gid == 1 ? TRUE : (empty($fo['accesson']) ? !empty($group[$access])
+			: ((!isset($group[$access]) || $group[$access]) && !empty($fo['accesslist'][$gid][$access])));
+		$okone AND $expectedFids[] = $f;
+	}
+	$filtered = forum_list_access_filter($GLOBALS['forumlist'], $gid, $access);
+	$GLOBALS['fz_checked']++;
+	array_keys($filtered) !== $expectedFids AND fz_bug('权限矩阵', '列表过滤与单版块判定不一致 gid='.$gid.' access='.$access, $fid);
+	$uid = fz_pick(array(0, 1, 2, 11));
+	$moduids = fz_pick(array('', '1', '2', '1,2', '11', ' 1 , 2 ', '2,11'));
+	$GLOBALS['uid'] = $uid;
+	$GLOBALS['forumlist'][$fid]['moduids'] = $moduids;
+	$modaccess = fz_pick(array('allowtop', 'allowmove', 'allowupdate', 'allowdelete'));
+	$expectm = in_array($gid, array(1, 2), TRUE) ? TRUE
+		: (in_array($gid, array(3, 4, 5), TRUE) ? (!empty($group[$modaccess]) && xn_in_list($uid, $moduids)) : FALSE);
+	$gotm = forum_access_mod($fid, $gid, $modaccess);
+	$GLOBALS['fz_checked']++;
+	$gotm !== $expectm AND fz_bug('权限矩阵', '版主权限不符 fid='.$fid.' gid='.$gid.' uid='.$uid.' moduids='.$moduids, $fid);
+	$GLOBALS['fz_checked']++;
+	forum_access_user(9999, $gid, $access) !== FALSE AND fz_bug('权限矩阵', '未知版块返回可读', $fid);
+}
+$GLOBALS['uid'] = 1;
 
 // 固定场景：今日回帖必须随主题移动从旧版块转移到新版块（曾漏改 todayposts）
 $mpid = 0;
@@ -410,6 +460,45 @@ if($dtid === FALSE || $ktid === FALSE || $dattach < 1) {
 	$why = fzm_check();
 	$why !== NULL AND fz_bug('user_delete 级联', '删除用户后不一致: '.$why, $duid);
 }
+
+// 固定场景：会话 CAS 冲突重试、字段合并、按用户失效与过期回收
+$sess_sid = 'fzcas_'.substr(md5((string)getmypid()), 0, 8);
+$GLOBALS['db']->exec("INSERT INTO bbs_session (sid, uid, fid, url, last_date, data, ip, useragent, version) VALUES ('".$sess_sid."', 0, 0, '/', $time, '', 0, 'ua', 0)");
+$srow = db_find_one('session', array('sid'=>$sess_sid));
+$startv = (int)$srow['version'];
+$writers = array();
+for($i = 0; $i < 3; $i++) $writers[] = $srow;
+$okn = 0;
+foreach($writers as $i=>$gsess) {
+	$upd = array('data'=>'w'.$i);
+	$i === 2 AND $upd = array('url'=>'/u2');
+	sess_write_cas($sess_sid, $upd, $gsess) === TRUE AND $okn++;
+}
+$srow2 = db_find_one('session', array('sid'=>$sess_sid));
+$GLOBALS['fz_checked'] += 3;
+$okn !== 3 AND fz_bug('session CAS', '冲突重试未全部成功', $sess_sid);
+(int)$srow2['version'] !== $startv + 3 AND fz_bug('session CAS', '版本号未按成功次数递增', $sess_sid);
+($srow2['data'] !== 'w1' || $srow2['url'] !== '/u2') AND fz_bug('session CAS', '字段更新未正确合并', $sess_sid);
+
+// 按用户批量失效：保留指定 sid，其余删除
+foreach(array('a', 'b', 'c') as $tag) {
+	$GLOBALS['db']->exec("INSERT INTO bbs_session (sid, uid, fid, url, last_date, data, ip, useragent, version) VALUES ('".$sess_sid."_".$tag."', 7, 0, '/', $time, '', 0, 'ua', 0)");
+}
+$GLOBALS['fz_checked']++;
+sess_delete_by_uid(7, $sess_sid.'_b') === FALSE AND fz_bug('session 失效', '按用户删除返回失败', 7);
+$leftrows = $GLOBALS['db']->sql_find('SELECT sid FROM bbs_session WHERE uid=7');
+$leftids = array();
+foreach($leftrows as $lr) $leftids[$lr['sid']] = TRUE;
+($leftids !== array($sess_sid.'_b'=>TRUE)) AND fz_bug('session 失效', '未保留指定会话或未清理其余会话', 7);
+
+// 过期回收：只删除 last_date 早于阈值的行
+$GLOBALS['db']->exec("INSERT INTO bbs_session (sid, uid, fid, url, last_date, data, ip, useragent, version) VALUES ('".$sess_sid."_old', 8, 0, '/', ".($time - 7200).", '', 0, 'ua', 0)");
+$GLOBALS['fz_checked']++;
+sess_gc(3600);
+(int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_session WHERE sid=?', array($sess_sid.'_old'))['c'] !== 0
+	AND fz_bug('session 回收', '过期会话未被回收', 8);
+(int)$GLOBALS['db']->sql_find_one('SELECT COUNT(*) c FROM bbs_session WHERE sid=?', array($sess_sid.'_b'))['c'] !== 1
+	AND fz_bug('session 回收', '未过期会话被误删', 8);
 
 $GLOBALS['db']->close();
 rmdir_recusive($tmp);
