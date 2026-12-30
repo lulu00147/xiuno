@@ -821,8 +821,10 @@ $postModelCursor = file_get_contents($root.'/model/post.func.php');
 $threadRouteCursor = file_get_contents($root.'/route/thread.php');
 ck('主题列表改纯游标分页，多取一条判定边界', str_contains($paginationSrc, 'function pagination_cursor($prev_url = \'\', $next_url = \'\')')
 	&& str_contains($indexRouteCursor, '$has_more = count($threadlist) > $pagesize;')
-	&& str_contains($indexRouteCursor, '$has_more AND $threadlist = array_slice($threadlist, 0, $pagesize, TRUE);')
+	&& str_contains($indexRouteCursor, '$has_more AND $threadlist = thread_cursor_trim($threadlist, $pagesize, $dir);')
 	&& str_contains($forumRouteCursor, '$has_more = count($threadlist) > $pagesize;')
+	&& str_contains($forumRouteCursor, '$has_more AND $threadlist = thread_cursor_trim($threadlist, $pagesize, $dir);')
+	&& str_contains($threadModelPerf, 'function thread_cursor_trim($threadlist, $pagesize, $dir)')
 	&& str_contains($indexRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& str_contains($forumRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& !str_contains($threadModelPerf, 'function thread_cursor_exists(')

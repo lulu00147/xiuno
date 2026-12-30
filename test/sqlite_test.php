@@ -595,6 +595,18 @@ ck('mythread_create 跳过已存在查询', mythread_create(1, $t1, FALSE) !== F
 ck('url 默认模式快速路径与普通生成结果一致', url('thread-1') === '?thread-1.htm'
 	&& url('thread-1', array('page'=>2)) === '?thread-1.htm&page=2'
 	&& url('a/b') === 'a/?b.htm');
+// 游标上一页多取一条：prev 方向首项为更新方向多余项，裁剪后必须落在紧邻页
+$curfid = 777;
+$GLOBALS['forumlist'][$curfid] = array('fid'=>$curfid, 'name'=>'Cursor', 'threads'=>100);
+for($ci = 1; $ci <= 9; $ci++) {
+	db_insert('thread', array('fid'=>$curfid, 'uid'=>1, 'subject'=>'c'.$ci, 'create_date'=>$ci, 'last_date'=>$ci, 'firstpid'=>0, 'lastpid'=>$ci * 10));
+}
+$nxt_all = thread_find_by_fids(array($curfid), 1, 4, 'lastpid');
+$nxt_page = thread_cursor_trim($nxt_all, 3, 'next');
+$prev_all = thread_find_by_fids(array($curfid), 1, 4, 'lastpid', 30, 'prev');
+$prev_page = thread_cursor_trim($prev_all, 3, 'prev');
+ck('游标上一页多取一条裁剪后落在紧邻页', count($nxt_all) === 4 && array_keys($nxt_page) === array_slice(array_keys($nxt_all), 0, 3)
+	&& count($prev_all) === 4 && array_values(array_map(function($t) { return $t['subject']; }, $prev_page)) === array('c6', 'c5', 'c4'));
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();

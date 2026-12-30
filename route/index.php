@@ -27,7 +27,7 @@ if($thread_list_from_default) {
 	$threadlist = thread_find_by_fids($fids, 1, $pagesize + 1, $order, $cursor > 0 ? $cursor : NULL, $dir);
 	// 多取一条用于判断查询方向是否还有更早一页，省去额外存在性 SELECT
 	$has_more = count($threadlist) > $pagesize;
-	$has_more AND $threadlist = array_slice($threadlist, 0, $pagesize, TRUE);
+	$has_more AND $threadlist = thread_cursor_trim($threadlist, $pagesize, $dir);
 }
 
 // 过滤没有权限访问的主题 / filter no permission thread

@@ -31,7 +31,7 @@ if($thread_list_from_default) {
 	$threadlist = thread_find_by_fid($fid, 1, $pagesize + 1, $orderby, FALSE, $cursor > 0 ? $cursor : NULL, $dir);
 	// 多取一条用于判断查询方向是否还有更早一页，省去额外存在性 SELECT
 	$has_more = count($threadlist) > $pagesize;
-	$has_more AND $threadlist = array_slice($threadlist, 0, $pagesize, TRUE);
+	$has_more AND $threadlist = thread_cursor_trim($threadlist, $pagesize, $dir);
 	thread_list_access_filter($threadlist, $gid);
 	list($prev_cursor, $next_cursor) = thread_cursor_page($threadlist, $orderby, $cursor, $dir, $has_more);
 	$prev_url = $prev_cursor ? url("forum-$fid", $extra + array('cursor'=>$prev_cursor, 'dir'=>'prev')) : '';

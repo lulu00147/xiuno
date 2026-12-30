@@ -443,6 +443,12 @@ function thread_find_cursor($cond, $order, $cursor, $pagesize, $dir = 'next', $i
 	return $threadlist;
 }
 
+// 游标查询多取一条后裁剪为当前页：next 方向多余项在页尾，prev 方向多余项在页首（更新方向），丢弃页首保留紧邻页
+function thread_cursor_trim($threadlist, $pagesize, $dir) {
+	if(count($threadlist) <= $pagesize) return $threadlist;
+	return $dir === 'prev' ? array_slice($threadlist, 1, $pagesize, TRUE) : array_slice($threadlist, 0, $pagesize, TRUE);
+}
+
 // 列表相邻页锚点：$last=TRUE 取页尾主题的排序值（下一页），否则取页首（上一页）；空列表返回 NULL 由调用方退回普通页码链接
 function thread_list_cursor($threadlist, $field, $last = TRUE) {
 	$field = $field === 'tid' ? 'tid' : 'lastpid';
