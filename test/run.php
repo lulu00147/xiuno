@@ -14,6 +14,25 @@ if(PHP_SAPI !== 'cli') exit('CLI only.');
 $php = PHP_BINARY;
 $ext = dirname($php).DIRECTORY_SEPARATOR.'ext';
 
+// 临时目录：系统临时目录不可写时回退到项目 tmp。部分受限沙箱/低完整性环境里
+// 系统临时目录不可写而工作区可写，测试若直接用 sys_get_temp_dir() 会全部误报失败。
+function run_tmp_dir(): string {
+	$candidates = array(sys_get_temp_dir(), dirname(__DIR__).DIRECTORY_SEPARATOR.'tmp');
+	foreach($candidates as $dir) {
+		$dir = rtrim($dir, '/\\').DIRECTORY_SEPARATOR;
+		is_dir($dir) || mkdir($dir, 0777, TRUE);
+		$probe = $dir.'xiuno_tmp_probe_'.bin2hex(random_bytes(4));
+		set_error_handler(function() { return TRUE; });
+		$ok = touch($probe) && is_file($probe);
+		restore_error_handler();
+		if($ok) {
+			unlink($probe);
+			return $dir;
+		}
+	}
+	return rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR;
+}
+
 // -n 忽略系统 ini，仅加载项目所需扩展并开启最高错误级别（按平台拼接扩展文件名）
 $is_win = PHP_OS_FAMILY === 'Windows';
 $exts = array('pdo_sqlite', 'curl', 'openssl', 'mbstring', 'gd', 'fileinfo', 'sodium');
@@ -30,6 +49,7 @@ $opts = array_merge($opts, array(
 	'-d', 'display_errors=1',
 	'-d', 'log_errors=0',
 	'-d', 'date.timezone=Asia/Shanghai',
+	'-d', 'sys_temp_dir='.run_tmp_dir(),
 ));
 
 $tests = array(
