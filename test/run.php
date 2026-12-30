@@ -66,6 +66,7 @@ $tests = array(
 	'fuzz_model_test.php'=> '模型写路径模糊测试',
 	'session_concurrency_test.php' => '会话并发测试',
 	'runtime_concurrency_test.php' => 'runtime 并发测试',
+ 	'queue_concurrency_test.php' => '队列并发测试',
 	'http_e2e_test.php'  => '安装与发帖 HTTP 集成测试',
 );
 

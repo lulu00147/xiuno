@@ -21,13 +21,15 @@ function queue_push($queueid, $v, $expiry = 0) {
 	return $r;
 }
 
-// 弹出某个值
+// 弹出某个值：单条 DELETE ... RETURNING 原子取出并删除
+// 先查后删在多进程并发下会把同一 v 返回多次（管理员多个批量操作并发时重复处理）
 function queue_pop($queueid) {
-	$r = db_find_one('queue', array('queueid'=>$queueid));
-	if($r) {
-		queue_delete($queueid, $r['v']);
-	}
-	return $r ? $r['v'] : FALSE;
+	$db = db_instance();
+	if(!$db) return FALSE;
+	$table = db_ident($db->tablepre.'queue');
+	$row = $db->sql_find_one("DELETE FROM $table WHERE rowid = (SELECT rowid FROM $table WHERE ".db_ident('queueid')."=? ORDER BY rowid LIMIT 1) RETURNING ".db_ident('v'), array($queueid));
+	if($row === FALSE) { db_errno_errstr($row, $db); return FALSE; }
+	return $row ? $row['v'] : FALSE;
 }
 
 // 删除某个值
