@@ -300,7 +300,9 @@ ck('版块图标遵循 upload_path 且删除版块清理图标', str_contains($a
 	&& str_contains(file_get_contents($root.'/model/forum.func.php'), 'is_file($iconfile) AND xn_unlink($iconfile)'));
 ck('帖子删除检查模型返回值', str_contains($postRouteSrc, '$r = $isfirst ? thread_delete($tid) : post_delete($pid);')
 	&& str_contains($postRouteSrc, "\$r === FALSE AND message(-1, lang('delete_failed'));"));
-ck('主题非首页校验首帖存在', str_contains(file_get_contents($root.'/route/thread.php'), "empty(\$first) AND message(-1, lang('data_malformation'));"));
+ck('主题非首页不读取首帖正文仅构造权限位', str_contains(file_get_contents($root.'/route/thread.php'), "\$isowner = \$uid > 0 && \$uid == \$thread['uid'];")
+	&& str_contains(file_get_contents($root.'/route/thread.php'), "\$first = array('allowupdate'=>\$isowner, 'allowdelete'=>\$isowner);")
+	&& !str_contains(file_get_contents($root.'/route/thread.php'), 'post_read($thread[\'firstpid\'])'));
 ck('关键词 0 不再被当作空条件', str_contains(file_get_contents($root.'/admin/route/user.php'), "if(\$keyword !== '')")
 	&& str_contains($adminThreadRoute, "\$cond['keyword'] !== ''")
 	&& str_contains(file_get_contents($root.'/route/thread.php'), "if(\$keyword !== '')"));

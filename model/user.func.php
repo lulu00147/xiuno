@@ -491,21 +491,37 @@ function user_login_check() {
 
 
 
-// 逗号分隔的用户名与 UID 互转（版块版主名单等）
+// 逗号分隔的用户名与 UID 互转（版块版主名单等），批量查询避免逐项 SQL
 function user_names_to_ids($names, $sep = ',') {
+	$names = (string)$names;
+	$wanted = array();
+	foreach(explode($sep, $names) as $name) {
+		$name = trim($name);
+		$name !== '' AND $wanted[$name] = $name;
+	}
+	if(!$wanted) return '';
+	$map = array();
+	foreach(array_chunk($wanted, 500) as $chunk) {
+		$list = db_find('user', array('username'=>$chunk), array(), 1, count($chunk));
+		if($list) foreach($list as $user) $map[$user['username']] = intval($user['uid']);
+	}
 	$r = array();
-	foreach(explode($sep, (string)$names) as $name) {
-		$user = user_read_by_username(trim($name));
-		$user AND $r[] = $user['uid'];
+	foreach(explode($sep, $names) as $name) {
+		$name = trim($name);
+		isset($map[$name]) AND $r[] = $map[$name];
 	}
 	return implode($sep, $r);
 }
 
 function user_ids_to_names($ids, $sep = ',') {
+	$ids = (string)$ids;
+	if($ids === '') return '';
+	$parts = explode($sep, $ids);
+	$list = user_find_by_uids(implode(',', array_map('intval', $parts)));
 	$r = array();
-	foreach(explode($sep, (string)$ids) as $id) {
-		$user = user_read($id);
-		$user AND $r[] = $user['username'];
+	foreach($parts as $id) {
+		$id = intval($id);
+		isset($list[$id]) AND $r[] = $list[$id]['username'];
 	}
 	return implode($sep, $r);
 }

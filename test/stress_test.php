@@ -671,7 +671,6 @@ if($hotAnchorPid) {
 	$rows[] = stress_bench("主题页 热帖游标深页(page=".($hotMidPage + 1).")", $threadIters, function() use ($hotTid, $hotAnchorPid, $hotMidPage) {
 		$thread = thread_read_cache_raw($hotTid);
 		list($postlist, $has_more) = post_find_page($hotTid, 100, $hotAnchorPid, 'next', $hotMidPage + 1, array($thread['uid'], $thread['lastuid']));
-		$first = post_read($thread['firstpid']);
 		thread_format_cache($thread);
 	});
 }

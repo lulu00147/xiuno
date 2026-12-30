@@ -331,6 +331,10 @@ ck('user_create 成功更新统计', is_int($newuid) && $newuid > 0 && $runtime[
 $before = $runtime;
 $dup = user_create(array('gid'=>101, 'email'=>'stats@example.com', 'username'=>'statsuser2'));
 ck('user_create 失败不更新统计', $dup === FALSE && $runtime === $before);
+ck('用户 UID/用户名批量互转', user_ids_to_names('1,'.$newuid) === 'admin,statsuser'
+	&& user_names_to_ids('admin,statsuser') === '1,'.$newuid
+	&& user_names_to_ids('admin,missing_user') === '1'
+	&& user_ids_to_names('1,999999') === 'admin');
 $db->exec("CREATE TRIGGER xn_block_user_delete BEFORE DELETE ON bbs_user WHEN OLD.uid = $newuid BEGIN SELECT RAISE(ABORT, 'blocked'); END");
 $before = $runtime;
 $del = user_delete($newuid);
