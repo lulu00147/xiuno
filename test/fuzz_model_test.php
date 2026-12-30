@@ -18,10 +18,11 @@ foreach(array_slice($argv, 1) as $arg) {
 fz_init($opts['seed'], $opts['log']);
 $iters = max(1, $opts['iters']);
 
-$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_fuzzmodel_'.getmypid().DIRECTORY_SEPARATOR;
+$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_fuzzmodel_'.getmypid().'_'.bin2hex(random_bytes(4)).DIRECTORY_SEPARATOR;
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 is_dir($tmp.'tmp') || mkdir($tmp.'tmp', 0777, TRUE);
 is_dir($tmp.'upload') || mkdir($tmp.'upload', 0777, TRUE);
+is_dir($tmp.'upload/tmp') || mkdir($tmp.'upload/tmp', 0777, TRUE);
 $dbfile = $tmp.'model.sqlite';
 
 $conf = array(
@@ -77,6 +78,7 @@ $GLOBALS['longip'] = 0;
 $GLOBALS['uid'] = 1;
 $GLOBALS['gid'] = 1;
 $GLOBALS['runtime'] = runtime_init();
+$GLOBALS['fzm_seq'] = 0;
 
 // 固定场景：今日回帖必须随主题移动从旧版块转移到新版块（曾漏改 todayposts）
 $mtid = 0;
@@ -107,7 +109,7 @@ function fzm_runtime_expected(): array {
 }
 
 function fzm_check(): ?string {
-	global $db, $time;
+	global $db, $time, $conf;
 	$today = strtotime('today', $time);
 
 	// 版块：主题数与当天主题/回帖数
@@ -132,8 +134,8 @@ function fzm_check(): ?string {
 		if((int)$user['posts'] !== $pn) return '用户 '.$uid.' posts='.$user['posts'].' 实际 '.$pn;
 	}
 
-	// 主题：回帖数、lastpid 与 last_date
-	$threads = $db->sql_find('SELECT tid, posts, firstpid, lastpid, last_date FROM bbs_thread');
+	// 主题：回帖数、lastpid/last_date、附件计数、我参与与置顶映射
+	$threads = $db->sql_find('SELECT tid, fid, top, uid, posts, firstpid, lastpid, last_date, images, files FROM bbs_thread');
 	foreach($threads as $thread) {
 		$tid = (int)$thread['tid'];
 		$pn = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_post WHERE tid=? AND isfirst=0', array($tid))['c'];
@@ -144,7 +146,51 @@ function fzm_check(): ?string {
 		$lastpost = db_find_one('post', array('pid'=>$maxpid));
 		if(empty($lastpost)) return '主题 '.$tid.' 末帖不存在';
 		if((int)$thread['last_date'] !== (int)$lastpost['create_date']) return '主题 '.$tid.' last_date 与末帖不符';
-		if(!db_find_one('post', array('pid'=>(int)$thread['firstpid']))) return '主题 '.$tid.' 首帖不存在';
+		$first = db_find_one('post', array('pid'=>(int)$thread['firstpid']));
+		if(empty($first)) return '主题 '.$tid.' 首帖不存在';
+		if((int)$thread['images'] !== (int)$first['images']) return '主题 '.$tid.' images 与首帖不符';
+		if((int)$thread['files'] !== (int)$first['files']) return '主题 '.$tid.' files 与首帖不符';
+		$uid = (int)$thread['uid'];
+		if($uid > 0 && !db_find_one('mythread', array('uid'=>$uid, 'tid'=>$tid))) return '主题 '.$tid.' 缺少我参与记录';
+		$toprow = db_find_one('thread_top', array('tid'=>$tid));
+		if((int)$thread['top'] > 0) {
+			if(empty($toprow)) return '主题 '.$tid.' 置顶记录缺失';
+			if((int)$toprow['top'] !== (int)$thread['top']) return '主题 '.$tid.' 置顶等级不符';
+			if((int)$toprow['fid'] !== (int)$thread['fid']) return '主题 '.$tid.' 置顶记录未随移动更新';
+		} elseif(!empty($toprow)) {
+			return '主题 '.$tid.' 取消置顶后残留记录';
+		}
+	}
+
+	// 附件：文件存在、归属帖存在，且帖子的 images/files 计数与附件行一致
+	$attachrows = $db->sql_find('SELECT aid, pid, filename, isimage FROM bbs_attach');
+	$nameMap = array();
+	foreach($attachrows as $a) {
+		if(isset($nameMap[$a['filename']])) return '附件文件名重复 '.$a['filename'].'（aid '.$nameMap[$a['filename']].'/'.$a['aid'].'）';
+		$nameMap[$a['filename']] = $a['aid'];
+	}
+	foreach($attachrows as $a) {
+		if(!db_find_one('post', array('pid'=>(int)$a['pid']))) return '附件 '.$a['aid'].' 指向不存在的帖子';
+		if(!is_file($conf['upload_path'].'attach/'.$a['filename'])) return '附件 '.$a['aid'].' 文件缺失';
+	}
+	// 磁盘与附件行必须一一对应：多出文件即删除路径漏清理
+	$ondisk = 0;
+	if(is_dir($conf['upload_path'].'attach')) {
+		$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($conf['upload_path'].'attach', FilesystemIterator::SKIP_DOTS));
+		foreach($it as $f) $f->isFile() AND $ondisk++;
+	}
+	if($ondisk !== count($attachrows)) return '附件磁盘文件 '.$ondisk.' 个，附件行 '.count($attachrows).' 条';
+	foreach($db->sql_find('SELECT pid, images, files FROM bbs_post') as $p) {
+		$pid = (int)$p['pid'];
+		$im = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_attach WHERE pid=? AND isimage=1', array($pid))['c'];
+		$fi = (int)$db->sql_find_one('SELECT COUNT(*) c FROM bbs_attach WHERE pid=? AND isimage=0', array($pid))['c'];
+		if((int)$p['images'] !== $im) return '帖子 '.$pid.' images='.$p['images'].' 实际 '.$im;
+		if((int)$p['files'] !== $fi) return '帖子 '.$pid.' files='.$p['files'].' 实际 '.$fi;
+	}
+
+	// 我参与：主题删除后不得残留索引
+	foreach($db->sql_find('SELECT uid, tid FROM bbs_mythread') as $mt) {
+		if(!db_find_one('thread', array('tid'=>(int)$mt['tid']))) return '我参与记录残留 tid='.$mt['tid'];
 	}
 
 	// 全站运行时计数
@@ -157,6 +203,26 @@ function fzm_check(): ?string {
 
 // ----------------------------------------------------------> 随机操作
 
+// 造一个真实临时附件并写入会话；返回首个附件 URL 供正文引用
+function fzm_make_tmpfiles(int $n): string {
+	global $tmp;
+	$files = array();
+	$first = '';
+	for($i = 0; $i < $n; $i++) {
+		$image = $i % 2 === 0;
+		// 自增序号保证文件名唯一：随机会在内置 1e6 名字空间里撞名，导致多行指向同一文件
+		$name = 'f'.(++$GLOBALS['fzm_seq']).($image ? '.png' : '.bin');
+		$path = $tmp.'upload/tmp/'.$name;
+		file_put_contents($path, str_repeat('x', 10));
+		$files[$i] = array('url'=>'upload/tmp/'.$name, 'path'=>$path, 'orgfilename'=>$name,
+			'filetype'=>$image ? 'image' : 'zip', 'filesize'=>10, 'width'=>1, 'height'=>1,
+			'isimage'=>$image ? 1 : 0, 'downloads'=>0, 'aid'=>'_'.$i);
+		$i === 0 AND $first = 'upload/tmp/'.$name;
+	}
+	$_SESSION['tmp_files'] = $files;
+	return $first;
+}
+
 function fzm_op(array &$log): bool {
 	global $db, $time, $longip;
 	$op = mt_rand(0, 99);
@@ -164,10 +230,14 @@ function fzm_op(array &$log): bool {
 		$fid = mt_rand(1, 2);
 		$uid = mt_rand(1, 3);
 		$subject = 'S'.mt_rand(1, 99999);
+		$attach_n = mt_rand(0, 9) < 3 ? mt_rand(1, 2) : 0;
+		$_SESSION['tmp_files'] = array();
+		$message = 'm';
+		$attach_n AND $message .= ' '.fzm_make_tmpfiles($attach_n);
 		$pid = 0;
-		$tid = thread_create(array('fid'=>$fid, 'uid'=>$uid, 'subject'=>$subject, 'message'=>'m', 'time'=>$time, 'longip'=>$longip, 'doctype'=>0), $pid);
+		$tid = thread_create(array('fid'=>$fid, 'uid'=>$uid, 'subject'=>$subject, 'message'=>$message, 'time'=>$time, 'longip'=>$longip, 'doctype'=>0), $pid);
 		if($tid === FALSE) return FALSE;
-		$log[] = 'thread '.$tid.' fid='.$fid.' uid='.$uid;
+		$log[] = 'thread '.$tid.' fid='.$fid.' uid='.$uid.' attach='.$attach_n;
 		return TRUE;
 	}
 	$tids = fzm_tids();
@@ -175,14 +245,18 @@ function fzm_op(array &$log): bool {
 	$tid = fz_pick($tids);
 	$thread = db_find_one('thread', array('tid'=>$tid));
 	if(empty($thread)) return TRUE;
-	if($op < 75) {
+	if($op < 74) {
 		$uid = mt_rand(1, 3);
-		$pid = post_create(array('tid'=>$tid, 'uid'=>$uid, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>$longip, 'message'=>'r', 'doctype'=>0), $thread['fid']);
+		$attach_n = mt_rand(0, 9) < 3 ? mt_rand(1, 2) : 0;
+		$_SESSION['tmp_files'] = array();
+		$message = 'r';
+		$attach_n AND $message .= ' '.fzm_make_tmpfiles($attach_n);
+		$pid = post_create(array('tid'=>$tid, 'uid'=>$uid, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>$longip, 'message'=>$message, 'doctype'=>0), $thread['fid']);
 		if($pid === FALSE) return FALSE;
-		$log[] = 'reply '.$pid.' tid='.$tid.' uid='.$uid;
+		$log[] = 'reply '.$pid.' tid='.$tid.' uid='.$uid.' attach='.$attach_n;
 		return TRUE;
 	}
-	if($op < 88) {
+	if($op < 85) {
 		$pids = fzm_reply_pids($tid);
 		if(!$pids) return TRUE;
 		$pid = fz_pick($pids);
@@ -190,22 +264,40 @@ function fzm_op(array &$log): bool {
 		$log[] = 'delpost '.$pid.' tid='.$tid;
 		return TRUE;
 	}
-	if($op < 94) {
+	if($op < 90) {
 		if(thread_delete($tid) === FALSE) { $log[] = 'delthread FAILED '.$tid; return FALSE; }
 		$log[] = 'delthread '.$tid;
 		return TRUE;
 	}
-	if($op < 97) {
+	if($op < 93) {
 		$newfid = $thread['fid'] == 1 ? 2 : 1;
 		if(thread_update($tid, array('fid'=>$newfid)) === FALSE) { $log[] = 'move FAILED '.$tid; return FALSE; }
 		$log[] = 'move '.$tid.' -> '.$newfid;
 		return TRUE;
 	}
+	if($op < 96) {
+		$top = fz_pick(array(0, 1, 3));
+		if(thread_top_change($tid, $top) === FALSE) { $log[] = 'top FAILED '.$tid; return FALSE; }
+		$log[] = 'top '.$tid.' -> '.$top;
+		return TRUE;
+	}
+	if($op < 98) {
+		$aidrows = fzm_aids();
+		if(!$aidrows) return TRUE;
+		$aid = fz_pick($aidrows);
+		if(attach_delete($aid) === FALSE) { $log[] = 'attachdel FAILED '.$aid; return FALSE; }
+		$log[] = 'attachdel '.$aid;
+		return TRUE;
+	}
 	$pids = fzm_reply_pids($tid);
 	if($pids) {
 		$pid = fz_pick($pids);
-		if(post_update($pid, array('message'=>'edited')) === FALSE) { $log[] = 'edit FAILED '.$pid; return FALSE; }
-		$log[] = 'edit '.$pid;
+		$attach_n = mt_rand(0, 9) < 3 ? 1 : 0;
+		$_SESSION['tmp_files'] = array();
+		$message = 'edited';
+		$attach_n AND $message .= ' '.fzm_make_tmpfiles($attach_n);
+		if(post_update($pid, array('message'=>$message)) === FALSE) { $log[] = 'edit FAILED '.$pid; return FALSE; }
+		$log[] = 'edit '.$pid.' attach='.$attach_n;
 	}
 	return TRUE;
 }
@@ -222,6 +314,13 @@ function fzm_reply_pids(int $tid): array {
 	$rows = $db->sql_find('SELECT pid FROM bbs_post WHERE tid=? AND isfirst=0', array($tid));
 	$out = array();
 	foreach($rows as $r) $out[] = (int)$r['pid'];
+	return $out;
+}
+function fzm_aids(): array {
+	global $db;
+	$rows = $db->sql_find('SELECT aid FROM bbs_attach');
+	$out = array();
+	foreach($rows as $r) $out[] = (int)$r['aid'];
 	return $out;
 }
 
@@ -242,5 +341,8 @@ for($it = 0; $it < $iters; $it++) {
 		}
 	}
 }
+
+$GLOBALS['db']->close();
+rmdir_recusive($tmp);
 
 fz_finish();

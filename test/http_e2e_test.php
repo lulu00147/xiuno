@@ -399,6 +399,88 @@ preg_match('/PHP (Fatal|Parse) error/', $fuzz_delta) AND $fuzz_bad[] = '服务�
 ck('畸形请求与异常方法无 5xx/无错误泄露', !$fuzz_bad);
 if($fuzz_bad) foreach(array_slice($fuzz_bad, 0, 5) as $fb) echo '  fuzz: '.$fb."\n";
 
+// 13. 附件上传：扩展名白名单、路径穿越、空数据、方法限制与临时文件删除（AJAX 返回 JSON，写请求带 CSRF 令牌）
+$e2e_b64 = base64_encode(str_repeat('x', 64));
+list($code, $formhtml) = e2e_req('GET', $base.'/index.php?post-create-1.htm');
+$e2e_token = test_csrf_token($formhtml);
+ck('附件上传测试取得 CSRF 令牌', strlen($e2e_token) === 64);
+$e2e_upload = function(string $name, string $b64, $isimage = 1, $ajax = TRUE) use ($base) {
+	global $e2e_token;
+	list($code, $body) = e2e_req('POST', $base.'/index.php?attach-create.htm', array('_token'=>$e2e_token, 'name'=>$name, 'data'=>'data:image/png;base64,'.$b64, 'is_image'=>$isimage, 'width'=>1, 'height'=>1), $ajax);
+	return array($code, json_decode($body, TRUE), $body);
+};
+list($code, $j) = $e2e_upload('photo.jpg', $e2e_b64);
+$u1 = (string)($j['message']['url'] ?? '');
+ck('附件上传合法扩展名成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0' && str_ends_with($u1, '.jpg')
+	&& is_file($tmp.'upload/tmp/'.basename($u1)));
+list($code, $j) = $e2e_upload('evil.php', $e2e_b64);
+$u2 = (string)($j['message']['url'] ?? '');
+ck('附件上传可执行扩展名被隔离', $code === 200 && ($j['code'] ?? '') === '0' && str_ends_with($u2, '._php')
+	&& pathinfo($u2, PATHINFO_EXTENSION) === '_php' && is_file($tmp.'upload/tmp/'.basename($u2)));
+list($code, $j) = $e2e_upload('../../evil.gif', $e2e_b64);
+$u3 = (string)($j['message']['url'] ?? '');
+ck('附件上传拒绝路径穿越', $code === 200 && ($j['code'] ?? '') === '0' && str_ends_with($u3, '.gif')
+	&& !str_contains($u3, '..') && is_file($tmp.'upload/tmp/'.basename($u3)));
+list($code, $j) = $e2e_upload('empty.jpg', '');
+ck('附件上传空数据被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('GET', $base.'/index.php?attach-create.htm', NULL, TRUE);
+$j = json_decode($body, TRUE);
+ck('附件上传强制 POST', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-_0.htm', array('_token'=>$e2e_token), TRUE);
+$j = json_decode($body, TRUE);
+ck('临时附件删除成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0');
+ck('临时附件删除后磁盘文件清理', !is_file($tmp.'upload/tmp/'.basename($u1)));
+
+// 14. 附件全链路：清空临时附件 → 上传图片/文件 → 发主题关联 → 下载 → 删帖清理
+for($i = 1; $i <= 10; $i++) {
+	list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-_'.$i.'.htm', array('_token'=>$e2e_token), TRUE);
+}
+list($code, $j) = $e2e_upload('pic.png', $e2e_b64, 1);
+$uimg = (string)($j['message']['url'] ?? '');
+list($code, $j) = $e2e_upload('doc.bin', $e2e_b64, 0);
+$ufile = (string)($j['message']['url'] ?? '');
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array(
+	'_token'=>$e2e_token, 'fid'=>1, 'subject'=>'attach-e2e', 'message'=>'attach-e2e body '.$uimg.' '.$ufile, 'doctype'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$tid2 = (int)$pdo->query('SELECT MAX(tid) m FROM bbs_thread')->fetch()['m'];
+$thread2 = $pdo->query('SELECT * FROM bbs_thread WHERE tid='.$tid2)->fetch();
+$attach2 = $pdo->query('SELECT * FROM bbs_attach WHERE pid='.(int)($thread2['firstpid'] ?? 0))->fetchAll();
+$pdo = NULL;
+ck('带附件发主题成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0' && !empty($thread2) && str_contains((string)$thread2['subject'], 'attach-e2e'));
+ck('附件关联后计数一致', count($attach2) === 2 && (int)$thread2['images'] === 1 && (int)$thread2['files'] === 1);
+$okfiles = count($attach2) === 2;
+foreach($attach2 as $a) {
+	$okfiles = $okfiles && is_file($tmp.'upload/attach/'.$a['filename']);
+}
+ck('附件关联后磁盘文件就位', $okfiles && !str_contains((string)$thread2['firstpid'], 'tmp') && !str_contains((string)($attach2[0]['filename'] ?? ''), '..'));
+$msgrow = null;
+if($thread2) {
+	$pdo2 = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+	$msgrow = $pdo2->query('SELECT message FROM bbs_post WHERE pid='.(int)$thread2['firstpid'])->fetch();
+	$pdo2 = NULL;
+}
+ck('正文临时地址被改写为正式地址', !empty($msgrow) && str_contains((string)$msgrow['message'], 'upload/attach/')
+	&& !str_contains((string)$msgrow['message'], 'upload/tmp/'));
+list($code, $page) = e2e_req('GET', $base.'/index.php?thread-'.$tid2.'.htm');
+ck('主题页展示关联附件', $code === 200 && str_contains($page, 'upload/attach/'));
+$aidfile = 0;
+foreach($attach2 as $a) {
+	if((int)$a['isimage'] === 0) $aidfile = (int)$a['aid'];
+}
+list($code, $dl) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
+ck('附件下载返回原内容', $aidfile > 0 && $code === 200 && strlen($dl) === 64 && strspn($dl, 'x') === 64);
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.(int)$thread2['firstpid'].'.htm', array('_token'=>$e2e_token), TRUE);
+$j = json_decode($body, TRUE);
+ck('删除带附件主题成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0');
+$left = 0;
+clearstatcache(TRUE);
+foreach($attach2 as $a) {
+	is_file($tmp.'upload/attach/'.$a['filename']) AND $left++;
+}
+ck('删帖后附件文件清理', $left === 0);
+
 // 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);

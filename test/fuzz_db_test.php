@@ -19,7 +19,7 @@ foreach(array_slice($argv, 1) as $arg) {
 fz_init($opts['seed'], $opts['log']);
 $iters = max(1, $opts['iters']);
 
-$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_fuzzdb_'.getmypid().DIRECTORY_SEPARATOR;
+$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'xiuno_fuzzdb_'.getmypid().'_'.bin2hex(random_bytes(4)).DIRECTORY_SEPARATOR;
 is_dir($tmp) || mkdir($tmp, 0777, TRUE);
 is_dir($tmp.'tmp') || mkdir($tmp.'tmp', 0777, TRUE);
 is_dir($tmp.'upload') || mkdir($tmp.'upload', 0777, TRUE);
@@ -293,5 +293,8 @@ if($empty_prev) fz_bug('post_cursor 边界', '首帖之前的 prev 非空', $ful
 if($empty_has_more) fz_bug('post_cursor 边界', '首帖之前的 prev 报告还有更早页', $fullpost[0]);
 
 // ----------------------------------------------------------> 汇总
+
+$GLOBALS['db']->close();
+rmdir_recusive($tmp);
 
 fz_finish();
