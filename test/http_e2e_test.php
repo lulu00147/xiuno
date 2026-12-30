@@ -459,36 +459,6 @@ $gone2 = $pdo->query('SELECT pid FROM bbs_post WHERE pid='.$e_pid)->fetch();
 ck('版主删除回帖生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone2));
 $pdo = NULL;
 
-// 6.5 后台站点设置落盘与参数归一
-$curconf = include $tmp.'conf/conf.php';
-list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');
-$stoken = test_csrf_token($spage);
-ck('后台站点设置页可访问', $code === 200 && strlen($stoken) === 64);
-list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
-	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>0, 'user_create_on'=>1,
-	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>37, 'postlist_pagesize'=>42,
-), TRUE);
-$j = json_decode($body, TRUE);
-$saved = include $tmp.'conf/conf.php';
-ck('后台设置落盘', is_array($j) && ($j['code'] ?? '') === '0' && (int)$saved['pagesize'] === 37 && (int)$saved['postlist_pagesize'] === 42);
-list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
-	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>9, 'user_create_on'=>1,
-	'lang'=>$curconf['lang'], 'url_rewrite_on'=>9, 'cdn_on'=>0, 'pagesize'=>0, 'postlist_pagesize'=>0,
-), TRUE);
-$j = json_decode($body, TRUE);
-$saved2 = include $tmp.'conf/conf.php';
-// 非法枚举回退到「当时的当前值」；同一秒内连续写配置时 opcache 可能仍给上一版，故只断言落在合法范围
-ck('非法设置项归一', is_array($j) && ($j['code'] ?? '') === '0'
-	&& in_array((int)$saved2['runlevel'], array(0, 1, 2, 3, 4, 5), TRUE)
-	&& in_array((int)$saved2['url_rewrite_on'], array(0, 1, 2, 3), TRUE)
-	&& (int)$saved2['pagesize'] === 1 && (int)$saved2['postlist_pagesize'] === 1);
-list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
-	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'], 'user_create_on'=>1,
-	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
-), TRUE);
-$j = json_decode($body, TRUE);
-$restored = include $tmp.'conf/conf.php';
-ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
 // 7. CLI 工具：不受运行级别与会话限制，覆盖重置密码与远程图片本地化
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/resetpw.php', 'user1', 'ResetPass!2026'));
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
@@ -678,6 +648,32 @@ foreach($attach2 as $a) {
 }
 list($code, $dl) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
 ck('附件下载返回原内容', $aidfile > 0 && $code === 200 && strlen($dl) === 64 && strspn($dl, 'x') === 64);
+// 下载权限：关闭会员组 allowdown 后会员被拒、管理员仍可下载（同时验证改密后重新登录）
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array('_token'=>$itoken,
+	'name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000, 'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo3 = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlrow = $pdo3->query('SELECT allowdown FROM bbs_group WHERE gid=101')->fetch();
+$pdo3 = NULL;
+ck('会员组关闭下载权限落库', is_array($j) && ($j['code'] ?? '') === '0' && (int)($dlrow['allowdown'] ?? 1) === 0);
+$dl_cookie = $GLOBALS['cookie_file'];
+$GLOBALS['cookie_file'] = $tmp.'cookies_dl.txt';
+list($code, $lp) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$ltok = test_csrf_token($lp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$ltok, 'email'=>'user1@example.com', 'password'=>'ResetPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('改密后会员重新登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm', NULL, TRUE);
+$j = json_decode($body, TRUE);
+ck('会员无下载权限被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $dl_cookie;
+list($code, $dl2) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
+ck('管理员下载不受会员组限制', $code === 200 && strlen($dl2) === 64);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array('_token'=>$itoken,
+	'name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000, 'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>1), TRUE);
+$j = json_decode($body, TRUE);
+ck('会员组下载权限恢复', is_array($j) && ($j['code'] ?? '') === '0');
+
 list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.(int)$thread2['firstpid'].'.htm', array('_token'=>$e2e_token), TRUE);
 $j = json_decode($body, TRUE);
 ck('删除带附件主题成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0');
@@ -687,6 +683,37 @@ foreach($attach2 as $a) {
 	is_file($tmp.'upload/attach/'.$a['filename']) AND $left++;
 }
 ck('删帖后附件文件清理', $left === 0);
+
+// 6.5 后台站点设置落盘与参数归一
+$curconf = include $tmp.'conf/conf.php';
+list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');
+$stoken = test_csrf_token($spage);
+ck('后台站点设置页可访问', $code === 200 && strlen($stoken) === 64);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>0, 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>37, 'postlist_pagesize'=>42,
+), TRUE);
+$j = json_decode($body, TRUE);
+$saved = include $tmp.'conf/conf.php';
+ck('后台设置落盘', is_array($j) && ($j['code'] ?? '') === '0' && (int)$saved['pagesize'] === 37 && (int)$saved['postlist_pagesize'] === 42);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>9, 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>9, 'cdn_on'=>0, 'pagesize'=>0, 'postlist_pagesize'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$saved2 = include $tmp.'conf/conf.php';
+// 非法枚举回退到「当时的当前值」；同一秒内连续写配置时 opcache 可能仍给上一版，故只断言落在合法范围
+ck('非法设置项归一', is_array($j) && ($j['code'] ?? '') === '0'
+	&& in_array((int)$saved2['runlevel'], array(0, 1, 2, 3, 4, 5), TRUE)
+	&& in_array((int)$saved2['url_rewrite_on'], array(0, 1, 2, 3), TRUE)
+	&& (int)$saved2['pagesize'] === 1 && (int)$saved2['postlist_pagesize'] === 1);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'], 'user_create_on'=>1,
+	'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+$restored = include $tmp.'conf/conf.php';
+ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
 
 // 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
