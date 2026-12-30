@@ -126,45 +126,103 @@ function stress_post_date(int $pid, int $N, int $base, int $span): int {
 	return $base + (int)floor(($pid - 1) * $span / ($N - 1));
 }
 
-// 压测词表：主题标题与随机正文片段共用
+// 压测词表：汉语、英语为主，日韩及法德西俄等小语种少量出现
+function stress_lexicon(): array {
+	return array(
+		'zh' => array('论坛', '测试', '帖子', '性能', 'SQLite', '索引', '压力', '并发', '优化', '随机',
+			'主题', '回复', '用户', '版块', '数据', '查询', '缓存', '事务', '写入', '读取',
+			'峰值', '延迟', '吞吐', '分页', '排序', '过滤', '页面', '内容', '讨论', '交流',
+			'经验', '分享', '问题', '方案', '结果', '分析', '代码', '数据库', '连接', '锁'),
+		'en' => array('forum', 'test', 'post', 'performance', 'SQLite', 'index', 'stress', 'concurrency', 'optimize', 'random',
+			'topic', 'reply', 'user', 'board', 'data', 'query', 'cache', 'transaction', 'write', 'read',
+			'peak', 'latency', 'throughput', 'page', 'sort', 'filter', 'content', 'discuss', 'share', 'issue',
+			'plan', 'result', 'analyze', 'code', 'database', 'connect', 'lock', 'thread', 'server', 'client'),
+		'ja' => array('フォーラム', 'テスト', '投稿', '性能', 'インデックス', '負荷', '並行', '最適化', 'ランダム', 'スレッド',
+			'返信', 'ユーザー', '板', 'データ', '検索', 'キャッシュ', 'トランザクション', '書き込み', '読み取り', '遅延',
+			'スループット', 'ページ', '並び替え', 'フィルター', 'コンテンツ', '討論', '経験', '共有', '問題', '解決',
+			'結果', '分析', 'コード', 'データベース', '接続', 'ロック', 'サーバー', 'クライアント', 'リクエスト', 'レスポンス'),
+		'ko' => array('포럼', '테스트', '게시물', '성능', '인덱스', '부하', '동시성', '최적화', '랜덤', '스레드',
+			'답글', '사용자', '게시판', '데이터', '검색', '캐시', '트랜잭션', '쓰기', '읽기', '지연',
+			'처리량', '페이지', '정렬', '필터', '내용', '토론', '경험', '공유', '문제', '해결',
+			'결과', '분석', '코드', '데이터베이스', '연결', '잠금', '서버', '클라이언트', '요청', '응답'),
+		'fr' => array('forum', 'test', 'message', 'performance', 'index', 'charge', 'concurrence', 'optimiser', 'aléatoire', 'sujet',
+			'réponse', 'utilisateur', 'section', 'données', 'requête', 'cache', 'transaction', 'écriture', 'lecture', 'latence',
+			'débit', 'page', 'tri', 'filtre', 'contenu', 'discussion', 'partage', 'problème', 'solution', 'résultat',
+			'analyse', 'code', 'base de données', 'connexion', 'verrou', 'serveur', 'client', 'réseau'),
+		'de' => array('Forum', 'Test', 'Beitrag', 'Leistung', 'Index', 'Last', 'Nebenläufigkeit', 'optimieren', 'zufällig', 'Thema',
+			'Antwort', 'Benutzer', 'Bereich', 'Daten', 'Abfrage', 'Cache', 'Transaktion', 'Schreiben', 'Lesen', 'Latenz',
+			'Durchsatz', 'Seite', 'Sortierung', 'Filter', 'Inhalt', 'Diskussion', 'teilen', 'Problem', 'Lösung', 'Ergebnis',
+			'Analyse', 'Code', 'Datenbank', 'Verbindung', 'Sperre', 'Server', 'Client', 'Anfrage', 'Netzwerk'),
+		'es' => array('foro', 'prueba', 'publicación', 'rendimiento', 'índice', 'carga', 'concurrencia', 'optimizar', 'aleatorio', 'tema',
+			'respuesta', 'usuario', 'tablero', 'datos', 'consulta', 'caché', 'transacción', 'escritura', 'lectura', 'latencia',
+			'página', 'ordenar', 'filtro', 'contenido', 'discusión', 'compartir', 'problema', 'solución', 'resultado', 'análisis',
+			'código', 'base de datos', 'conexión', 'bloqueo', 'servidor', 'cliente', 'solicitud', 'red'),
+		'ru' => array('форум', 'тест', 'сообщение', 'производительность', 'индекс', 'нагрузка', 'параллелизм', 'оптимизация', 'случайный', 'тема',
+			'ответ', 'пользователь', 'раздел', 'данные', 'запрос', 'кэш', 'транзакция', 'запись', 'чтение', 'задержка',
+			'пропускная', 'страница', 'сортировка', 'фильтр', 'содержание', 'обсуждение', 'проблема', 'решение', 'результат', 'анализ',
+			'код', 'база данных', 'соединение', 'блокировка', 'сервер', 'клиент', 'сеть'),
+	);
+}
+
+// 主题标题沿用中文词表
 function stress_words(): array {
-	return array('论坛', '测试', '帖子', '性能', 'SQLite', '索引', '压力', '并发', '优化', '随机',
-		'主题', '回复', '用户', '版块', '数据', '查询', '缓存', '事务', '写入', '读取',
-		'峰值', '延迟', '吞吐', '分页', '排序', '过滤', '页面', '内容', '讨论', '交流',
-		'经验', '分享', '问题', '方案', '结果', '分析', '代码', '数据库', '连接', '锁');
+	return stress_lexicon()['zh'];
 }
 
-// 构造 1024 个随机中文短句片段，供随机正文拼装
+// 为每种语言构造随机短句片段池（片段与字符长度），供随机正文拼装
 function stress_fragments(): array {
-	$words = stress_words();
-	$wc = count($words);
-	$fragments = array();
-	for($i = 0; $i < 1024; $i++) {
-		$s = '';
-		$n = mt_rand(5, 12);
-		for($j = 0; $j < $n; $j++) {
-			$s .= $words[mt_rand(0, $wc - 1)].($j % 7 === 6 ? '，' : '');
+	$pools = array();
+	foreach(stress_lexicon() as $lang=>$words) {
+		$wc = count($words);
+		$frags = $lens = array();
+		$no_space = $lang === 'zh' || $lang === 'ja';
+		$comma = $lang === 'zh' ? '，' : ($lang === 'ja' ? '、' : ', ');
+		$end = $no_space ? '。' : '.';
+		for($i = 0; $i < 512; $i++) {
+			$n = mt_rand(5, 12);
+			$s = '';
+			for($j = 0; $j < $n; $j++) {
+				$s .= $words[mt_rand(0, $wc - 1)];
+				if($j < $n - 1) $s .= $j % 7 === 6 ? $comma : ($no_space ? '' : ' ');
+			}
+			$s .= $end;
+			$frags[] = $s;
+			$lens[] = mb_strlen($s, 'UTF-8');
 		}
-		$fragments[] = $s.'。';
+		$pools[$lang] = array('frags'=>$frags, 'lens'=>$lens, 'sep'=>$no_space ? '' : ' ');
 	}
-	return $fragments;
+	return $pools;
 }
 
-function stress_fragments_len(array $fragments): array {
-	$lens = array();
-	foreach($fragments as $f) $lens[] = mb_strlen($f, 'UTF-8');
-	return $lens;
+// 正文语言分布：汉语 41%、英语 40%、日语 8%、韩语 5%、法德西俄合计 6%
+function stress_pick_language(): string {
+	$r = mt_rand(1, 100);
+	if($r <= 41) return 'zh';
+	if($r <= 81) return 'en';
+	if($r <= 89) return 'ja';
+	if($r <= 94) return 'ko';
+	$others = array('fr', 'de', 'es', 'ru');
+	return $others[mt_rand(0, count($others) - 1)];
 }
 
-// 随机拼装 $min~$max 字的正文：随机短句拼接后按目标字数截断，每帖内容与长度均随机
-function stress_random_message(array $fragments, array $lens, int $min, int $max): string {
-	$fc = count($fragments) - 1;
+// 随机拼装 $min~$max 字的正文：按语言片段池随机拼接后按目标字数截断，每帖内容与长度均随机
+function stress_random_message(array $pools, int $min, int $max): string {
+	$pool = $pools[stress_pick_language()];
+	$frags = $pool['frags'];
+	$lens = $pool['lens'];
+	$sep = $pool['sep'];
+	$fc = count($frags) - 1;
 	$target = mt_rand($min, $max);
 	$s = '';
 	$len = 0;
 	while($len < $target) {
 		$i = mt_rand(0, $fc);
-		$s .= $fragments[$i];
+		if($s !== '' && $sep !== '') {
+			$s .= $sep;
+			$len++;
+			if($len >= $target) break;
+		}
+		$s .= $frags[$i];
 		$len += $lens[$i];
 	}
 	return $len === $target ? $s : mb_substr($s, 0, $target, 'UTF-8');
@@ -208,8 +266,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 
 	$words = stress_words();
 	$wc = count($words);
-	$fragments = stress_fragments();
-	$flens = stress_fragments_len($fragments);
+	$pools = stress_fragments();
 	$ips = array();
 	for($i = 0; $i < 256; $i++) {
 		$ips[] = ip2long(mt_rand(1, 223).'.'.mt_rand(0, 255).'.'.mt_rand(0, 255).'.'.mt_rand(1, 254));
@@ -277,7 +334,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$fid = mt_rand(1, $F);
 		$date = stress_post_date($i, $N, $base, $span);
 		$subject = $words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].' '.$i;
-		$msg = stress_random_message($fragments, $flens, $msgmin, $msgmax);
+		$msg = stress_random_message($pools, $msgmin, $msgmax);
 		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
 		$views = mt_rand(0, 300);
@@ -300,7 +357,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$tid = mt_rand(1, 100) === 1 ? mt_rand(1, $hot) : mt_rand(1, $T);
 		$uid = mt_rand(1, 50) === 1 ? 0 : mt_rand(1, $U);
 		$date = stress_post_date($pid, $N, $base, $span);
-		$msg = stress_random_message($fragments, $flens, $msgmin, $msgmax);
+		$msg = stress_random_message($pools, $msgmin, $msgmax);
 		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
 		$insPost->execute(array($tid, $pid, $uid, 0, $date, $ip, $msg, $fmt));
@@ -631,11 +688,10 @@ $rows[] = stress_bench('缓存读取 cache_get(runtime)', $cacheIters, function(
 // 写操作：用普通会员 gid=101，消息带 <p> 标签且长度为 msgmin~msgmax 随机，走完整 HTML 过滤
 $writeGid = 101;
 $writeLongip = ip2long('1.2.3.4');
-$benchFragments = stress_fragments();
-$benchFlens = stress_fragments_len($benchFragments);
+$benchPools = stress_fragments();
 $writeMessages = array();
 $wmCount = 64;
-for($i = 0; $i < $wmCount; $i++) $writeMessages[] = stress_random_message($benchFragments, $benchFlens, (int)$opts['msgmin'], (int)$opts['msgmax']);
+for($i = 0; $i < $wmCount; $i++) $writeMessages[] = stress_random_message($benchPools, (int)$opts['msgmin'], (int)$opts['msgmax']);
 $rows[] = stress_bench('回帖（普通会员，HTML 内容）', $writeIters, function($i) use ($U, $writeTid, $writeFid, $writeGid, $writeLongip, $writeMessages, $wmCount) {
 	$GLOBALS['gid'] = $writeGid;
 	$GLOBALS['uid'] = 0;
