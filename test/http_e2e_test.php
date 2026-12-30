@@ -952,6 +952,33 @@ $j = json_decode($body, TRUE);
 $restored = include $tmp.'conf/conf.php';
 ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
 
+// 15. 长会话 WAL 资源不变量：真实 HTTP 请求持续回帖，检查读游标未阻塞被动检查点
+list($code, $longpage) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+$ltoken = test_csrf_token($longpage);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$posts_before = (int)$pdo->query('SELECT posts FROM bbs_thread WHERE tid=1')->fetchColumn();
+$pdo = NULL;
+$walpath = $dbfile.'-wal';
+$long_ok = strlen($ltoken) === 64;
+$long_start = microtime(TRUE);
+for($i = 0; $i < 200; $i++) {
+	list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$ltoken, 'message'=>'wal-stress-'.$i, 'doctype'=>0), TRUE);
+	$j = json_decode($body, TRUE);
+	if($code !== 200 || !is_array($j) || ($j['code'] ?? '') !== '0') { $long_ok = FALSE; break; }
+}
+$long_ms = (int)((microtime(TRUE) - $long_start) * 1000);
+clearstatcache(TRUE);
+$walbytes = is_file($walpath) ? (int)filesize($walpath) : 0;
+$dbbytes = (int)filesize($dbfile);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$ckpt = $pdo->query('PRAGMA wal_checkpoint(PASSIVE)')->fetch();
+$posts_after = (int)$pdo->query('SELECT posts FROM bbs_thread WHERE tid=1')->fetchColumn();
+$pdo = NULL;
+ck('长会话 200 次 HTTP 回帖全部成功', $long_ok && $posts_after === $posts_before + 200);
+ck('长会话 WAL 不膨胀且检查点可回收', $walbytes <= 8 * 1024 * 1024 && $dbbytes >= 64 * 1024
+	&& (int)($ckpt['busy'] ?? -1) === 0 && (int)($ckpt['log'] ?? 0) === (int)($ckpt['checkpointed'] ?? -1));
+echo '  长会话 200 次回帖耗时 '.$long_ms.' ms，WAL '.round($walbytes / 1048576, 2).' MB，主库 '.$dbbytes.' 字节'.PHP_EOL;
+
 // 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);
