@@ -30,6 +30,8 @@ ck('关键函数加载', function_exists('user_password_hash') && function_exist
 clearstatcache(TRUE, $min);
 touch($min, time()-86400*365);
 clearstatcache(TRUE, $min);
+// 清除节流标记，确保子进程按源文件 mtime 判定重建
+is_file($min.'.check') AND unlink($min.'.check');
 
 $code = 'define("DEBUG",0);define("APP_PATH",'.var_export($root.'/', TRUE).');'
 	.'$conf=array("db"=>array(),"cache"=>array("enable"=>false),"tmp_path"=>'.var_export($tmp, TRUE).',"log_path"=>'.var_export($tmp, TRUE).',"timezone"=>"Asia/Shanghai");'

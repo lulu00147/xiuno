@@ -35,16 +35,21 @@ $include_model_files = array (
 $model_load_files = TRUE;
 if(!DEBUG) {
 	define('MODEL_MIN_FILE', $conf['tmp_path'].'model.min.php');
-	$rebuild = !is_file(MODEL_MIN_FILE);
+	// 源文件变更检测每 2 秒最多执行一次（与 OPcache revalidate_freq 默认一致），
+	// 避免每个请求都对 17 个模型文件逐一 filemtime；请求级 stat 缓存由 PHP 自动重置
+	$stampfile = MODEL_MIN_FILE.'.check';
+	$mtime = is_file(MODEL_MIN_FILE) ? filemtime(MODEL_MIN_FILE) : FALSE;
+	$rebuild = $mtime === FALSE;
 	if(!$rebuild) {
-		clearstatcache(TRUE, MODEL_MIN_FILE);
-		$mtime = filemtime(MODEL_MIN_FILE);
-		foreach($include_model_files as $model_file) {
-			clearstatcache(TRUE, $model_file);
-			if(filemtime($model_file) > $mtime) {
-				$rebuild = TRUE;
-				break;
+		$lastcheck = is_file($stampfile) ? filemtime($stampfile) : 0;
+		if(time() - $lastcheck >= 2) {
+			foreach($include_model_files as $model_file) {
+				if(filemtime($model_file) > $mtime) {
+					$rebuild = TRUE;
+					break;
+				}
 			}
+			$rebuild OR file_put_contents($stampfile, '');
 		}
 	}
 	if($rebuild) {
@@ -58,6 +63,7 @@ if(!DEBUG) {
 		}
 		unset($t);
 		$model_load_files = file_put_contents_atomic(MODEL_MIN_FILE, $s) === FALSE;
+		file_put_contents($stampfile, '');
 	} else {
 		$model_load_files = FALSE;
 	}

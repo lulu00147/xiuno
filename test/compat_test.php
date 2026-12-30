@@ -839,6 +839,7 @@ ck('引用块渲染批量预取被引用帖', str_contains($postModelCursor, 'fu
 	&& str_contains($postModelCursor, 'function post_raw_read($pid)')
 	&& str_contains($postModelCursor, 'post_raw_prefetch($quotepids);')
 	&& str_contains($postModelCursor, "post_quote(\$post['quotepid'])"));
+ck('用户批量预取非 db 缓存走一次多键读取', str_contains(file_get_contents($root.'/model/user.func.php'), "foreach(array_chunk(\$keys, 500) as \$chunk) cache_prefetch(\$chunk);"));
 ck('主题页作者并入回帖用户批量预取', str_contains($threadModelPerf, 'function thread_read_cache_raw($tid)')
 	&& str_contains($threadModelPerf, 'function thread_format_cache(&$thread)')
 	&& str_contains($threadRouteCursor, '$thread = thread_read_cache_raw($tid);')

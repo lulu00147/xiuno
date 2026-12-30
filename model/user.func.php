@@ -141,6 +141,12 @@ function user_read_cache_multi($uids) {
 	}
 	if(empty($need)) return;
 	$use_cache = ($conf['cache']['type'] ?? '') !== 'db';
+	if($use_cache) {
+		// 非 db 缓存驱动（redis/memcached）一次多键读取替代逐用户 get，避免 N 次网络往返
+		$keys = array();
+		foreach($need as $uid) $keys[] = "user-$uid";
+		foreach(array_chunk($keys, 500) as $chunk) cache_prefetch($chunk);
+	}
 	$dblist = array();
 	foreach($need as $uid) {
 		if($use_cache) {
