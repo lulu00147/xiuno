@@ -282,6 +282,82 @@ $logcount = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=1 AND ac
 ck('版主关闭主题生效并记录日志', is_array($j) && ($j['code'] ?? '') === '0' && $closed === 1 && $logcount === 1);
 $pdo = NULL;
 
+// 6.1 版主批量操作：置顶/关闭/移动/删除的参数校验、计数、置顶映射与日志
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pdo->exec("INSERT INTO bbs_forum (fid, name, brief) VALUES (2, 'F2', '')");
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$itoken, 'fid'=>1, 'subject'=>'mod-target', 'message'=>'mt', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$mtid = (int)$pdo->query('SELECT MAX(tid) m FROM bbs_thread')->fetch()['m'];
+ck('版主测试主题创建', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0' && $mtid > 1);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-top.htm', array('_token'=>$itoken, 'top'=>'2', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+ck('版主置顶非法等级被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-top.htm', array('_token'=>$itoken, 'top'=>'1', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+$toprow = $pdo->query('SELECT top FROM bbs_thread WHERE tid='.$mtid)->fetch();
+$maprow = $pdo->query('SELECT fid, top FROM bbs_thread_top WHERE tid='.$mtid)->fetch();
+$toplogs = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=".$mtid." AND action='top'")->fetchColumn();
+ck('版主置顶生效并写日志', is_array($j) && ($j['code'] ?? '') === '0' && (int)($toprow['top'] ?? 0) === 1
+	&& (int)($maprow['top'] ?? 0) === 1 && (int)($maprow['fid'] ?? 0) === 1 && $toplogs === 1);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'2', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+ck('版主关闭参数非法被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'1', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+$closedrow = $pdo->query('SELECT closed FROM bbs_thread WHERE tid='.$mtid)->fetch();
+$closelogs = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=".$mtid." AND action='close'")->fetchColumn();
+ck('版主关闭生效并写日志', is_array($j) && ($j['code'] ?? '') === '0' && (int)($closedrow['closed'] ?? 0) === 1 && $closelogs === 1);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-move.htm', array('_token'=>$itoken, 'newfid'=>'999', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+ck('版主移动到不存在版块被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+$f1before = $pdo->query('SELECT threads, todaythreads FROM bbs_forum WHERE fid=1')->fetch();
+$f2before = $pdo->query('SELECT threads, todaythreads FROM bbs_forum WHERE fid=2')->fetch();
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-move.htm', array('_token'=>$itoken, 'newfid'=>'2', 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+$moved = $pdo->query('SELECT fid FROM bbs_thread WHERE tid='.$mtid)->fetch();
+$f1after = $pdo->query('SELECT threads, todaythreads FROM bbs_forum WHERE fid=1')->fetch();
+$f2after = $pdo->query('SELECT threads, todaythreads FROM bbs_forum WHERE fid=2')->fetch();
+$mapafter = $pdo->query('SELECT fid FROM bbs_thread_top WHERE tid='.$mtid)->fetch();
+$movelogs = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=".$mtid." AND action='move'")->fetchColumn();
+ck('版主移动生效并同步计数与置顶映射', is_array($j) && ($j['code'] ?? '') === '0' && (int)($moved['fid'] ?? 0) === 2
+	&& (int)$f1after['threads'] === (int)$f1before['threads'] - 1 && (int)$f2after['threads'] === (int)$f2before['threads'] + 1
+	&& (int)$f1after['todaythreads'] === (int)$f1before['todaythreads'] - 1 && (int)$f2after['todaythreads'] === (int)$f2before['todaythreads'] + 1
+	&& (int)($mapafter['fid'] ?? 0) === 2 && $movelogs === 1);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-delete.htm', array('_token'=>$itoken, 'tidarr'=>array($mtid)), TRUE);
+$j = json_decode($body, TRUE);
+$f2last = $pdo->query('SELECT threads, todaythreads FROM bbs_forum WHERE fid=2')->fetch();
+$delrow = $pdo->query('SELECT tid FROM bbs_thread WHERE tid='.$mtid)->fetch();
+$dellogs = (int)$pdo->query("SELECT COUNT(*) FROM bbs_modlog WHERE tid=".$mtid." AND action='delete'")->fetchColumn();
+ck('版主删除生效并回退计数', is_array($j) && ($j['code'] ?? '') === '0' && empty($delrow)
+	&& (int)$f2last['threads'] === 0 && (int)$f2last['todaythreads'] === 0 && $dellogs === 1);
+$pdo = NULL;
+foreach(array('mod-top', 'mod-close') as $mpage) {
+	list($code, $body) = e2e_req('GET', $base.'/index.php?'.$mpage.'.htm');
+	ck('版主操作页可访问 '.$mpage, $code === 200 && $body !== '' && !str_contains($body, 'lang['));
+}
+// 6.2 普通会员无版主权限：HTTP 层必须拒绝置顶/删除
+$saved_cookie = $GLOBALS['cookie_file'];
+$GLOBALS['cookie_file'] = $tmp.'cookies_normal.txt';
+list($code, $loginpage) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$ntoken = test_csrf_token($loginpage);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$ntoken, 'email'=>'user1@example.com', 'password'=>'UserPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('普通会员登录用于权限校验', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $page) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+$ntoken = test_csrf_token($page);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-top.htm', array('_token'=>$ntoken, 'top'=>'1', 'tidarr'=>array(1)), TRUE);
+$j = json_decode($body, TRUE);
+ck('普通会员置顶被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-delete.htm', array('_token'=>$ntoken, 'tidarr'=>array(1)), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$still = $pdo->query('SELECT tid FROM bbs_thread WHERE tid=1')->fetch();
+$tops = (int)$pdo->query('SELECT COUNT(*) FROM bbs_thread_top WHERE tid=1')->fetchColumn();
+$pdo = NULL;
+ck('普通会员删除被拒绝且主题未被改动', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1' && !empty($still) && $tops === 0);
+$GLOBALS['cookie_file'] = $saved_cookie;
 // 7. CLI 工具：不受运行级别与会话限制，覆盖重置密码与远程图片本地化
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/resetpw.php', 'user1', 'ResetPass!2026'));
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
