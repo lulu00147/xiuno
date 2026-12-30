@@ -8,9 +8,7 @@ function plugin_include($srcfile) {
 	global $conf, $g_include_slot_kv;
 	$len = strlen(APP_PATH);
 	$tmpfile = $conf['tmp_path'].substr(str_replace(array('/', '\\'), '_', $srcfile), $len);
-	clearstatcache(TRUE, $srcfile);
-	clearstatcache(TRUE, $tmpfile);
-	$stale = !is_file($tmpfile) || DEBUG > 1 || plugin_template_mtime($srcfile) > filemtime($tmpfile);
+	$stale = plugin_template_stale($srcfile, $tmpfile);
 	if($stale) {
 		$s = plugin_compile_srcfile($srcfile);
 		$g_include_slot_kv = array();
@@ -20,8 +18,40 @@ function plugin_include($srcfile) {
 		}
 		$s = plugin_compile_content($s);
 		if(file_put_contents_atomic($tmpfile, $s) === FALSE) return $srcfile;
+		// 模板编译后记录依赖清单，后续请求只比对 mtime，避免每次读取模板全文
+		str_ends_with((string)$srcfile, '.htm') AND plugin_template_deps_save($srcfile, $tmpfile);
+		clearstatcache(TRUE, $tmpfile);
 	}
 	return $tmpfile;
+}
+
+// 编译缓存是否过期：源文件或 <template include> 依赖有更新则需重建
+function plugin_template_stale($srcfile, $tmpfile) {
+	if(DEBUG > 1 || !is_file($tmpfile)) return TRUE;
+	clearstatcache(TRUE, $srcfile);
+	$tmpmtime = filemtime($tmpfile);
+	if(is_file($srcfile) && filemtime($srcfile) > $tmpmtime) return TRUE;
+	if(!str_ends_with((string)$srcfile, '.htm')) return FALSE;
+	$depfile = $tmpfile.'.deps';
+	if(!is_file($depfile)) {
+		// 旧版编译缓存缺清单：按原递归逻辑校验一次并补写，供后续请求复用
+		if(plugin_template_mtime($srcfile) > $tmpmtime) return TRUE;
+		plugin_template_deps_save($srcfile, $tmpfile);
+		return FALSE;
+	}
+	if(filesize($depfile) === 0) return FALSE;
+	$depstr = file_get_contents($depfile);
+	if($depstr === FALSE || $depstr === '') return FALSE;
+	foreach(explode("\n", trim($depstr)) as $line) {
+		$pos = strrpos($line, "\t");
+		if($pos === FALSE) continue;
+		$file = substr($line, 0, $pos);
+		$mt = intval(substr($line, $pos + 1));
+		clearstatcache(TRUE, $file);
+		$cur = is_file($file) ? filemtime($file) : FALSE;
+		if($cur === FALSE || $cur !== $mt) return TRUE;
+	}
+	return FALSE;
 }
 
 // 模板路径统一解析：相对路径按 APP_PATH 定位，绝对路径原样返回
@@ -31,10 +61,9 @@ function plugin_template_path($file) {
 	return APP_PATH.preg_replace('#^\\./#', '', $file);
 }
 
-// 模板文件及其 <template include> 依赖的最新修改时间，避免被包含模板更新后仍命中旧编译缓存
-function plugin_template_mtime($srcfile) {
-	$mtime = is_file($srcfile) ? filemtime($srcfile) : 0;
-	if(!str_ends_with((string)$srcfile, '.htm')) return $mtime;
+// 收集模板的 <template include> 依赖文件及其当前修改时间（递归去重，最多 10 层）
+function plugin_template_deps($srcfile) {
+	$deps = array();
 	$pending = array($srcfile);
 	$seen = array();
 	for($i = 0; $i < 10 && $pending; $i++) {
@@ -48,14 +77,31 @@ function plugin_template_mtime($srcfile) {
 			if(!preg_match_all('#<template\s+include="([^"]+)"#i', $s, $m)) continue;
 			foreach($m[1] as $inc) {
 				$inc = plugin_template_path($inc);
-				clearstatcache(TRUE, $inc);
 				if(!is_file($inc)) continue;
-				$t = filemtime($inc);
-				if($t > $mtime) $mtime = $t;
+				$deps[$inc] = filemtime($inc);
 				$next[] = $inc;
 			}
 		}
 		$pending = $next;
+	}
+	return $deps;
+}
+
+// 写入编译缓存的依赖清单（路径<TAB>mtime），空文件表示无依赖
+function plugin_template_deps_save($srcfile, $tmpfile) {
+	$lines = array();
+	foreach(plugin_template_deps($srcfile) as $file=>$mtime) {
+		$lines[] = $file."\t".$mtime;
+	}
+	file_put_contents_atomic($tmpfile.'.deps', $lines ? implode("\n", $lines)."\n" : '');
+}
+
+// 模板文件及其 <template include> 依赖的最新修改时间，避免被包含模板更新后仍命中旧编译缓存
+function plugin_template_mtime($srcfile) {
+	$mtime = is_file($srcfile) ? filemtime($srcfile) : 0;
+	if(!str_ends_with((string)$srcfile, '.htm')) return $mtime;
+	foreach(plugin_template_deps($srcfile) as $t) {
+		$t > $mtime AND $mtime = $t;
 	}
 	return $mtime;
 }

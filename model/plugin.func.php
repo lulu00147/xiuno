@@ -78,6 +78,7 @@ function plugin_clear_tmp_dir() {
 			xn_unlink($file) === FALSE AND $ok = FALSE;
 		}
 	}
+	$ok AND clearstatcache(TRUE);
 	return $ok;
 }
 

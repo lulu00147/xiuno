@@ -493,7 +493,10 @@ ck('请求参数合并保留数字键', str_contains($xiunophpSrc, 'array_replac
 	&& !str_contains($xiunophpSrc, 'array_merge($_COOKIE, $_POST, $_GET'));
 $pluginCompileSrc = file_get_contents($root.'/model/plugin_compile.func.php');
 ck('模板编译缓存校验被包含模板修改时间', str_contains($pluginCompileSrc, 'function plugin_template_mtime($srcfile)')
-	&& str_contains($pluginCompileSrc, 'plugin_template_mtime($srcfile) > filemtime($tmpfile)'));
+	&& str_contains($pluginCompileSrc, 'function plugin_template_stale($srcfile, $tmpfile)')
+	&& str_contains($pluginCompileSrc, 'function plugin_template_deps_save($srcfile, $tmpfile)')
+	&& str_contains($pluginCompileSrc, '$depfile = $tmpfile.\'.deps\';')
+	&& str_contains(file_get_contents($root.'/model/plugin.func.php'), '$ok AND clearstatcache(TRUE);'));
 $tplInner = $tmp.'tpl_inner.htm';
 $tplOuter = $tmp.'tpl_outer.htm';
 file_put_contents($tplInner, 'ONE');
@@ -505,6 +508,22 @@ touch($tplInner, time() + 5);
 clearstatcache();
 $tpl_mtime2 = plugin_template_mtime($tplOuter);
 ck('模板依赖文件更新会刷新编译判断时间', $tpl_mtime2 > $tpl_mtime1 && $tpl_mtime2 >= time() + 4);
+// 依赖清单：编译后仅比对 mtime 即可判定过期，不再每请求读取模板全文
+$tplCompiled = $tmp.'tpl_outer.compiled';
+file_put_contents($tplOuter, '<template include="'.$tplInner.'"><slot name="x">X</slot></template>');
+touch($tplInner, time());
+touch($tplOuter, time());
+file_put_contents($tplCompiled, '<?php // compiled');
+touch($tplCompiled, time() + 2);
+plugin_template_deps_save($tplOuter, $tplCompiled);
+ck('模板编译依赖清单写入并可判定未过期', is_file($tplCompiled.'.deps')
+	&& str_contains(file_get_contents($tplCompiled.'.deps'), $tplInner."\t")
+	&& plugin_template_stale($tplOuter, $tplCompiled) === FALSE);
+touch($tplInner, time() + 5);
+clearstatcache();
+ck('模板依赖清单检测到被包含模板更新', plugin_template_stale($tplOuter, $tplCompiled) === TRUE);
+unlink($tplCompiled.'.deps');
+unlink($tplCompiled);
 unlink($tplInner);
 unlink($tplOuter);
 $threadModelSrc = file_get_contents($root.'/model/thread.func.php');
