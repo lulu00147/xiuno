@@ -897,4 +897,12 @@ ck('深偏移查询走延迟关联，避免跳过行逐行回表', str_contains(
 	&& str_contains($dbSqliteDeep, "\$subfrom = \$table_sql.(\$index !== '' ? ' INDEXED BY '.db_ident(\$index) : '');")
 	&& str_contains(file_get_contents($root.'/xiunophp/db.func.php'), 'function db_orderby_to_sqladd($orderby, $prefix = \'\')'));
 
+$stressSrcNew = file_get_contents($root.'/test/stress_test.php');
+ck('压测造数使用可配置字数的随机长文正文', str_contains($stressSrcNew, "'msgmin' => 500")
+	&& str_contains($stressSrcNew, "'msgmax' => 5000")
+	&& str_contains($stressSrcNew, 'function stress_random_message(array $fragments, array $lens, int $min, int $max): string')
+	&& str_contains($stressSrcNew, 'stress_random_message($fragments, $flens, $msgmin, $msgmax)')
+	&& substr_count($stressSrcNew, 'stress_random_message(') >= 4
+	&& str_contains($stressSrcNew, '$writeMessages[abs($i) % $wmCount]'));
+
 test_finish();

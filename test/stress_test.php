@@ -15,6 +15,8 @@
  *   --forums=10       版块数
  *   --seed=20261220   随机种子
  *   --iter=100        模型层每项迭代次数（HTTP 约为其 1/3）
+ *   --msgmin=500      随机帖子正文最少字数（Unicode 字符）
+ *   --msgmax=5000     随机帖子正文最多字数（Unicode 字符）
  *   --dir=PATH        工作目录（默认系统临时目录 xiuno_stress_<pid>）
  *   --reuse           复用 --dir 中已生成的数据（需同时指定 --dir）
  *   --keep            保留临时目录与数据库
@@ -22,7 +24,7 @@
  *   --analyze         生成数据后执行 ANALYZE（用于对比统计信息对查询计划的影响）
  *
  * 覆盖：
- *   1. 生成百万随机帖子（主题/回帖/用户/版块/我的主题），记录各阶段耗时与库大小；
+ *   1. 生成百万随机帖子（主题/回帖/用户/版块/我的主题，正文随机内容且长度在 msgmin~msgmax 字之间），记录各阶段耗时与库大小；
  *   2. 模型层基准：首页/版块/主题页/用户主题页/发主题/回帖，输出 p50/p95/p99、QPS 与每次 SQL 数；
  *   3. 关键 SQL 的 EXPLAIN QUERY PLAN；
  *   4. HTTP 端到端（内置服务器 + curl）：真实请求首页、版块、主题页、用户页、登录后回帖。
@@ -45,6 +47,8 @@ $opts = array(
 	'forums' => 10,
 	'seed' => 20261220,
 	'iter' => 100,
+	'msgmin' => 500,
+	'msgmax' => 5000,
 	'dir' => '',
 	'reuse' => FALSE,
 	'keep' => FALSE,
@@ -73,6 +77,10 @@ $U = $opts['users'];
 $F = $opts['forums'];
 if($T < 1 || $N < $T || $U < 2 || $F < 1) {
 	fwrite(STDERR, "参数不合法：需要 threads>=1, posts>=threads, users>=2, forums>=1\n");
+	exit(1);
+}
+if($opts['msgmin'] < 1 || $opts['msgmax'] < $opts['msgmin']) {
+	fwrite(STDERR, "参数不合法：需要 msgmin>=1 且 msgmax>=msgmin\n");
 	exit(1);
 }
 
@@ -118,10 +126,54 @@ function stress_post_date(int $pid, int $N, int $base, int $span): int {
 	return $base + (int)floor(($pid - 1) * $span / ($N - 1));
 }
 
+// 压测词表：主题标题与随机正文片段共用
+function stress_words(): array {
+	return array('论坛', '测试', '帖子', '性能', 'SQLite', '索引', '压力', '并发', '优化', '随机',
+		'主题', '回复', '用户', '版块', '数据', '查询', '缓存', '事务', '写入', '读取',
+		'峰值', '延迟', '吞吐', '分页', '排序', '过滤', '页面', '内容', '讨论', '交流',
+		'经验', '分享', '问题', '方案', '结果', '分析', '代码', '数据库', '连接', '锁');
+}
+
+// 构造 1024 个随机中文短句片段，供随机正文拼装
+function stress_fragments(): array {
+	$words = stress_words();
+	$wc = count($words);
+	$fragments = array();
+	for($i = 0; $i < 1024; $i++) {
+		$s = '';
+		$n = mt_rand(5, 12);
+		for($j = 0; $j < $n; $j++) {
+			$s .= $words[mt_rand(0, $wc - 1)].($j % 7 === 6 ? '，' : '');
+		}
+		$fragments[] = $s.'。';
+	}
+	return $fragments;
+}
+
+function stress_fragments_len(array $fragments): array {
+	$lens = array();
+	foreach($fragments as $f) $lens[] = mb_strlen($f, 'UTF-8');
+	return $lens;
+}
+
+// 随机拼装 $min~$max 字的正文：随机短句拼接后按目标字数截断，每帖内容与长度均随机
+function stress_random_message(array $fragments, array $lens, int $min, int $max): string {
+	$fc = count($fragments) - 1;
+	$target = mt_rand($min, $max);
+	$s = '';
+	$len = 0;
+	while($len < $target) {
+		$i = mt_rand(0, $fc);
+		$s .= $fragments[$i];
+		$len += $lens[$i];
+	}
+	return $len === $target ? $s : mb_substr($s, 0, $target, 'UTF-8');
+}
+
 // --------------------------------------------------------------- 数据生成
 
 echo "========== 百万随机帖子压力测试 ==========\n";
-echo "规模: posts=".number_format($N)." threads=".number_format($T)." users=".number_format($U)." forums=$F seed={$opts['seed']}\n";
+echo "规模: posts=".number_format($N)." threads=".number_format($T)." users=".number_format($U)." forums=$F seed={$opts['seed']} msg={$opts['msgmin']}-{$opts['msgmax']}字\n";
 echo "工作目录: $workdir\n";
 
 $meta = NULL;
@@ -130,14 +182,14 @@ if($opts['reuse'] && is_file($metafile) && is_file($dbfile)) {
 	$meta = is_array($meta) ? $meta : NULL;
 }
 if($meta === NULL) {
-	$meta = stress_seed($dbfile, $N, $T, $U, $F, (int)$opts['seed'], $opts['analyze']);
+	$meta = stress_seed($dbfile, $N, $T, $U, $F, (int)$opts['seed'], $opts['analyze'], (int)$opts['msgmin'], (int)$opts['msgmax']);
 	file_put_contents($metafile, json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 } else {
-	echo "[1] 复用已有数据: $dbfile\n";
+	echo "[1] 复用已有数据: $dbfile (msg=".($meta['msgmin'] ?? '?')."-".($meta['msgmax'] ?? '?')."字)\n";
 }
 $meta = $meta + array('db_bytes' => is_file($dbfile) ? filesize($dbfile) : 0);
 
-function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, bool $analyze): array {
+function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, bool $analyze, int $msgmin, int $msgmax): array {
 	global $root;
 
 	foreach(array('', '-wal', '-shm', '-journal') as $suffix) {
@@ -154,25 +206,14 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 	$span = 730 * 86400;
 	$base = $now - $span - 3600;
 
-	$words = array('论坛', '测试', '帖子', '性能', 'SQLite', '索引', '压力', '并发', '优化', '随机',
-		'主题', '回复', '用户', '版块', '数据', '查询', '缓存', '事务', '写入', '读取',
-		'峰值', '延迟', '吞吐', '分页', '排序', '过滤', '页面', '内容', '讨论', '交流',
-		'经验', '分享', '问题', '方案', '结果', '分析', '代码', '数据库', '连接', '锁');
+	$words = stress_words();
 	$wc = count($words);
-	$fragments = array();
-	for($i = 0; $i < 512; $i++) {
-		$s = '';
-		$n = mt_rand(5, 12);
-		for($j = 0; $j < $n; $j++) {
-			$s .= $words[mt_rand(0, $wc - 1)].($j % 7 === 6 ? '，' : '');
-		}
-		$fragments[] = $s.'。';
-	}
+	$fragments = stress_fragments();
+	$flens = stress_fragments_len($fragments);
 	$ips = array();
 	for($i = 0; $i < 256; $i++) {
 		$ips[] = ip2long(mt_rand(1, 223).'.'.mt_rand(0, 255).'.'.mt_rand(0, 255).'.'.mt_rand(1, 254));
 	}
-	$fragc = count($fragments) - 1;
 	$ipc = count($ips) - 1;
 
 	echo "\n[1] 数据生成\n";
@@ -236,7 +277,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$fid = mt_rand(1, $F);
 		$date = stress_post_date($i, $N, $base, $span);
 		$subject = $words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].$words[mt_rand(0, $wc - 1)].' '.$i;
-		$msg = $fragments[mt_rand(0, $fragc)];
+		$msg = stress_random_message($fragments, $flens, $msgmin, $msgmax);
 		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
 		$views = mt_rand(0, 300);
@@ -259,7 +300,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 		$tid = mt_rand(1, 100) === 1 ? mt_rand(1, $hot) : mt_rand(1, $T);
 		$uid = mt_rand(1, 50) === 1 ? 0 : mt_rand(1, $U);
 		$date = stress_post_date($pid, $N, $base, $span);
-		$msg = $fragments[mt_rand(0, $fragc)];
+		$msg = stress_random_message($fragments, $flens, $msgmin, $msgmax);
 		$fmt = '<p>'.$msg.'</p>';
 		$ip = $ips[mt_rand(0, $ipc)];
 		$insPost->execute(array($tid, $pid, $uid, 0, $date, $ip, $msg, $fmt));
@@ -360,6 +401,7 @@ function stress_seed(string $dbfile, int $N, int $T, int $U, int $F, int $seed, 
 
 	return array(
 		'posts' => $N, 'threads' => $T, 'users' => $U, 'forums' => $F, 'seed' => $seed,
+		'msgmin' => $msgmin, 'msgmax' => $msgmax,
 		'hot_tid' => $hotTid, 'hot_fid' => intval($thread_fid[$hotTid]), 'hot_replies' => $hotReplies, 'hot_subject' => $subjects[$hotTid],
 		'normal_tid' => $normalTid, 'normal_fid' => intval($thread_fid[$normalTid]), 'normal_replies' => $normalReplies, 'normal_subject' => $subjects[$normalTid],
 		'write_tid' => $writeTid, 'write_fid' => intval($thread_fid[$writeTid]), 'write_replies' => $writeReplies, 'write_subject' => $subjects[$writeTid],
@@ -586,10 +628,15 @@ $rows[] = stress_bench('缓存读取 cache_get(runtime)', $cacheIters, function(
 	cache_get('runtime');
 });
 
-// 写操作：用普通会员 gid=101，消息带 <p> 标签，走完整 HTML 过滤
+// 写操作：用普通会员 gid=101，消息带 <p> 标签且长度为 msgmin~msgmax 随机，走完整 HTML 过滤
 $writeGid = 101;
 $writeLongip = ip2long('1.2.3.4');
-$rows[] = stress_bench('回帖（普通会员，HTML 内容）', $writeIters, function($i) use ($U, $writeTid, $writeFid, $writeGid, $writeLongip) {
+$benchFragments = stress_fragments();
+$benchFlens = stress_fragments_len($benchFragments);
+$writeMessages = array();
+$wmCount = 64;
+for($i = 0; $i < $wmCount; $i++) $writeMessages[] = stress_random_message($benchFragments, $benchFlens, (int)$opts['msgmin'], (int)$opts['msgmax']);
+$rows[] = stress_bench('回帖（普通会员，HTML 内容）', $writeIters, function($i) use ($U, $writeTid, $writeFid, $writeGid, $writeLongip, $writeMessages, $wmCount) {
 	$GLOBALS['gid'] = $writeGid;
 	$GLOBALS['uid'] = 0;
 	$uid = mt_rand(1, $U);
@@ -601,13 +648,13 @@ $rows[] = stress_bench('回帖（普通会员，HTML 内容）', $writeIters, fu
 		'isfirst' => 0,
 		'doctype' => 0,
 		'quotepid' => 0,
-		'message' => '<p>回复压测 '.$i.' '.str_repeat('性能测试内容 ', 4).'</p>',
+		'message' => '<p>'.$writeMessages[abs($i) % $wmCount].'</p>',
 	);
 	$pid = post_create($post, $writeFid, $writeGid);
 	runtime_save();
 	return $pid;
 });
-$rows[] = stress_bench('发主题（普通会员，HTML 内容）', $writeIters, function($i) use ($U, $F, $writeGid, $writeLongip) {
+$rows[] = stress_bench('发主题（普通会员，HTML 内容）', $writeIters, function($i) use ($U, $F, $writeGid, $writeLongip, $writeMessages, $wmCount) {
 	$GLOBALS['gid'] = $writeGid;
 	$GLOBALS['uid'] = 0;
 	$arr = array(
@@ -615,7 +662,7 @@ $rows[] = stress_bench('发主题（普通会员，HTML 内容）', $writeIters,
 		'uid' => mt_rand(1, $U),
 		'sid' => '',
 		'subject' => '压力测试主题 '.$i.' '.mt_rand(1000, 9999),
-		'message' => '<p>压测主题内容 '.$i.' '.str_repeat('论坛性能测试 ', 4).'</p>',
+		'message' => '<p>'.$writeMessages[abs($i) % $wmCount].'</p>',
 		'time' => time(),
 		'longip' => $writeLongip,
 		'doctype' => 0,
