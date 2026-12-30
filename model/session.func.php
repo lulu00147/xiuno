@@ -117,9 +117,10 @@ function sess_write($sid, $data) {
 }
 
 // 使用 version CAS 更新会话行，冲突时重新读取最新版本重试
+// 多进程共享同一会话时冲突窗口可能较长：最多 10 次快速重试，避免少量重试耗尽后静默丢失会话变更
 function sess_write_cas($sid, $update, &$g_session) {
 	$version = intval($g_session['version'] ?? 0);
-	for($i = 0; $i < 3; $i++) {
+	for($i = 0; $i < 10; $i++) {
 		$update['version'] = $version + 1;
 		$n = db_update('session', array('sid'=>$sid, 'version'=>$version), $update);
 		if($n === FALSE) return FALSE;

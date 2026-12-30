@@ -16,7 +16,7 @@
 | 模板 | `view/htm/` | 30 个模板，编译为 PHP 缓存文件后执行 |
 | 前端库 | `view/js/ui.js`、`xiuno.js`、`bbs.js` | DOM、事件、弹窗、上传、表单错误定位。无 jQuery/Bootstrap |
 | 安装与工具 | `install/`、`tool/` | 安装向导、SQLite 建表脚本、重置密码、远程图片本地化 |
-| 测试 | `test/` | 12 个默认测试套件（含纯函数、分页与模型写路径模糊测试）、压力测试 `stress_test.php`、写基准 `bench_sqlite.php` |
+| 测试 | `test/` | 13 个默认测试套件（含纯函数/分页/模型写路径模糊测试与会话并发）、压力测试 `stress_test.php`、写基准 `bench_sqlite.php` |
 
 ### 1.2 主题页请求数据流
 
@@ -156,7 +156,7 @@ Web SAPI 默认持久连接复用同一 SQLite 连接；CLI 默认非持久连�
 3. **请求级缓存与批量预取**：同一请求内重复读取的用户、主题、置顶映射、引用帖、附件只查一次。列表只查询展示所需列并跳过 IP/日期格式化（轻量预取）。
 4. **模板编译缓存**：模板与源码编译结果写入 `tmp/`，依赖清单记录 `<template include>` 依赖的修改时间。生产模式每请求不调用 `clearstatcache(TRUE)`，依赖 PHP 请求级 stat 缓存。
 5. **写放大收敛**：`runtime_save()` 仅在内存快照变化时写缓存。用户计数更新经 `UPDATE ... RETURNING` 一次取回。`attach_delete_batch()` 等批量删除把磁盘文件登记为事务待删，只有最外层提交成功才真正删除，回滚则保留文件与记录。
-6. **会话安全与 CSRF**：数据库会话以版本号 CAS 更新。改密/重置密码后调用 `sess_delete_by_uid()` 使其他会话失效。`POST` 等写方法统一校验 CSRF 令牌。
+6. **会话安全与 CSRF**：数据库会话以版本号 CAS 更新，同一会话并发写入冲突时最多快速重试 10 次（仅冲突路径），避免少量重试耗尽后静默丢失变更。改密/重置密码后调用 `sess_delete_by_uid()` 使其他会话失效。`POST` 等写方法统一校验 CSRF 令牌。
 
 ## 4. 函数图谱
 
@@ -227,7 +227,7 @@ flowchart LR
 
 ## 5. 测试方法与工具
 
-### 5.1 默认测试套件（12 个）
+### 5.1 默认测试套件（13 个）
 
 | 套件 | 文件 | 覆盖内容 |
 |---|---|---|
@@ -242,6 +242,7 @@ flowchart LR
 | 模糊测试 | `fuzz_test.php` | 固定种子随机输入与 HTML 病理集合：过滤契约、二次过滤稳定、转义、URL/伪静态往返、分页、文件后缀、JSON/加密、SQL 条件、IP、正文渲染、输入校验 |
 | 分页模糊测试 | `fuzz_db_test.php` | 真实 SQLite 上主题/回帖游标与数字页码契约：不重不漏、连续切片、前后翻页往返、反向深页、楼层号 |
 | 模型写路径模糊测试 | `fuzz_model_test.php` | 随机发主题/回帖/编辑/移动/删除后，校验 forum/thread/user/runtime 计数与 lastpid/last_date 一致 |
+| 会话并发测试 | `session_concurrency_test.php` | 4 个进程对同一会话交替 CAS 写入：写入不丢失、版本号与成功数一致、data 与 useragent 不撕裂 |
 | HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装、登录、发帖、后台 CRUD/批量队列/搜索、版主、CLI、游标分页、畸形请求 fuzz |
 
 各套件在独立子进程运行，隔离 `DEBUG` 常量与请求级全局状态。HTTP 端到端测试使用临时站点副本与独立 SQLite 文件，不污染工作区。
@@ -420,7 +421,7 @@ flowchart LR
 | 模型层基准 | 重置请求级缓存后循环执行模型层入口函数，得 p50/p95/p99、QPS 与 SQL 数 |
 | 查询计划 | SQLite `EXPLAIN QUERY PLAN` 输出，用于核对索引与排序路径 |
 | 压测库 | `stress_test.php` 在临时目录生成的 SQLite 数据库，可 `--reuse` 复用 |
-| 测试套件 | `test/run.php` 调度的独立测试子进程，共 12 个 |
+| 测试套件 | `test/run.php` 调度的独立测试子进程，共 13 个 |
 | 分支覆盖测试 | `branch_test.php`，覆盖驱动、缓存、工具与模型失败路径的测试套件 |
 | 行覆盖率 | phpdbg 可执行行命中率；按被统计模块汇总，不代表全仓库覆盖率 |
 
