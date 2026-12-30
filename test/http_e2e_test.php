@@ -65,6 +65,13 @@ function e2e_req(string $method, string $url, ?array $data = null, bool $ajax = 
 	return array($code, (string)$body, $err);
 }
 
+// 直改 conf.php 后把 mtime 前推，迫使服务器 opcache 重新校验（秒级时间戳比较，同秒写入会命中旧脚本）
+function e2e_conf_touch(string $file): void {
+	clearstatcache(TRUE, $file);
+	touch($file, time() + 30);
+	clearstatcache(TRUE, $file);
+}
+
 function e2e_cli(array $phpcmd, array $args): array {
 	$proc = proc_open(array_merge($phpcmd, $args), array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
 	if(!is_resource($proc)) return array(255, '', 'proc_open failed');
@@ -213,8 +220,7 @@ $regconf = include $confpath;
 if(empty($regconf['user_create_on'])) {
 	$regconf['user_create_on'] = 1;
 	file_put_contents($confpath, "<?php\nreturn ".var_export($regconf, TRUE).";\n?>");
-	clearstatcache(TRUE, $confpath);
-	usleep(1100000);
+	e2e_conf_touch($confpath);
 }
 $GLOBALS['cookie_file'] = $tmp.'cookies_reg.txt';
 list($code, $rp) = e2e_req('GET', $base.'/index.php?user-create.htm');
@@ -293,10 +299,12 @@ $conffile = $tmp.'conf/conf.php';
 $confsrc = file_get_contents($conffile);
 $confsrc = preg_replace("/'runlevel'\s*=>\s*3/", "'runlevel' => 4", $confsrc, 1);
 file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
 list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 ck('游客不显示引用/回复入口', $code === 200 && str_contains($body, 'reply-body') && !str_contains($body, 'post_reply'));
 $confsrc = preg_replace("/'runlevel'\s*=>\s*4/", "'runlevel' => 3", $confsrc, 1);
 file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
 $token = test_csrf_token($loginhtml);
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);
