@@ -1,0 +1,17 @@
+<?php exit;?>	2026-12-30 20:49:04			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:49:26			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:49:27			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:49:27			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:49:28			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:53:34			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:53:35			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:53:35			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:53:36			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:55:22			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:55:23			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:55:23			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:55:24			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:56:02			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:56:02			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:56:02			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87
+<?php exit;?>	2026-12-30 20:56:03			0	Error[2]: Undefined array key "REQUEST_METHOD", File: C:\Users\aa\Desktop\xiuno\xiunophp\xiunophp.php, Line: 87

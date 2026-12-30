@@ -11,13 +11,7 @@ function db_new($dbconf) {
 	if(!$dbconf) return NULL;
 	$type = $dbconf['type'] ?? '';
 	if($type !== 'pdo_sqlite') return xn_error(-1, 'Unsupported db type: '.$type);
-	$db = new db_pdo_sqlite($dbconf['pdo_sqlite'] ?? array());
-	if($db->errstr !== '') {
-		$errno = -1;
-		$errstr = $db->errstr;
-		return FALSE;
-	}
-	return $db;
+	return new db_pdo_sqlite($dbconf['pdo_sqlite'] ?? array());
 }
 
 // 持久连接可能跨请求复用：请求异常结束时若仍处于事务中，先回滚避免锁残留

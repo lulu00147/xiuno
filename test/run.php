@@ -39,6 +39,7 @@ $tests = array(
 	'rebuild_test.php'   => '生产模式合并测试',
 	'compat_test.php'    => '官方写法收敛测试',
 	'sqlite_test.php'    => 'SQLite 集成测试',
+	'branch_test.php'    => '分支覆盖测试',
 	'security_test.php'  => '安全与边界测试',
 	'http_e2e_test.php'  => '安装与发帖 HTTP 集成测试',
 );
