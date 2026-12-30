@@ -147,11 +147,22 @@ function thread_update($tid, $arr) {
 		if(forum__update($newfid, array('threads+'=>1)) === FALSE ||
 			forum__update($thread['fid'], array('threads-'=>1)) === FALSE) return model_tx_rollback();
 		// 移动当天主题时同步当天统计
-		if($thread['create_date'] >= strtotime('today', $time)) {
+		$today = strtotime('today', $time);
+		if($thread['create_date'] >= $today) {
 			if(forum__update($newfid, array('todaythreads+'=>1)) === FALSE) return model_tx_rollback();
 			$forum = forum__read($thread['fid']);
 			if(!empty($forum) && !empty($forum['todaythreads'])
 				&& forum__update($thread['fid'], array('todaythreads-'=>1)) === FALSE) return model_tx_rollback();
+		}
+		// 今日回帖属于主题当前所在版块：按实际存量从旧版块转移到新版块
+		$todayposts = db_count('post', array('tid'=>$tid, 'isfirst'=>0, 'create_date'=>array('>='=>$today)));
+		if($todayposts > 0) {
+			if(forum__update($newfid, array('todayposts+'=>$todayposts)) === FALSE) return model_tx_rollback();
+			$forum = forum__read($thread['fid']);
+			if(!empty($forum) && !empty($forum['todayposts'])) {
+				$decr = min($todayposts, (int)$forum['todayposts']);
+				if(forum__update($thread['fid'], array('todayposts-'=>$decr)) === FALSE) return model_tx_rollback();
+			}
 		}
 		if(thread_top_update_by_tid($tid, $newfid) === FALSE) return model_tx_rollback();
 	}
