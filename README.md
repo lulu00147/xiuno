@@ -389,6 +389,14 @@ flowchart LR
 - 负向验证：临时去掉 `closeCursor()` 时，模型 fuzz 报 `wal=26 MB、db=4 KB`，sqlite 资源断言失败；恢复后全部通过；
 - 修复后复测：默认写路径 p50 稳定在约 340 µs、WAL 4.1 MB；剩余跨阶段约 2 倍波动来自宿主 CPU 频率状态——同进程纯算术校准在 1.85 ms 与 4.4–4.8 ms 间切换（`% Processor Performance` 峰值约 248%，低状态接近基频），应用延迟与算术耗时同比例变化，归一化后稳定。延迟类断言不适合本机，资源/状态断言才可靠。
 
+### 6.7 插件脚本被函数作用域 include 后丢失全局变量（已修复）
+
+上游在后台路由的全局作用域直接 include 插件的 `install.php` / `unstall.php` / `setting.php`。收敛时把 include 收进 `plugin_script_run()` 函数后，脚本虽然能执行，但 `$conf`、`$plugins`、`$user` 等全局变量在该函数作用域里全部不可见：依赖这些变量的插件设置页会空白，安装/卸载脚本也读不到站点配置。
+
+- 修复：新增 `plugin_script_file()` 只做脚本名白名单与插件登记校验并返回路径，路由在全局作用域执行 `include plugin_include($file)`；插件脚本重新能访问 `$conf`、`$plugins`、`$user` 等全局变量；
+- 回归：e2e 测试插件的 install/unstall/setting 三个脚本分别读取 `$conf['sitename']`、`$plugins['testmarker']`、`$user['username']`；修复前 3 项断言全部失败（脚本写出 `no-global` / 页面出现 `conf-missing`），修复后全部通过；
+- 校验仍在 include 前完成（白名单 + 已登记插件），无新增查询，性能无变化；14 个套件全绿，约 36.3 秒。
+
 ## 7. 术语表
 
 | 术语 | 定义 |

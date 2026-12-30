@@ -31,7 +31,11 @@ if($action === 'read') {
 		plugin_lock_end();
 		message(-1, lang('write_to_file_failed'));
 	}
-	plugin_script_run($dir, 'install');
+	// 脚本必须在全局作用域 include：插件可访问 $conf/$plugins/$user 等全局变量
+	$file = plugin_script_file($dir, 'install');
+	if($file !== FALSE) {
+		include plugin_include($file);
+	}
 	plugin_lock_end();
 	
 	// 卸载同类插件，防止安装类似插件
@@ -55,7 +59,10 @@ if($action === 'read') {
 		plugin_lock_end();
 		message(-1, lang('write_to_file_failed'));
 	}
-	plugin_script_run($dir, 'unstall');
+	$file = plugin_script_file($dir, 'unstall');
+	if($file !== FALSE) {
+		include plugin_include($file);
+	}
 	plugin_lock_end();
 	message(0, jump(lang('plugin_unstall_sucessfully', array('name'=>$name, 'dir'=>"plugin/$dir")), http_referer(), 5));
 
@@ -88,7 +95,9 @@ if($action === 'read') {
 } elseif($action === 'setting') {
 
 	$dir = param_word(2);
-	plugin_script_run($dir, 'setting') OR message(-1, lang('plugin_not_exists'));
+	$file = plugin_script_file($dir, 'setting');
+	$file === FALSE AND message(-1, lang('plugin_not_exists'));
+	include plugin_include($file);
 
 } else {
 
@@ -136,14 +145,13 @@ function plugin_check_exists($dir) {
 	!isset($plugins[$dir]) AND message(-1, lang('plugin_not_exists'));
 }
 
-// 插件脚本执行统一校验：目录须为已登记插件，脚本名限定白名单
-function plugin_script_run($dir, $script) {
+// 插件脚本路径统一校验：目录须为已登记插件，脚本名限定白名单；不存在返回 FALSE
+// 调用方必须在全局作用域 include 返回的路径，插件脚本才能访问 $conf/$plugins/$user 等全局变量
+function plugin_script_file($dir, $script) {
 	!in_array($script, array('install', 'unstall', 'setting'), TRUE) AND message(-1, lang('plugin_not_exists'));
 	plugin_check_exists($dir);
 	$file = APP_PATH."plugin/$dir/$script.php";
-	if(!is_file($file)) return FALSE;
-	include plugin_include($file);
-	return TRUE;
+	return is_file($file) ? $file : FALSE;
 }
 
 function plugin_lock_start() {

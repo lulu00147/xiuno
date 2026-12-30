@@ -492,14 +492,14 @@ is_dir($pdir.'/hook') || mkdir($pdir.'/hook', 0777, TRUE);
 file_put_contents($pdir.'/conf.json', json_encode(array('name'=>'Test Marker', 'uid'=>1, 'username'=>'admin', 'brief'=>'t',
 	'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0), JSON_UNESCAPED_UNICODE));
 file_put_contents($pdir.'/hook/index_start.htm', '<p id="test-marker">MARK</p>');
-file_put_contents($pdir.'/install.php', "<?php\nfile_put_contents(APP_PATH.'plugin/testmarker/script-install.txt', 'ok');\n");
-file_put_contents($pdir.'/unstall.php', "<?php\nfile_put_contents(APP_PATH.'plugin/testmarker/script-unstall.txt', 'ok');\n");
-file_put_contents($pdir.'/setting.php', "<?php\necho 'setting-script-run';\n");
+file_put_contents($pdir.'/install.php', "<?php\n\$ok = isset(\$conf['sitename']) && isset(\$plugins['testmarker']) && isset(\$user['username']);\nfile_put_contents(APP_PATH.'plugin/testmarker/script-install.txt', \$ok ? 'ok' : 'no-global');\n");
+file_put_contents($pdir.'/unstall.php', "<?php\n\$ok = isset(\$conf['sitename']) && isset(\$plugins['testmarker']) && isset(\$user['username']);\nfile_put_contents(APP_PATH.'plugin/testmarker/script-unstall.txt', \$ok ? 'ok' : 'no-global');\n");
+file_put_contents($pdir.'/setting.php', "<?php\necho 'setting-script-run';\necho ':'.(isset(\$conf['sitename']) ? 'conf-ok' : 'conf-missing');\necho ':'.(isset(\$plugins['testmarker']) ? 'plugins-ok' : 'plugins-missing');\necho ':'.(isset(\$user['username']) ? 'user-ok' : 'user-missing');\n");
 ck('插件测试目录已创建', is_file($pdir.'/conf.json') && is_file($pdir.'/hook/index_start.htm'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-testmarker.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 ck('插件安装成功', is_array($j) && ($j['code'] ?? '') === '0');
-ck('插件安装脚本执行', is_file($pdir.'/script-install.txt'));
+ck('插件安装脚本可访问全局配置', is_file($pdir.'/script-install.txt') && trim((string)file_get_contents($pdir.'/script-install.txt')) === 'ok');
 list($code, $h1) = e2e_req('GET', $base.'/index.php');
 ck('插件模板钩子生效', $code === 200 && str_contains($h1, 'test-marker'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-disable-testmarker.htm', array('_token'=>$itoken), TRUE);
@@ -511,14 +511,14 @@ $j = json_decode($body, TRUE);
 list($code, $h3) = e2e_req('GET', $base.'/index.php');
 ck('重新启用插件后钩子恢复', is_array($j) && ($j['code'] ?? '') === '0' && str_contains($h3, 'test-marker'));
 list($code, $setbody) = e2e_req('GET', $base.'/admin/index.php?plugin-setting-testmarker.htm');
-ck('插件设置脚本可执行', $code === 200 && str_contains($setbody, 'setting-script-run'));
+ck('插件设置脚本可执行且可访问全局状态', $code === 200 && str_contains($setbody, 'setting-script-run:conf-ok:plugins-ok:user-ok'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-testmarker.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 list($code, $h4) = e2e_req('GET', $base.'/index.php');
 $pconf = xn_json_decode(file_get_contents($pdir.'/conf.json'));
 ck('卸载插件后钩子消失且状态复位', is_array($j) && ($j['code'] ?? '') === '0' && !str_contains($h4, 'test-marker')
 	&& empty($pconf['installed']) && empty($pconf['enable']));
-ck('插件卸载脚本执行', is_file($pdir.'/script-unstall.txt'));
+ck('插件卸载脚本可访问全局配置', is_file($pdir.'/script-unstall.txt') && trim((string)file_get_contents($pdir.'/script-unstall.txt')) === 'ok');
 e2e_rmdir($pdir);
 // 6.4 回帖编辑/引用/删除与关闭主题限制
 $admin_cookie = $GLOBALS['cookie_file'];
