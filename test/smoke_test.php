@@ -23,6 +23,13 @@ $route = xn_url_parse_path_format('/user/login?a=1&b=2');
 ck('path 格式 URL 路由段不混入查询串', ($route[0] ?? '') === 'user' && ($route[1] ?? '') === 'login' && ($route['a'] ?? '') === '1');
 $route = xn_url_parse_path_format('/user/login?0=evil&a=1');
 ck('path 格式 URL 查询串数字键不篡改路由段', ($route[0] ?? '') === 'user' && ($route[1] ?? '') === 'login' && ($route['a'] ?? '') === '1');
+// 伪静态 2 生成的链接经规范化后与模式 3 请求同形，必须按路径格式解析
+$_SERVER['conf']['url_rewrite_on'] = 2;
+$route = xn_url_parse('/thread/create/1');
+ck('伪静态模式 2 路径解析', ($route[0] ?? '') === 'thread' && ($route[1] ?? '') === 'create' && ($route[2] ?? '') === '1');
+$route = xn_url_parse('/thread/123&page=2');
+ck('伪静态模式 2 附加参数解析', ($route[0] ?? '') === 'thread' && ($route[1] ?? '') === '123' && ($route['page'] ?? '') === '2');
+$_SERVER['conf']['url_rewrite_on'] = 0;
 $_SERVER['REQUEST_URI'] = '/bbs/thread-1.htm?x=/a/b';
 xn_url_parse('/bbs/thread-1.htm?x=/a/b');
 ck('REQUEST_URI_NO_PATH 不被查询串斜杠截断', ($_SERVER['REQUEST_URI_NO_PATH'] ?? '') === 'thread-1.htm?x=/a/b');

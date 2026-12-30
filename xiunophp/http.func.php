@@ -211,8 +211,10 @@ function xn_url_parse($request_url) {
 	$_SERVER['REQUEST_URI_NO_PATH'] = substr($uri, $pos === FALSE ? 0 : $pos + 1);
 	
 	$conf = _SERVER('conf');
-	if(!empty($conf['url_rewrite_on']) && $conf['url_rewrite_on'] == 3) {
-		$r = xn_url_parse_path_format($uri) + $r;
+	// 伪静态 2/3 的请求路径都是 /route/param 形式（模式 2 只是生成链接时多一个 ?），统一按路径格式解析
+	if(!empty($conf['url_rewrite_on']) && (int)$conf['url_rewrite_on'] >= 2) {
+		// 用传入的 URL 而非全局 REQUEST_URI，保证函数只依赖入参
+		$r = xn_url_parse_path_format($request_url) + $r;
 	}
 	return $r;
 }
@@ -224,8 +226,11 @@ function xn_url_parse_path_format($s) {
 	$arr = explode('/', $s);
 	$last = array_pop($arr);
 	$get = $arr;
-	if(strpos($last, '?') !== FALSE) {
-		[$last, $query] = explode('?', $last, 2);
+	// 查询串可能以 ? 或 & 开头（模式 2 的附加参数落在规范化后的路径尾部）
+	$pos = strcspn($last, '?&');
+	if($pos < strlen($last)) {
+		$query = substr($last, $pos + 1);
+		$last = substr($last, 0, $pos);
 		xn_parse_str($query, $params);
 		// 用 + 保留位置路由的数字键，避免 array_merge 重排后查询串数字键篡改路由参数
 		$get[] = $last;
