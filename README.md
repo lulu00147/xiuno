@@ -16,7 +16,7 @@
 | 模板 | `view/htm/` | 30 个模板，编译为 PHP 缓存文件后执行 |
 | 前端库 | `view/js/ui.js`、`xiuno.js`、`bbs.js` | DOM、事件、弹窗、上传、表单错误定位。无 jQuery/Bootstrap |
 | 安装与工具 | `install/`、`tool/` | 安装向导、SQLite 建表脚本、重置密码、远程图片本地化 |
-| 测试 | `test/` | 9 个默认测试套件、压力测试 `stress_test.php`、写基准 `bench_sqlite.php` |
+| 测试 | `test/` | 11 个默认测试套件（含纯函数与分页模糊测试）、压力测试 `stress_test.php`、写基准 `bench_sqlite.php` |
 
 ### 1.2 主题页请求数据流
 
@@ -227,7 +227,7 @@ flowchart LR
 
 ## 5. 测试方法与工具
 
-### 5.1 默认测试套件（9 个）
+### 5.1 默认测试套件（11 个）
 
 | 套件 | 文件 | 覆盖内容 |
 |---|---|---|
@@ -239,9 +239,13 @@ flowchart LR
 | SQLite 集成测试 | `sqlite_test.php` | 建表、WAL/NORMAL、CRUD、事务、缓存、游标分页、引用预取、模型失败分支 |
 | 安全与边界测试 | `security_test.php` | 加密、CSRF、HTML 过滤、SSRF、同步登录、文件与配置边界 |
 | 分支覆盖测试 | `branch_test.php` | 驱动/缓存/工具/会话/模型失败路径与各函数分支 |
+| 模糊测试 | `fuzz_test.php` | 固定种子随机输入：HTML 过滤契约、转义、URL/伪静态往返、分页、文件后缀、JSON/加密、SQL 条件、IP、正文渲染、输入校验 |
+| 分页模糊测试 | `fuzz_db_test.php` | 真实 SQLite 上主题/回帖游标与数字页码契约：不重不漏、连续切片、前后翻页往返、反向深页、楼层号 |
 | HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装、登录、发帖、后台、版主、CLI、游标分页 |
 
 各套件在独立子进程运行，隔离 `DEBUG` 常量与请求级全局状态。HTTP 端到端测试使用临时站点副本与独立 SQLite 文件，不污染工作区。
+
+模糊测试全部用例由 `--seed` 决定的随机源生成，失败输入可原地复现；违约项写入 `log/fuzz_findings.log`（JSONL，含种子与输入），并在标准输出打印 `BUG` 行。默认种子 `20261230`、每目标 60 轮，可用 `./_php861/php.exe test/fuzz_test.php --seed=1 --iters=400` 做更长时间搜索。
 
 ### 5.2 分支覆盖口径
 
@@ -377,7 +381,7 @@ flowchart LR
 | 模型层基准 | 重置请求级缓存后循环执行模型层入口函数，得 p50/p95/p99、QPS 与 SQL 数 |
 | 查询计划 | SQLite `EXPLAIN QUERY PLAN` 输出，用于核对索引与排序路径 |
 | 压测库 | `stress_test.php` 在临时目录生成的 SQLite 数据库，可 `--reuse` 复用 |
-| 测试套件 | `test/run.php` 调度的独立测试子进程，共 9 个 |
+| 测试套件 | `test/run.php` 调度的独立测试子进程，共 11 个 |
 | 分支覆盖测试 | `branch_test.php`，覆盖驱动、缓存、工具与模型失败路径的测试套件 |
 | 行覆盖率 | phpdbg 可执行行命中率；按被统计模块汇总，不代表全仓库覆盖率 |
 

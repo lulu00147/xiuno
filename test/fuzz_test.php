@@ -40,6 +40,8 @@ include $root.'/xiunophp/xiunophp.php';
 include $root.'/model/misc.func.php';
 include $root.'/model/form.func.php';
 include $root.'/model/post.func.php';
+include $root.'/model/check.func.php';
+include $root.'/model/user.func.php';
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
@@ -464,6 +466,129 @@ function($in, $out) {
 	if($extra && (string)($_REQUEST['page'] ?? '') !== '2') return '附加参数丢失 norm='.$norm;
 	return '';
 });
+
+// ----------------------------------------------------------> 正文渲染与输入校验
+
+fz_target('post_message_render 过滤契约', $iters,
+function() {
+	$gid = fz_pick(array(0, 2, 4, 5));
+	$doctype = fz_pick(array(0, 1, 2, -1));
+	$s = fz_html_mutate(fz_pick(fz_html_corpus()));
+	return array($s, $doctype, $gid);
+},
+function($in) { return post_message_render($in[0], $in[1], $in[2]); },
+function($in, $out) {
+	list($s, $doctype, $gid) = $in;
+	if((int)$doctype === 0) {
+		$why = '';
+		return fz_html_contract_ok((string)$out, $why) ? '' : 'HTML 正文未过滤干净: '.$why;
+	}
+	$t = str_replace(array('<br>', '&nbsp;', '&amp;', '&lt;', '&gt;', '&quot;', '&#039;'), '', (string)$out);
+	return strpbrk($t, '<>"\'') === FALSE ? '' : '纯文本正文残留可执行字符';
+});
+
+fz_target('user_return_url_check 只放行 http(s)', $iters,
+function() {
+	$prefix = fz_pick(array('http://', 'https://', 'HTTP://', 'javascript:', 'data:text/html,', '//', '/', 'ftp://', 'http://user:p@', 'http://a b', 'http:\\'));
+	$host = fz_pick(array('example.com', 'evil.example', '127.0.0.1', 'a-b.c', '', 'x@y'));
+	return $prefix.$host.fz_str(12, '/a?b=c#d');
+},
+function($s) { return user_return_url_check($s); },
+function($input, $out) {
+	if($out !== TRUE) return '';
+	$p = parse_url((string)$input);
+	if($p === FALSE || empty($p['scheme']) || empty($p['host'])) return '放行了不完整地址';
+	if(!in_array(strtolower($p['scheme']), array('http', 'https'), TRUE)) return '放行了非 http(s) 协议';
+	if(isset($p['user']) || isset($p['pass'])) return '放行了带凭证地址';
+	if(preg_match('/[\x00-\x20\\\\]/', (string)$input)) return '放行了含空白或反斜杠地址';
+	return '';
+});
+
+fz_target('is_username/is_email/is_password 边界', $iters,
+function() {
+	$kind = fz_pick(array('u', 'e', 'p'));
+	$s = fz_str(40, 'abcXYZ09 .@-_中文　');
+	return array($kind, $s);
+},
+function($in) {
+	$err = '';
+	if($in[0] === 'u') return array(is_username($in[1], $err), $err);
+	if($in[0] === 'e') return array(is_email($in[1], $err), $err);
+	return array(is_password($in[1], $err), $err);
+},
+function($in, $out) {
+	list($kind, $s) = $in;
+	list($ok, $err) = $out;
+	if(!is_bool($ok)) return '返回非布尔值';
+	if(!$ok) return '';
+	if($kind === 'u') {
+		if(mb_strlen($s, 'UTF-8') > 16) return '用户名超长仍通过';
+		if(str_contains($s, ' ') || str_contains($s, '　')) return '用户名含空格仍通过';
+	} elseif($kind === 'e') {
+		if(mb_strlen($s, 'UTF-8') > 32) return '邮箱超长仍通过';
+		if(!str_contains($s, '@')) return '邮箱缺 @ 仍通过';
+	} else {
+		if(strlen($s) < 6 || strlen($s) > 64) return '密码长度越界仍通过';
+	}
+	return '';
+});
+
+fz_target('form_style 只输出合法尺寸', $iters,
+function() { return array(fz_str(12, '0123456789.px%emrwv-;: "'), fz_str(12, '0123456789.px%emrwv-;: "')); },
+function($in) { return form_style($in[0], $in[1]); },
+function($in, $out) {
+	$s = (string)$out;
+	if($s === '') return '';
+	if(!str_starts_with($s, ' style="') || !str_ends_with($s, '"')) return '尺寸样式格式异常';
+	$inner = substr($s, 8, -1);
+	if(!preg_match('#^(width|height): -?\d+(?:\.\d+)?(?:px|%|em|rem|vw|vh)?(; (width|height): -?\d+(?:\.\d+)?(?:px|%|em|rem|vw|vh)?)?$#', $inner)) return '尺寸样式格式异常';
+	return '';
+});
+
+fz_target('http_referer 只回站内相对地址', $iters,
+function() {
+	$_SESSION = array();
+	$_REQUEST = array();
+	$_SERVER['HTTP_HOST'] = 'bbs.example';
+
+	$_SERVER['PHP_SELF'] = '/index.php';
+	$_SERVER['HTTP_REFERER'] = fz_pick(array('http://bbs.example/thread-1.htm', 'https://evil.example/x', '//evil.example', 'javascript:alert(1)', '/thread-1.htm?page=2', 'http://bbs.example/user-login.htm', "a'b"));
+	$_SERVER['REQUEST_URI'] = '/';
+	return $_SERVER['HTTP_REFERER'];
+},
+function($s) { return http_referer(); },
+function($in, $out) {
+	$s = (string)$out;
+	if($s === './') return '';
+	// 站内绝对地址（http://当前域名/…）与站内相对地址都合法
+	$s2 = $s;
+	str_starts_with($s2, 'http://bbs.example/') AND $s2 = substr($s2, strlen('http://bbs.example/'));
+	str_starts_with($s2, 'https://bbs.example/') AND $s2 = substr($s2, strlen('https://bbs.example/'));
+	if(str_starts_with($s2, '//') || str_contains($s2, ':') || strpbrk($s2, "\\ \"'\r\n") !== FALSE) return '放行了非站内地址';
+	return '';
+});
+
+fz_target('base64_decode_file_data 严格解码', $iters,
+function() {
+	$payload = fz_str(30, 'ABCabc0123+/=!@ _-');
+	$prefix = fz_pick(array('', 'data:image/png;base64,', 'data:text/plain,', 'data:image/png;base64'));
+	return $prefix.$payload;
+},
+function($s) { return base64_decode_file_data($s); },
+function($input, $out) {
+	if($out === FALSE) return '';
+	// 成功解码的必须是严格 base64 字符集
+	$data = str_starts_with((string)$input, 'data:') ? substr((string)$input, strpos((string)$input, ',') + 1) : (string)$input;
+	$data = preg_replace('#\s+#', '', $data);
+	// 空负载解码为空串属正常（调用方另有空值校验）
+	if($data === '') return $out === '' ? '' : '空输入解码异常';
+	if(base64_decode($data, TRUE) !== $out) return '非严格 base64 仍解码成功';
+	return '';
+});
+
+fz_target('xn_json_decode 垃圾输入', $iters, function() { return fz_str(40, '{}[],:"0123456789abcdef \n\t'); },
+function($s) { return xn_json_decode($s); },
+function($input, $out) { return ($out === NULL || is_array($out) || is_scalar($out)) ? '' : '返回类型异常'; });
 
 // ----------------------------------------------------------> 汇总
 
