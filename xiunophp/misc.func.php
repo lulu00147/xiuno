@@ -352,11 +352,12 @@ function humannumber($num) {
 }
 
 function humansize($num) {
-	if($num > 1073741824) {
+	// 阈值用 >=：恰好 1K/1M/1G 时单位应进位，旧写法会显示 1024.00K
+	if($num >= 1073741824) {
 		return number_format($num / 1073741824, 2, '.', '').'G';
-	} elseif($num > 1048576) {
+	} elseif($num >= 1048576) {
 		return number_format($num / 1048576, 2, '.', '').'M';
-	} elseif($num > 1024) {
+	} elseif($num >= 1024) {
 		return number_format($num / 1024, 2, '.', '').'K';
 	} else {
 		return $num.'B';

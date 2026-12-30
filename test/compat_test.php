@@ -95,6 +95,7 @@ ck('humandate 秒级', str_contains(humandate($_SERVER['time'] - 5), '秒前'));
 ck('humannumber 万', humannumber(200000) === '20万');
 ck('humannumber 万边界', humannumber(100001) === '10万' && humannumber(105000) === '11万' && humannumber(200001) === '20万');
 ck('humansize K', humansize(2048) === '2.00K');
+ck('humansize 单位进位', humansize(1024) === '1.00K' && humansize(1048576) === '1.00M' && humansize(1073741824) === '1.00G' && humansize(1023) === '1023B');
 
 // ---- 路由、后台、表单与模板收敛回归 ----
 $threadTpl = file_get_contents($root.'/view/htm/thread.htm');
