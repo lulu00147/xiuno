@@ -15,7 +15,12 @@ function thread__update($tid, $arr) {
 	global $g_thread_cache;
 	// hook model_thread__update_start.php
 	$r = db_update('thread', array('tid'=>$tid), $arr);
-	unset($g_thread_cache[$tid]);
+	// 原始行缓存可原地合并本次更新（保留回帖/发主题后同请求内 post_format 直接命中）；已格式化行含派生字段，仍失效重建
+	if($r !== FALSE && isset($g_thread_cache[$tid]) && is_array($g_thread_cache[$tid]) && !isset($g_thread_cache[$tid]['create_date_fmt'])) {
+		db_update_apply($g_thread_cache[$tid], $arr);
+	} else {
+		unset($g_thread_cache[$tid]);
+	}
 	// hook model_thread__update_end.php
 	return $r;
 }
@@ -198,6 +203,24 @@ function thread_read_cache($tid) {
 	$g_thread_cache[$tid] = thread_read($tid);
 	// hook model_thread_read_cache_end.php
 	return $g_thread_cache[$tid];
+}
+
+// 读取主题原始行并放入请求级缓存（不查作者）；路由把作者并入回帖的用户批量预取后，再调用 thread_format_cache()
+function thread_read_cache_raw($tid) {
+	// hook model_thread_read_cache_start.php
+	global $g_thread_cache;
+	if(isset($g_thread_cache[$tid])) return $g_thread_cache[$tid];
+	$thread = thread__read($tid);
+	// hook model_thread_read_cache_end.php
+	$thread AND $g_thread_cache[$tid] = $thread;
+	return $thread;
+}
+
+// 格式化主题并回写请求级缓存，保证后续 thread_read_cache() 拿到完整字段
+function thread_format_cache(&$thread) {
+	global $g_thread_cache;
+	thread_format($thread);
+	!empty($thread['tid']) AND $g_thread_cache[$thread['tid']] = $thread;
 }
 
 // 删除主题

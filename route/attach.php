@@ -97,7 +97,7 @@ if(empty($action) || $action == 'create') {
 		$attach = attach_read($aid);
 		empty($attach) AND message(-1, lang('attach_not_exists'));
 		
-		$thread = thread_read($attach['tid']);
+		$thread = thread__read($attach['tid']);
 		empty($thread) AND message(-1, lang('thread_not_exists'));
 		$fid = $thread['fid'];
 		
@@ -121,7 +121,7 @@ if(empty($action) || $action == 'create') {
 	$attach = attach_read($aid);
 	empty($attach) AND message(-1, lang('attach_not_exists'));
 	$tid = $attach['tid'];
-	$thread = thread_read($tid);
+	$thread = thread__read($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
 	$fid = $thread['fid'];
 	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('insufficient_visit_forum_privilege'));

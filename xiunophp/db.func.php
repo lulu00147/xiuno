@@ -246,6 +246,19 @@ function db_array_to_update_params($arr, &$params) {
 	return implode(',', $parts);
 }
 
+// 将更新数组（支持 col+/col- 自增语法）应用到内存行，用于同步请求级缓存，避免更新后再查库
+function db_update_apply(&$row, $update) {
+	foreach((array)$update as $k=>$v) {
+		$op = substr($k, -1);
+		if($op === '+' || $op === '-') {
+			$col = substr($k, 0, -1);
+			$row[$col] = intval($row[$col] ?? 0) + ($op === '+' ? intval($v) : -intval($v));
+		} else {
+			$row[$k] = $v;
+		}
+	}
+}
+
 function db_array_to_insert_params($arr, &$params) {
 	if(!$arr) return '';
 	$keys = array();

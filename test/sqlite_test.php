@@ -205,6 +205,21 @@ $GLOBALS['forumlist'] = array(1 => array('fid'=>1, 'name'=>'Default'), 2 => arra
 $t4 = db_insert('thread', array('fid'=>2, 'uid'=>1, 'subject'=>'t4', 'create_date'=>400, 'last_date'=>400));
 ck('thread_find_by_fids 部分版块保留 fid 过滤', count(thread_find_by_fids(array(1), 1, 20, 'lastpid')) === 3);
 ck('thread_find_by_fids 可见全部版块走无 fid 条件路径', count(thread_find_by_fids(array(1, 2), 1, 20, 'lastpid')) === 4);
+// 更新后请求级缓存原地合并：raw 主题缓存同步计数，已格式化主题缓存仍失效重建
+$GLOBALS['g_thread_cache'][$t2] = db_find_one('thread', array('tid'=>$t2));
+$before_posts = intval($GLOBALS['g_thread_cache'][$t2]['posts']);
+thread__update($t2, array('posts+'=>1));
+ck('thread__update 原地合并原始主题缓存', intval($GLOBALS['g_thread_cache'][$t2]['posts']) === $before_posts + 1);
+$GLOBALS['g_thread_cache'][$t2]['create_date_fmt'] = 'formatted';
+thread__update($t2, array('posts+'=>1));
+ck('thread__update 遇到已格式化主题缓存时失效重建', !isset($GLOBALS['g_thread_cache'][$t2]));
+$GLOBALS['g_static_users'] = array();
+db_update('user', array('uid'=>1), array('posts+'=>1));
+$u_cache = user_read(1);
+$u_posts_before = intval($u_cache['posts']);
+user__update(1, array('posts+'=>1), TRUE);
+ck('user__update 原地合并用户缓存并保留派生字段', intval($GLOBALS['g_static_users'][1]['posts']) === $u_posts_before + 1
+	&& !empty($GLOBALS['g_static_users'][1]['avatar_url']) && isset($GLOBALS['g_static_users'][1]['groupname']));
 $db->sqls = array();
 $in_list = thread_find_by_tids(array($t1, $t3));
 $in_thread_sql = implode("\n", array_filter($db->sqls, function($s) { return str_contains($s, 'FROM `bbs_thread`'); }));

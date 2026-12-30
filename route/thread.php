@@ -91,7 +91,8 @@ if($action == 'create') {
 	
 	// hook thread_info_start.php
 	
-	$thread = thread_read_cache($tid);
+	// 先读原始主题行，把作者与最后回复者并入回帖列表的用户批量预取，少一次 SELECT
+	$thread = thread_read_cache_raw($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
 	
 	$fid = $thread['fid'];
@@ -100,7 +101,7 @@ if($action == 'create') {
 	
 	forum_access_user($fid, $gid, 'allowread') OR message(-1, lang('user_group_insufficient_privilege'));
 	
-	list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page);
+	list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page, array($thread['uid'], $thread['lastuid']));
 	empty($postlist) AND message(-1, lang('post_not_exists'));
 	
 	if($page == 1) {
@@ -115,6 +116,7 @@ if($action == 'create') {
 		empty($first) AND message(-1, lang('data_malformation'));
 	}
 	
+	thread_format_cache($thread);
 	$thread['subject_highlight'] = '';
 	$query_extra = array();
 	if($keyword !== '') {

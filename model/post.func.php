@@ -53,9 +53,9 @@ function post__find($cond = array(), $orderby = array(), $page = 1, $pagesize = 
 
 // ------------> 关联 CURD，主要是强相关的数据，比如缓存。弱相关的大量数据需要另外处理。
 
-// 路由共用：按 tid 读取主题与版块并校验发帖权限
+// 路由共用：按 tid 读取主题与版块并校验发帖权限（路由只用原始主题字段，读取走请求级缓存免格式化）
 function post_route_thread($tid, $gid) {
-	$thread = thread_read($tid);
+	$thread = thread_read_cache_raw($tid);
 	empty($thread) AND message(-1, lang('thread_not_exists'));
 	$fid = $thread['fid'];
 	$forum = forum_read($fid);
@@ -271,7 +271,8 @@ function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0) {
 
 // 纯游标回帖分页：$cursor 为边界 pid，$dir=next 取更新回帖、prev 取更早回帖；多取一条判定方向边界后裁剪
 // 返回 array($postlist, $has_more)，列表始终按 pid 升序排列并按 $page 计算楼层号
-function post_find_page($tid, $pagesize, $cursor = 0, $dir = 'next', $page = 1) {
+// $extra_uids 用于把主题作者等一并纳入用户批量预取，避免额外查询
+function post_find_page($tid, $pagesize, $cursor = 0, $dir = 'next', $page = 1, $extra_uids = array()) {
 	// hook model_post_find_page_start.php
 	$tid = intval($tid);
 	$pagesize = max(1, intval($pagesize));
@@ -292,15 +293,16 @@ function post_find_page($tid, $pagesize, $cursor = 0, $dir = 'next', $page = 1) 
 		$has_more = count($postlist) > $pagesize;
 		$has_more AND $postlist = array_slice($postlist, 0, $pagesize, TRUE);
 	}
-	post_format_page($postlist, $page, $pagesize);
+	post_format_page($postlist, $page, $pagesize, $extra_uids);
 	// hook model_post_find_page_end.php
 	return array($postlist, $has_more);
 }
 
-// 为帖子列表分配楼层号、批量预取用户与附件并格式化
-function post_format_page(&$postlist, $page, $pagesize) {
+// 为帖子列表分配楼层号、批量预取用户与附件并格式化；$extra_uids 一并预取，供调用方随后复用
+function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array()) {
 	if(empty($postlist)) return;
-	$uids = $filepids = array();
+	$uids = $extra_uids;
+	$filepids = array();
 	foreach($postlist as $post) {
 		$uids[] = $post['uid'];
 		$post['files'] > 0 AND $filepids[] = $post['pid'];

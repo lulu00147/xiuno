@@ -553,24 +553,28 @@ if($f1NextCursor) {
 		thread_list_access_filter($threadlist, 0);
 	});
 }
+// 主题页按路由真实流程：原始主题行 + 回帖游标页（作者并入用户批量预取）+ 格式化回写
 $rows[] = stress_bench('主题页 普通帖（~10 楼）', $threadIters, function() use ($normalTid) {
-	$thread = thread_read_cache($normalTid);
-	$postlist = post_find_by_tid($normalTid, 1, 100);
+	$thread = thread_read_cache_raw($normalTid);
+	list($postlist, $has_more) = post_find_page($normalTid, 100, 0, 'next', 1, array($thread['uid'], $thread['lastuid']));
+	thread_format_cache($thread);
 });
 $rows[] = stress_bench('主题页 热帖第1页（100 楼）', $threadIters, function() use ($hotTid) {
-	$thread = thread_read_cache($hotTid);
-	$postlist = post_find_by_tid($hotTid, 1, 100);
+	$thread = thread_read_cache_raw($hotTid);
+	list($postlist, $has_more) = post_find_page($hotTid, 100, 0, 'next', 1, array($thread['uid'], $thread['lastuid']));
+	thread_format_cache($thread);
 });
 $rows[] = stress_bench("主题页 热帖翻页（第{$hotDeepPage}页）", $threadIters, function() use ($hotTid, $hotDeepPage) {
-	$thread = thread_read_cache($hotTid);
-	$postlist = post_find_by_tid($hotTid, $hotDeepPage, 100);
-	$first = post_read($thread['firstpid']);
+	$thread = thread_read_cache_raw($hotTid);
+	list($postlist, $has_more) = post_find_page($hotTid, 100, 0, 'next', $hotDeepPage, array($thread['uid'], $thread['lastuid']));
+	thread_format_cache($thread);
 });
 if($hotAnchorPid) {
 	$rows[] = stress_bench("主题页 热帖游标深页(page=".($hotMidPage + 1).")", $threadIters, function() use ($hotTid, $hotAnchorPid, $hotMidPage) {
-		$thread = thread_read_cache($hotTid);
-		list($postlist, $has_more) = post_find_page($hotTid, 100, $hotAnchorPid, 'next', $hotMidPage + 1);
+		$thread = thread_read_cache_raw($hotTid);
+		list($postlist, $has_more) = post_find_page($hotTid, 100, $hotAnchorPid, 'next', $hotMidPage + 1, array($thread['uid'], $thread['lastuid']));
 		$first = post_read($thread['firstpid']);
+		thread_format_cache($thread);
 	});
 }
 $rows[] = stress_bench('用户主题列表', $readIters, function() use ($topUid) {

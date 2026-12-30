@@ -843,13 +843,17 @@ ck('主题列表改纯游标分页，多取一条判定边界', str_contains($pa
 	&& str_contains($forumRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& !str_contains($threadModelPerf, 'function thread_cursor_exists(')
 	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url('));
-ck('回帖列表改纯游标分页并保留楼层号参数', str_contains($postModelCursor, 'function post_find_page($tid, $pagesize, $cursor = 0, $dir = \'next\', $page = 1)')
-	&& str_contains($postModelCursor, 'function post_format_page(&$postlist, $page, $pagesize)')
+ck('回帖列表改纯游标分页并保留楼层号参数', str_contains($postModelCursor, 'function post_find_page($tid, $pagesize, $cursor = 0, $dir = \'next\', $page = 1, $extra_uids = array())')
+	&& str_contains($postModelCursor, 'function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array())')
 	&& str_contains($postModelCursor, 'function post_find_by_tid($tid, $page = 1, $pagesize = 50, $total = 0)')
-	&& str_contains($threadRouteCursor, 'list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page);')
+	&& str_contains($threadRouteCursor, 'list($postlist, $has_more) = post_find_page($tid, $pagesize, $cursor, $dir, $page, array($thread[\'uid\'], $thread[\'lastuid\']));')
 	&& str_contains($threadRouteCursor, "'page'=>max(1, \$page - 1)")
 	&& str_contains($threadRouteCursor, "'page'=>\$page + 1")
 	&& !str_contains($threadRouteCursor, 'pagination(url("thread-'));
+ck('主题页作者并入回帖用户批量预取', str_contains($threadModelPerf, 'function thread_read_cache_raw($tid)')
+	&& str_contains($threadModelPerf, 'function thread_format_cache(&$thread)')
+	&& str_contains($threadRouteCursor, '$thread = thread_read_cache_raw($tid);')
+	&& str_contains($threadRouteCursor, 'thread_format_cache($thread);'));
 ck('请求级缓存批量预取并统一三驱动批量读取', str_contains($cacheFuncSrc8, 'function cache_prefetch($keys, $c = NULL)')
 	&& str_contains($cacheFuncSrc8, 'if(array_key_exists($key, $g_cache_prefetch)) return $g_cache_prefetch[$key];')
 	&& str_contains($cacheDbCursor, 'public function get_multi(array $keys)')
@@ -875,5 +879,15 @@ ck('用户计数更新经 RETURNING 取回并复用分组判定', str_contains($
 	&& str_contains($userModelCursor, 'function user_update_group($uid, $user = FALSE)')
 	&& str_contains(file_get_contents($root.'/model/post.func.php'), "user__update(\$uid, array('posts+'=>1), TRUE)")
 	&& str_contains(file_get_contents($root.'/model/thread.func.php'), "user__update(\$uid, array('threads+'=>1), TRUE)"));
+
+// ---- 路由原始行读取与更新后缓存原地合并 ----
+$dbFuncCursor2 = file_get_contents($root.'/xiunophp/db.func.php');
+$attachRouteCursor2 = file_get_contents($root.'/route/attach.php');
+ck('路由只读原始主题行减少无谓格式化', str_contains(file_get_contents($root.'/model/post.func.php'), '$thread = thread_read_cache_raw($tid);')
+	&& substr_count($attachRouteCursor2, 'thread__read(') === 2
+	&& !str_contains($attachRouteCursor2, 'thread_read('));
+ck('更新成功时原地同步请求级缓存', str_contains($dbFuncCursor2, 'function db_update_apply(&$row, $update)')
+	&& str_contains($threadModelPerf, 'db_update_apply($g_thread_cache[$tid], $arr);')
+	&& str_contains(file_get_contents($root.'/model/user.func.php'), 'db_update_apply($g_static_users[$uid], $update);'));
 
 test_finish();

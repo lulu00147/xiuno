@@ -38,7 +38,13 @@ function user__update($uid, $update, $fetch = FALSE) {
 	$r = $fetch
 		? db_update_fetch('user', array('uid'=>$uid), $update, array('gid', 'posts', 'threads'))
 		: db_update('user', array('uid'=>$uid), $update);
-	unset($g_static_users[$uid]);
+	// 已缓存用户原地合并更新并重算派生字段，回帖后同请求渲染作者信息无需再查一次
+	if($r !== FALSE && isset($g_static_users[$uid]) && is_array($g_static_users[$uid]) && intval($g_static_users[$uid]['uid'] ?? 0) === intval($uid)) {
+		db_update_apply($g_static_users[$uid], $update);
+		user_format($g_static_users[$uid]);
+	} else {
+		unset($g_static_users[$uid]);
+	}
 	// hook model_user__update_end.php
 	return $r;
 }
