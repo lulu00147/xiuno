@@ -1,7 +1,8 @@
 <?php
 
 return array(
-	'installed_tips' => '程序已经安装过了，如需重新安装，请删除 conf/conf.php ！',
+ 	'installed_tips' => '程序已经安装过了，如需重新安装，请删除 conf/conf.php；若原数据库仍在，安装程序会拒绝覆盖，需先删除数据库文件。',
+ 	'db_already_exists' => '该数据库文件已存在数据表，安装程序不会覆盖现有数据；如需重装，请更换数据库路径或先删除原数据库文件。',
 	'please_set_conf_file_writable' => '请设置 conf/conf.php 文件为可写！',
 	'evn_not_support_php_sqlite' => '当前 PHP 环境不支持 pdo_sqlite，无法继续安装。',
 	'evn_not_support_openssl' => '当前 PHP 环境不支持 openssl 扩展，无法继续安装。',

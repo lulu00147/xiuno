@@ -979,6 +979,39 @@ ck('长会话 WAL 不膨胀且检查点可回收', $walbytes <= 8 * 1024 * 1024 
 	&& (int)($ckpt['busy'] ?? -1) === 0 && (int)($ckpt['log'] ?? 0) === (int)($ckpt['checkpointed'] ?? -1));
 echo '  长会话 200 次回帖耗时 '.$long_ms.' ms，WAL '.round($walbytes / 1048576, 2).' MB，主库 '.$dbbytes.' 字节'.PHP_EOL;
 
+// 16. 安装向导重装安全：conf 丢失但数据库仍在时，不得覆盖既有数据或留下半成品配置
+$conffile = $tmp.'conf/conf.php';
+$confbak = $conffile.'.reinstall-bak';
+$confsrc = (string)file_get_contents($conffile);
+file_put_contents($confbak, $confsrc);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$u_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$p_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$adminhash_before = (string)$pdo->query('SELECT password FROM bbs_user WHERE uid=1')->fetchColumn();
+$maxuid_before = (int)$pdo->query('SELECT MAX(uid) FROM bbs_user')->fetchColumn();
+$pdo = NULL;
+unlink($conffile);
+ck('重装测试临时移除配置', !is_file($conffile) && is_file($confbak));
+list($code, $body) = e2e_req('POST', $base.'/install/index.php?action=db', array(
+	'path'=>$dbfile, 'adminemail'=>'reinstall@example.com', 'adminuser'=>'reinstall', 'adminpass'=>'Reinstall!2026',
+));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$u_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$p_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$adminhash_after = (string)$pdo->query('SELECT password FROM bbs_user WHERE uid=1')->fetchColumn();
+$maxuid_after = (int)$pdo->query('SELECT MAX(uid) FROM bbs_user')->fetchColumn();
+ $pdo = NULL;
+ $reinstall_refused = $code === 200 && !is_file($conffile)
+ 	&& (str_contains($body, '数据库文件已存在') || str_contains($body, 'already contains tables'));
+ck('重装既有数据库被拒绝且不覆盖数据', $reinstall_refused
+ 	&& $u_after === $u_before && $p_after === $p_before
+ 	&& $adminhash_after === $adminhash_before && $maxuid_after === $maxuid_before);
+if(!is_file($conffile)) copy($confbak, $conffile);
+is_file($confbak) AND unlink($confbak);
+e2e_conf_touch($conffile);
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+ck('重装失败后恢复配置站点可用', is_file($conffile) && $code === 200 && str_contains($body, 'Xiuno BBS'));
+
 // 停止内置服务器并清理临时目录
 if(is_resource($proc)) { proc_terminate($proc); proc_close($proc); }
 $logtext = (string)file_get_contents($log);

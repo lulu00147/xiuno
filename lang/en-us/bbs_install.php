@@ -1,7 +1,8 @@
 <?php
 
 return array(
-	'installed_tips' => 'You have been installed, and if you need to re install, please delete the conf/conf.php!',
+ 	'installed_tips' => 'You have been installed. To re install, delete conf/conf.php; if the old database still exists, the installer refuses to overwrite it, delete the database file first.',
+ 	'db_already_exists' => 'This database file already contains tables, so the installer will not overwrite existing data. To reinstall, use another database path or delete the old database file first.',
 	'please_set_conf_file_writable' => 'Please set the conf/conf.php file to write!',
 	'evn_not_support_php_sqlite' => 'The current PHP environment does not support pdo_sqlite, can not continue to install.',
 	'evn_not_support_openssl' => 'The current PHP environment does not support the openssl extension, can not continue to install.',

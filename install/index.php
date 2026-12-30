@@ -109,6 +109,10 @@ if(empty($action)) {
 		$_SERVER['db'] = $db = db_new($conf['db']);
 		db_connect($db) === FALSE AND message(-1, form_esc("$errstr (errno: $errno)"));
 
+ 		// 安装脚本不再 DROP 表：已有数据库必须明确拒绝，避免“只删 conf”重装时清空整库
+ 		$tablepre = $conf['db']['pdo_sqlite']['master']['tablepre'];
+ 		$db->sql_find_one("SELECT name FROM sqlite_master WHERE type='table' AND name=?", array($tablepre.'user')) AND message(-1, lang('db_already_exists'));
+ 
 		// 连接成功以后，开始建表并导入初始数据
 		install_sql_file(INSTALL_PATH.'install_sqlite.sql');
 

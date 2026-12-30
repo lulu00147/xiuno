@@ -1,4 +1,3 @@
-DROP TABLE IF EXISTS bbs_user;
 CREATE TABLE bbs_user (
   uid INTEGER PRIMARY KEY AUTOINCREMENT,
   gid INTEGER NOT NULL DEFAULT 0,
@@ -26,7 +25,6 @@ CREATE UNIQUE INDEX bbs_user_email ON bbs_user(email);
 CREATE INDEX bbs_user_gid ON bbs_user(gid);
 INSERT INTO bbs_user (uid, gid, email, username, password) VALUES (1, 1, 'admin@admin.com', 'admin', '');
 
-DROP TABLE IF EXISTS bbs_group;
 CREATE TABLE bbs_group (
   gid INTEGER PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
@@ -54,7 +52,6 @@ INSERT INTO bbs_group (gid, name, creditsfrom, creditsto, allowread, allowthread
 INSERT INTO bbs_group (gid, name, creditsfrom, creditsto, allowread, allowthread, allowpost, allowattach, allowdown, allowtop, allowupdate, allowdelete, allowmove, allowbanuser, allowdeleteuser, allowviewip) VALUES (7, '禁止用户组', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 INSERT INTO bbs_group (gid, name, creditsfrom, creditsto, allowread, allowthread, allowpost, allowattach, allowdown, allowtop, allowupdate, allowdelete, allowmove, allowbanuser, allowdeleteuser, allowviewip) VALUES (101, '会员', 0, 10000000, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0);
 
-DROP TABLE IF EXISTS bbs_forum;
 CREATE TABLE bbs_forum (
   fid INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL DEFAULT '',
@@ -74,7 +71,6 @@ CREATE TABLE bbs_forum (
 );
 INSERT INTO bbs_forum (fid, name, brief) VALUES (1, '默认版块', '默认版块介绍');
 
-DROP TABLE IF EXISTS bbs_forum_access;
 CREATE TABLE bbs_forum_access (
   fid INTEGER NOT NULL DEFAULT 0,
   gid INTEGER NOT NULL DEFAULT 0,
@@ -86,7 +82,6 @@ CREATE TABLE bbs_forum_access (
   PRIMARY KEY (fid, gid)
 );
 
-DROP TABLE IF EXISTS bbs_thread;
 CREATE TABLE bbs_thread (
   fid INTEGER NOT NULL DEFAULT 0,
   tid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -110,7 +105,6 @@ CREATE INDEX bbs_thread_lastpid ON bbs_thread(lastpid);
 CREATE INDEX bbs_thread_fid_tid ON bbs_thread(fid, tid);
 CREATE INDEX bbs_thread_fid_lastpid ON bbs_thread(fid, lastpid);
 
-DROP TABLE IF EXISTS bbs_thread_top;
 CREATE TABLE bbs_thread_top (
   fid INTEGER NOT NULL DEFAULT 0,
   tid INTEGER PRIMARY KEY,
@@ -119,7 +113,6 @@ CREATE TABLE bbs_thread_top (
 CREATE INDEX bbs_thread_top_top_tid ON bbs_thread_top(top, tid);
 CREATE INDEX bbs_thread_top_fid_top ON bbs_thread_top(fid, top);
 
-DROP TABLE IF EXISTS bbs_post;
 CREATE TABLE bbs_post (
   tid INTEGER NOT NULL DEFAULT 0,
   pid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,7 +129,6 @@ CREATE TABLE bbs_post (
 CREATE INDEX bbs_post_tid_pid ON bbs_post(tid, pid);
 CREATE INDEX bbs_post_uid ON bbs_post(uid);
 
-DROP TABLE IF EXISTS bbs_attach;
 CREATE TABLE bbs_attach (
   aid INTEGER PRIMARY KEY AUTOINCREMENT,
   tid INTEGER NOT NULL DEFAULT 0,
@@ -159,14 +151,12 @@ CREATE TABLE bbs_attach (
 CREATE INDEX bbs_attach_pid ON bbs_attach(pid);
 CREATE INDEX bbs_attach_uid ON bbs_attach(uid);
 
-DROP TABLE IF EXISTS bbs_mythread;
 CREATE TABLE bbs_mythread (
   uid INTEGER NOT NULL DEFAULT 0,
   tid INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (uid, tid)
 );
 
-DROP TABLE IF EXISTS bbs_session;
 CREATE TABLE bbs_session (
   sid TEXT NOT NULL PRIMARY KEY,
   uid INTEGER NOT NULL DEFAULT 0,
@@ -183,7 +173,6 @@ CREATE INDEX bbs_session_fid ON bbs_session(fid);
 CREATE INDEX bbs_session_uid_last_date ON bbs_session(uid, last_date);
 CREATE INDEX bbs_session_last_date ON bbs_session(last_date);
 
-DROP TABLE IF EXISTS bbs_modlog;
 CREATE TABLE bbs_modlog (
   logid INTEGER PRIMARY KEY AUTOINCREMENT,
   uid INTEGER NOT NULL DEFAULT 0,
@@ -198,21 +187,18 @@ CREATE TABLE bbs_modlog (
 CREATE INDEX bbs_modlog_uid_logid ON bbs_modlog(uid, logid);
 CREATE INDEX bbs_modlog_tid ON bbs_modlog(tid);
 
-DROP TABLE IF EXISTS bbs_kv;
 CREATE TABLE bbs_kv (
   k TEXT NOT NULL PRIMARY KEY,
   v TEXT NOT NULL DEFAULT '',
   expiry INTEGER NOT NULL DEFAULT 0
 );
 
-DROP TABLE IF EXISTS bbs_cache;
 CREATE TABLE bbs_cache (
   k TEXT NOT NULL PRIMARY KEY,
   v TEXT NOT NULL DEFAULT '',
   expiry INTEGER NOT NULL DEFAULT 0
 );
 
-DROP TABLE IF EXISTS bbs_queue;
 CREATE TABLE bbs_queue (
   queueid INTEGER NOT NULL DEFAULT 0,
   v INTEGER NOT NULL DEFAULT 0,
