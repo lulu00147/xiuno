@@ -339,6 +339,8 @@ function humandate($timestamp, $lan = array()) {
 	} elseif($seconds > 60) {
 		return floor($seconds / 60).$lan['minute_ago'];
 	} else {
+		// 未来时间戳（服务器与数据源时钟偏差、导入数据）不输出负数
+		$seconds < 0 AND $seconds = 0;
 		return $seconds.$lan['second_ago'];
 	}
 }

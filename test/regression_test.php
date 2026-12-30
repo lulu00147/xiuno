@@ -46,4 +46,7 @@ ck('mtime失效判定生效', filemtime($src) > filemtime($minfile));
 // 5. CLI 守卫基于官方 SAPI
 ck('IN_CMD基于SAPI', defined('IN_CMD') && IN_CMD === (PHP_SAPI === 'cli'));
 
+// 6. 相对时间：未来时间戳不得输出负数
+ck('humandate 未来时间不为负', !str_starts_with(humandate($_SERVER['time'] + 60), '-'));
+
 test_finish();
