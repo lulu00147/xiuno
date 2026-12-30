@@ -3,6 +3,8 @@
 // HTTP 端到端测试：临时站点副本 + PHP 内置服务器，覆盖安装、登录、CSRF、发帖、后台转义与游标分页
 if(PHP_SAPI !== 'cli') exit('CLI only.');
 include __DIR__.'/bootstrap.php';
+// 大附件边界用例需要构造 20MB 以上的请求体
+ini_set('memory_limit', '512M');
 
 if(!extension_loaded('curl') || !extension_loaded('pdo_sqlite')) {
 	echo "SKIP 需要 curl 与 pdo_sqlite 扩展\n";
@@ -89,7 +91,11 @@ foreach(glob($root.'/conf/*.php') as $f) {
 foreach(array('index.php', 'index.inc.php', 'model.inc.php') as $f) copy($root.'/'.$f, $tmp.$f);
 
 $extdir = dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext';
-$phpcmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir);
+// 附件上限用例需要更大的 POST 体积与内存；大请求还会落临时文件，必须指向可写目录
+$ptmp = $tmp.'ptmp';
+is_dir($ptmp) || mkdir($ptmp, 0777, TRUE);
+$phpcmd = array(PHP_BINARY, '-n', '-d', 'extension_dir='.$extdir, '-d', 'post_max_size=64M', '-d', 'memory_limit=512M',
+	'-d', 'sys_temp_dir='.$ptmp, '-d', 'upload_tmp_dir='.$ptmp);
 foreach(array('pdo_sqlite', 'mbstring', 'gd', 'openssl', 'curl') as $name) {
 	$file = PHP_OS_FAMILY === 'Windows' ? 'php_'.$name.'.dll' : $name.'.so';
 	is_file($extdir.DIRECTORY_SEPARATOR.$file) AND $phpcmd = array_merge($phpcmd, array('-d', 'extension='.$file));
@@ -564,6 +570,22 @@ foreach($admin_pages as $q => $label) {
 	ck($label.'页面正常渲染', $code === 200 && $body !== '' && !str_contains($body, 'lang['));
 }
 
+// 9.1 后台缓存清理：清空持久缓存与编译缓存后站点仍可自愈
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?other-cache.htm', array('_token'=>$itoken, 'clear_tmp'=>1, 'clear_cache'=>1), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$cachecnt = (int)$pdo->query('SELECT COUNT(*) FROM bbs_cache')->fetchColumn();
+$pdo = NULL;
+$tmpfiles = glob($tmp.'tmp/*.php');
+$tmpfiles = is_array($tmpfiles) ? $tmpfiles : array();
+ck('后台清缓存清空持久缓存', is_array($j) && ($j['code'] ?? '') === '0' && $cachecnt === 0);
+ck('后台清缓存清空编译产物', count($tmpfiles) === 0);
+list($code, $home2) = e2e_req('GET', $base.'/index.php');
+ck('清缓存后首页自愈', $code === 200 && $home2 !== '' && str_contains($home2, 'Xiuno BBS'));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$cachecnt2 = (int)$pdo->query('SELECT COUNT(*) FROM bbs_cache')->fetchColumn();
+$pdo = NULL;
+ck('首页请求重建缓存', $cachecnt2 > 0);
 // 10. 主题列表纯游标分页：无数字页码，按游标往返
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 $stmt = $pdo->prepare('INSERT INTO bbs_thread (fid, uid, subject, create_date, last_date, lastpid) VALUES (1, 1, ?, ?, ?, ?)');
@@ -683,6 +705,20 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-_0.htm', ar
 $j = json_decode($body, TRUE);
 ck('临时附件删除成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0');
 ck('临时附件删除后磁盘文件清理', !is_file($tmp.'upload/tmp/'.basename($u1)));
+// 13.1 附件大小上限边界：恰好 20,480,000 字节放行、+1 拒绝
+$big = str_repeat('x', 20480000);
+$big64 = base64_encode($big);
+list($code, $j, $bigraw) = $e2e_upload('big.bin', $big64, 0);
+$bigurl = (string)($j['message']['url'] ?? '');
+$bigsize = $bigurl !== '' ? filesize($tmp.'upload/tmp/'.basename($bigurl)) : -1;
+unset($big, $big64);
+ck('附件上限内上传成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0' && $bigsize === 20480000);
+$big2 = str_repeat('y', 20480001);
+$big64b = base64_encode($big2);
+list($code, $j) = $e2e_upload('big2.bin', $big64b, 0);
+unset($big2, $big64b);
+ck('附件超上限被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1' && str_contains((string)($j['message'] ?? ''), '20M'));
+
 
 // 14. 附件全链路：清空临时附件 → 上传图片/文件 → 发主题关联 → 下载 → 删帖清理
 for($i = 1; $i <= 10; $i++) {
