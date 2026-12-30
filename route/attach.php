@@ -131,7 +131,8 @@ if(empty($action) || $action == 'create') {
 	
 	// hook attach_output_before.php
 	
-	attach_update($aid, array('downloads+'=>1));
+	// HEAD 是探测请求，不应产生下载计数，也不应影响附件统计
+	$method !== 'HEAD' AND attach_update($aid, array('downloads+'=>1));
 	
 	$orgfilename = str_replace(array("\r", "\n", '"', '\\'), '', (string)$attach['orgfilename']);
 	$ascii_name = preg_replace('/[^\x20-\x7E]/', '_', $orgfilename);

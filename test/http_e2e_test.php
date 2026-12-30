@@ -879,6 +879,16 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $dlcount2 = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
 $pdo = NULL;
 ck('再次成功下载后附件计数继续递增', $dlcount2 === 2);
+list($code, $body) = e2e_req('HEAD', $base.'/index.php?attach-download-'.$aidfile.'.htm', NULL, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlcount_head = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$pdo = NULL;
+ck('HEAD 探测不增加附件计数', $code === 200 && $body === '' && $dlcount_head === 2);
+list($code, $dl3) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$dlcount3 = (int)$pdo->query('SELECT downloads FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$pdo = NULL;
+ck('HEAD 后正常下载仍递增计数', $code === 200 && strlen($dl3) === 64 && $dlcount3 === 3);
 // 13.2 已存附件删除：登录态、权限、行/文件/计数同步
 list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-999999.htm', array('_token'=>$e2e_token), TRUE);
 $j = json_decode($body, TRUE);
