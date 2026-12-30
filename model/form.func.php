@@ -6,7 +6,10 @@
 
 // 表单输出的唯一转义出口，避免存储型 XSS
 function form_esc($s): string {
-	return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	$s = (string)$s;
+	// 不含待转义字符且为合法 UTF-8 时直接返回，避免模板高频字段走 htmlspecialchars
+	if(strpbrk($s, "&<>\"'") === FALSE && mb_check_encoding($s, 'UTF-8')) return $s;
+	return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function form_radio_yes_no($name, $checked = 0) {

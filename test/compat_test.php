@@ -816,6 +816,9 @@ ck('主题列表改纯游标分页，多取一条判定边界', str_contains($pa
 	&& str_contains($forumRouteCursor, 'pagination_cursor($prev_url, $next_url)')
 	&& !str_contains($threadModelPerf, 'function thread_cursor_exists(')
 	&& !str_contains($indexRouteCursor, 'pagination(url(') && !str_contains($forumRouteCursor, 'pagination(url('));
+ck('列表游标翻页锚点计算收敛到 thread_cursor_page', str_contains($threadModelPerf, 'function thread_cursor_page($threadlist, $order, $cursor, $dir, $has_more)')
+	&& substr_count($indexRouteCursor, 'thread_cursor_page(') === 1 && substr_count($forumRouteCursor, 'thread_cursor_page(') === 1
+	&& !str_contains($indexRouteCursor, 'thread_list_cursor(') && !str_contains($forumRouteCursor, 'thread_list_cursor('));
 ck('回帖列表改纯游标分页并保留楼层号参数', str_contains($postModelCursor, 'function post_find_page($tid, $pagesize, $cursor = 0, $dir = \'next\', $page = 1, $extra_uids = array())')
 	&& str_contains($postModelCursor, 'function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array())')
 	&& !str_contains($postModelCursor, 'function post_find_by_tid(')

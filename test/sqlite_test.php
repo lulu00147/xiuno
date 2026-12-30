@@ -454,6 +454,11 @@ ck('post_find_page 首页/下一页/上一页/末页游标与楼层号正确', $
 	&& $pp2_msgs === array('r2', 'r3') && $pm2 === TRUE
 	&& $pp_back_msgs === array('r0', 'r1') && $pmb === FALSE
 	&& $pp_tail_msgs === array('r207', 'r208') && $pp_tail_floors === array(209, 210) && $pmt === TRUE);
+$tl_cursor = array(5=>array('lastpid'=>50, 'tid'=>5), 4=>array('lastpid'=>40, 'tid'=>4));
+ck('列表游标翻页锚点计算收敛', thread_cursor_page($tl_cursor, 'lastpid', 45, 'next', TRUE) === array(50, 40)
+	&& thread_cursor_page($tl_cursor, 'lastpid', 0, 'next', TRUE) === array(0, 40)
+	&& thread_cursor_page($tl_cursor, 'lastpid', 45, 'prev', TRUE) === array(50, 40)
+	&& thread_cursor_page($tl_cursor, 'lastpid', 45, 'prev', FALSE) === array(0, 40));
 
 // 本轮新增回归：移动目标校验、权限过滤、置顶扫描开关
 $f1_before = db_find_one('forum', array('fid'=>1));

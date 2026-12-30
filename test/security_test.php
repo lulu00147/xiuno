@@ -152,6 +152,8 @@ $_REQUEST['b64_probe'] = 'data:text/plain;base64,aGVsbG8=';
 ck('param_base64 复用解码入口并支持长度截断', param_base64('b64_probe') === 'hello' && param_base64('b64_probe', 2) === 'he');
 ck('form_style 仅接受合法尺寸值', form_style(100, '80%') === ' style="width: 100px; height: 80%"'
 	&& form_style('100px;background:url(x)') === '' && form_style('expression(alert(1))') === '');
+ck('form_esc 快速路径与转义结果一致', form_esc('普通文本123') === '普通文本123' && form_esc('a&b') === 'a&amp;b'
+	&& form_esc('<x>') === '&lt;x&gt;' && form_esc('"q"') === '&quot;q&quot;');
 // 7b. http_referer 仅允许站内地址
 $_SERVER['HTTP_HOST'] = 'bbs.test';
 $_SERVER['PHP_SELF'] = '/index.php';

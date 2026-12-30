@@ -450,6 +450,21 @@ function thread_list_cursor($threadlist, $field, $last = TRUE) {
 	return $value > 0 ? $value : NULL;
 }
 
+// 列表游标翻页锚点：返回 array($prev_cursor, $next_cursor)，0 表示该方向无页
+// $has_more 由路由多取一条判定；置顶合并前调用，保证锚点来自有序列
+function thread_cursor_page($threadlist, $order, $cursor, $dir, $has_more) {
+	$prev_cursor = $next_cursor = 0;
+	if($cursor > 0) {
+		$prev = thread_list_cursor($threadlist, $order, FALSE);
+		// dir=next 时上一页(来源页)必然存在；dir=prev 时多取的一条说明还有更早的上一页
+		$prev && ($dir === 'next' || $has_more) AND $prev_cursor = $prev;
+	}
+	$next = thread_list_cursor($threadlist, $order, TRUE);
+	// dir=prev 时下一页(来源页)必然存在；其余情况由多取的一条判定
+	$next && (($cursor > 0 && $dir === 'prev') || $has_more) AND $next_cursor = $next;
+	return array($prev_cursor, $next_cursor);
+}
+
 function thread_format(&$thread) {
 	
 	if(empty($thread)) return;

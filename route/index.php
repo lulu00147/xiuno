@@ -36,17 +36,9 @@ thread_list_access_filter($threadlist, $gid);
 
 if($thread_list_from_default) {
 	// 锚点取自有序列（置顶合并前），避免置顶帖打乱页边界
-	$prev_url = $next_url = '';
-	if($cursor > 0) {
-		$prev_cursor = thread_list_cursor($threadlist, $order, FALSE);
-		// dir=next 时上一页(来源页)必然存在；dir=prev 时多取的一条说明还有更早的上一页
-		$prev_cursor && ($dir === 'next' || $has_more)
-			AND $prev_url = url("$route", array('cursor'=>$prev_cursor, 'dir'=>'prev'));
-	}
-	$next_cursor = thread_list_cursor($threadlist, $order, TRUE);
-	// dir=prev 时下一页(来源页)必然存在；其余情况由多取的一条判定
-	$next_cursor && (($cursor > 0 && $dir === 'prev') || $has_more)
-		AND $next_url = url("$route", array('cursor'=>$next_cursor, 'dir'=>'next'));
+	list($prev_cursor, $next_cursor) = thread_cursor_page($threadlist, $order, $cursor, $dir, $has_more);
+	$prev_url = $prev_cursor ? url("$route", array('cursor'=>$prev_cursor, 'dir'=>'prev')) : '';
+	$next_url = $next_cursor ? url("$route", array('cursor'=>$next_cursor, 'dir'=>'next')) : '';
 	$pagination = pagination_cursor($prev_url, $next_url);
 }
 
