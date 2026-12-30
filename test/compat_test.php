@@ -326,7 +326,9 @@ $allSrc = '';
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 foreach($it as $f) {
 	$p = str_replace('\\', '/', $f->getPathname());
-	if(!str_ends_with($p, '.php') || str_contains($p, '/_php861/') || str_contains($p, '/test/') || str_contains($p, '/.git/')) continue;
+	// 运行时目录（编译缓存/日志/上传/数据库）不是生产源码：排除后扫描量稳定，避免缓存增长把 token_get_all 撑爆内存
+	if(!str_ends_with($p, '.php') || str_contains($p, '/_php861/') || str_contains($p, '/test/') || str_contains($p, '/.git/')
+		|| str_contains($p, '/tmp/') || str_contains($p, '/log/') || str_contains($p, '/upload/') || str_contains($p, '/db/')) continue;
 	$allSrc .= file_get_contents($p)."\n";
 }
 $codeOnly = '';
