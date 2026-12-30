@@ -86,7 +86,8 @@ function file_put_contents_atomic($file, $s) {
 	$file = (string)$file;
 	if($file === '' || str_contains($file, "\0")) return FALSE;
 	$dir = dirname($file);
-	if(!is_dir($dir) || !is_writable($dir)) return FALSE;
+	// 不以 is_writable 预检：它是有竞态的能力猜测，在受限/低完整性环境下会误报不可写；直接写由结果判定。
+	if(!is_dir($dir)) return FALSE;
 	$tmp = $file.'.'.bin2hex(random_bytes(6)).'.tmp';
 	$n = file_put_contents($tmp, $s, LOCK_EX);
 	if($n === FALSE || $n !== strlen($s)) {
