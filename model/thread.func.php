@@ -299,7 +299,7 @@ function thread_format_list(&$threadlist) {
 		$uids[] = $thread['uid'];
 		$uids[] = $thread['lastuid'];
 	}
-	user_read_cache_multi($uids);
+	user_read_cache_multi($uids, TRUE);
 	foreach($threadlist as &$thread) thread_format($thread);
 	unset($thread);
 }

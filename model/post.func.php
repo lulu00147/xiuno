@@ -319,7 +319,7 @@ function post_format_page(&$postlist, $page, $pagesize, $extra_uids = array()) {
 			$quotepost AND $uids[] = $quotepost['uid'];
 		}
 	}
-	user_read_cache_multi($uids);
+	user_read_cache_multi($uids, TRUE);
 	// 带附件的楼层一次性批量预取，避免 post_format 内逐楼查附件
 	$filepids AND attach_prefetch_by_pids($filepids);
 	$floor = (max(1, intval($page)) - 1) * max(1, intval($pagesize)) + 1;

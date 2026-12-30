@@ -131,7 +131,8 @@ function user_read_cache($uid) {
 }
 
 // 批量预取用户到请求级缓存，避免列表逐条 user_read_cache 造成 N+1 查询
-function user_read_cache_multi($uids) {
+// $lite=TRUE 时仅查询/格式化列表展示字段（uid,gid,username,avatar,threads,posts）；跨请求共享缓存仍存完整对象
+function user_read_cache_multi($uids, $lite = FALSE) {
 	global $conf, $g_static_users;
 	$need = array();
 	foreach($uids as $uid) {
@@ -158,11 +159,13 @@ function user_read_cache_multi($uids) {
 		}
 		$dblist[] = $uid;
 	}
+	$lite = $lite && !$use_cache;
+	$cols = $lite ? array('uid', 'gid', 'username', 'avatar', 'threads', 'posts') : array();
 	foreach(array_chunk($dblist, 500) as $chunk) {
-		$list = db_find('user', array('uid'=>$chunk), array(), 1, count($chunk), 'uid');
+		$list = db_find('user', array('uid'=>$chunk), array(), 1, count($chunk), 'uid', $cols);
 		if($list) {
 			foreach($list as $uid=>$user) {
-				user_format($user);
+				user_format($user, $lite);
 				$g_static_users[$uid] = $user;
 				$use_cache AND cache_set("user-$uid", $user);
 			}
@@ -272,16 +275,18 @@ function user_count($cond = array()) {
 	return $n;
 }
 
-function user_format(&$user) {
+function user_format(&$user, $lite = FALSE) {
 	global $conf;
 	if(empty($user)) return;
 
 	// hook model_user_format_start.php
 	
-	$user['create_ip_fmt']   = long2ip(intval($user['create_ip']));
-	$user['create_date_fmt'] = empty($user['create_date']) ? '0000-00-00' : date('Y-m-d', $user['create_date']);
-	$user['login_ip_fmt']    = long2ip(intval($user['login_ip']));
-	$user['login_date_fmt'] = empty($user['login_date']) ? '0000-00-00' : date('Y-m-d', $user['login_date']);
+	if(!$lite) {
+		$user['create_ip_fmt']   = long2ip(intval($user['create_ip']));
+		$user['create_date_fmt'] = empty($user['create_date']) ? '0000-00-00' : date('Y-m-d', $user['create_date']);
+		$user['login_ip_fmt']    = long2ip(intval($user['login_ip']));
+		$user['login_date_fmt'] = empty($user['login_date']) ? '0000-00-00' : date('Y-m-d', $user['login_date']);
+	}
 	
 	$user['groupname'] = group_name($user['gid']);
 	

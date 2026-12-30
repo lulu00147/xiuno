@@ -254,6 +254,11 @@ ck('取消置顶清除 thread_top 行', (int)db_count('thread_top', array('tid' 
 $g_static_users = array();
 user_read_cache_multi(array(1, 99999));
 ck('user_read_cache_multi 批量预取并兜底游客', ($g_static_users[1]['uid'] ?? 0) === 1 && ($g_static_users[99999]['uid'] ?? -1) === 0);
+$g_static_users = array();
+user_read_cache_multi(array(1), TRUE);
+ck('user_read_cache_multi lite 仅格式化列表展示字段', !empty($g_static_users[1]['avatar_url']) && isset($g_static_users[1]['groupname'])
+	&& isset($g_static_users[1]['threads']) && !isset($g_static_users[1]['create_date_fmt']) && !isset($g_static_users[1]['create_ip']));
+$g_static_users = array();
 
 ck('thread_can_reply 关闭主题仅版主以上可回复', thread_can_reply(array('closed'=>0), 0) === TRUE
 	&& thread_can_reply(array('closed'=>1), 0) === FALSE && thread_can_reply(array('closed'=>1), 6) === FALSE
