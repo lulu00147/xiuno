@@ -724,8 +724,13 @@ $fuzz_urls = array(
 	$base.'/index.php?thread-.htm',
 	$base.'/index.php?thread-999999.htm',
 	$base.'/index.php?forum-999999.htm',
-	$base.'/index.php?user-0.htm',
-	$base.'/index.php?attach-download-999999.htm',
+$base.'/index.php?user-0.htm',
+$base.'/index.php?user-abc.htm',
+$base.'/index.php?user-thread-abc.htm',
+$base.'/index.php?user-thread-2--9.htm',
+$base.'/index.php?user-thread-2-999999.htm',
+$base.'/index.php?attach-download-999999.htm',
+$base.'/index.php?attach-delete-abc.htm',
 	$base.'/index.php?thread-1.htm?cursor=abc&dir=xyz&page=-9',
 	$base.'/index.php?forum-1.htm?cursor=-1&dir=prev&orderby=bad',
 	$base.'/index.php?thread-1.htm?keyword='.str_repeat('b', 500),
@@ -835,8 +840,9 @@ ck('正文临时地址被改写为正式地址', !empty($msgrow) && str_contains
 list($code, $page) = e2e_req('GET', $base.'/index.php?thread-'.$tid2.'.htm');
 ck('主题页展示关联附件', $code === 200 && str_contains($page, 'upload/attach/'));
 $aidfile = 0;
+$afile = '';
 foreach($attach2 as $a) {
-	if((int)$a['isimage'] === 0) $aidfile = (int)$a['aid'];
+	if((int)$a['isimage'] === 0) { $aidfile = (int)$a['aid']; $afile = (string)$a['filename']; }
 }
 list($code, $dl) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
 ck('附件下载返回原内容', $aidfile > 0 && $code === 200 && strlen($dl) === 64 && strspn($dl, 'x') === 64);
@@ -861,6 +867,28 @@ ck('会员无下载权限被拒绝', is_array($j) && ($j['code'] ?? '') === '-1'
 $GLOBALS['cookie_file'] = $dl_cookie;
 list($code, $dl2) = e2e_req('GET', $base.'/index.php?attach-download-'.$aidfile.'.htm');
 ck('管理员下载不受会员组限制', $code === 200 && strlen($dl2) === 64);
+// 13.2 已存附件删除：登录态、权限、行/文件/计数同步
+list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-999999.htm', array('_token'=>$e2e_token), TRUE);
+$j = json_decode($body, TRUE);
+ck('删除不存在的附件被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $tmp.'cookies_guest_attach.txt';
+list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-'.$aidfile.'.htm', array('_token'=>$e2e_token), TRUE);
+$j = json_decode($body, TRUE);
+ck('未登录删除已存附件被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $dl_cookie;
+list($code, $body) = e2e_req('POST', $base.'/index.php?attach-delete-'.$aidfile.'.htm', array('_token'=>$e2e_token), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$left_attach = (int)$pdo->query('SELECT COUNT(*) FROM bbs_attach WHERE aid='.(int)$aidfile)->fetchColumn();
+$t2row = $pdo->query('SELECT images, files FROM bbs_thread WHERE tid='.$tid2)->fetch();
+$p2row = $pdo->query('SELECT images, files FROM bbs_post WHERE pid='.(int)($thread2['firstpid'] ?? 0))->fetch();
+$pdo = NULL;
+clearstatcache(TRUE);
+ck('删除已存附件行与磁盘文件同步', is_array($j) && ($j['code'] ?? '') === '0' && $left_attach === 0
+	&& $afile !== '' && !is_file($tmp.'upload/attach/'.$afile));
+ck('删除附件后主题/首帖计数同步', is_array($t2row) && is_array($p2row)
+	&& (int)$t2row['files'] === 0 && (int)$t2row['images'] === 1
+	&& (int)$p2row['files'] === 0 && (int)$p2row['images'] === 1);
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array('_token'=>$itoken,
 	'name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000, 'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>1), TRUE);
 $j = json_decode($body, TRUE);
@@ -875,6 +903,23 @@ foreach($attach2 as $a) {
 	is_file($tmp.'upload/attach/'.$a['filename']) AND $left++;
 }
 ck('删帖后附件文件清理', $left === 0);
+
+// 6.7 用户主页、主题列表与关键词高亮
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-1.htm');
+ck('管理员主页可访问并显示用户名', $code === 200 && str_contains($body, 'admin'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-2.htm');
+ck('会员主页可访问并显示用户名', $code === 200 && str_contains($body, 'user1'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-thread-2.htm');
+ck('会员主题列表页可访问', $code === 200 && !str_contains($body, 'Warning'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-thread-2-99.htm');
+ck('主题列表越界页仍渲染', $code === 200 && !str_contains($body, 'Warning'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-999999.htm');
+ck('不存在用户返回友好提示', $code === 200 && str_contains($body, '用户不存在'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm&keyword='.urlencode('XSS?'));
+ck('关键词高亮命中且保持转义', $code === 200 && str_contains($body, '<span class="red">XSS?</span>')
+	&& str_contains($body, '&lt;b&gt;') && !str_contains($body, '<b>XSS?</b>'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm&keyword='.urlencode('<b>"&'));
+ck('关键词含标签与引号被安全转义', $code === 200 && !str_contains($body, '<b>"&') && !str_contains($body, 'Warning'));
 
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
