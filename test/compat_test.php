@@ -657,7 +657,8 @@ ck('DOM 过滤与会话 CAS 改为具名前缀函数', str_contains($htmlSafeSrc
 ck('令牌过期、请求重试与缓存失败路径收敛', str_contains($adminFuncSrc6, 'function admin_token_expire()')
 	&& str_contains($httpFuncSrc6, 'if($retry) continue;')
 	&& str_contains($cacheDbSrc6, 'public function fail()')
-	&& substr_count($cacheDbSrc6, 'return $this->fail();') === 5);
+	// 5 处基础方法 + runtime 原子合并新增 3 处错误出口
+	&& substr_count($cacheDbSrc6, 'return $this->fail();') === 8);
 
 // ---- 表单错误处理、目录创建与样式白名单 ----
 $formErrorTemplates = array('view/htm/post.htm', 'view/htm/user_create.htm', 'view/htm/user_login.htm',
