@@ -557,6 +557,20 @@ $GLOBALS['fz_checked'] += 2;
 $why = fzm_check();
 $why !== NULL AND fz_bug('cron', '归零后计数不一致: '.$why, 0);
 
+// 资源不变量：持续写路径后 WAL 必须被回收（曾因单行查询游标未关闭而只增不减）
+clearstatcache(TRUE);
+$wal1 = is_file($tmp.'model.sqlite-wal') ? filesize($tmp.'model.sqlite-wal') : 0;
+$dbsz = is_file($tmp.'model.sqlite') ? filesize($tmp.'model.sqlite') : 0;
+$wst = $GLOBALS['db']->query('PRAGMA wal_checkpoint(PASSIVE)');
+$wrow = $wst === FALSE ? NULL : $wst->fetch(PDO::FETCH_ASSOC);
+$wst !== FALSE AND $wst->closeCursor();
+clearstatcache(TRUE);
+$wal2 = is_file($tmp.'model.sqlite-wal') ? filesize($tmp.'model.sqlite-wal') : 0;
+$GLOBALS['fz_checked']++;
+if($wal1 > 8 * 1024 * 1024 || $wal2 > 8 * 1024 * 1024 || $dbsz < 65536
+	|| !is_array($wrow) || (int)$wrow['checkpointed'] !== (int)$wrow['log'] || (int)$wrow['busy'] !== 0) {
+	fz_bug('wal 资源不变量', '持续写入后 WAL 未回收或被阻塞：wal='.$wal1.'->'.$wal2.' db='.$dbsz.' cp='.json_encode($wrow), 0);
+}
 $GLOBALS['db']->close();
 rmdir_recusive($tmp);
 

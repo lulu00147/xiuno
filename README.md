@@ -382,6 +382,9 @@ flowchart LR
 - 写入：WAL 稳定在约 4.1 MB、主库正常增长，分段写入 p50 由约 0.93 ms 回落到约 0.44 ms（修复前/后同机分段基准）；
 - 读取：单行预处理查询 1.70–1.74 µs，与修复前持平；仅紧随其后的无参数 `query()` 路径会多一次读事务建立（约 1.3 µs），应用内主体查询走预处理，影响可忽略；
 - `sqlite_test.php` 增加确定性回归：单行查询后 `PRAGMA wal_checkpoint(PASSIVE)` 必须可执行。
+- `sqlite_test.php` 增加持续性资源断言：打开过单行查询游标后连续写入 1200 行，WAL 必须 ≤ 8 MB、主库 ≥ 64 KB，且 `wal_checkpoint(PASSIVE)` 的 `checkpointed == log`、`busy == 0`；
+- `fuzz_model_test.php` 在套件末尾校验同一资源不变量：WAL 大小、主库大小与检查点计数；
+- 负向验证：临时去掉 `closeCursor()` 时，模型 fuzz 报 `wal=26 MB、db=4 KB`，sqlite 资源断言失败；恢复后全部通过。
 
 ## 7. 术语表
 

@@ -133,12 +133,6 @@ ck('cache_db delete', cache_delete('k1') === TRUE && cache_get('k1') === NULL);
 cache_set('k3', 3);
 ck('cache_db truncate', cache_truncate() === TRUE && cache_get('k3') === NULL);
 
-// 7.1 单行查询必须释放读游标：打开的游标会让 WAL 被动检查点报 locked，WAL 只增不减
-db_find_one('cache', array('k' => 'no_such_cache_key'));
-$wst = $db->query('PRAGMA wal_checkpoint(PASSIVE)');
-ck('单行查询后 WAL 检查点不被阻塞', $wst !== FALSE);
-$wst !== FALSE AND $wst->closeCursor();
-
 // 缓存预取：单条查询取回多个键，命中请求级缓存池后不再回查
 cache_set('pm1', array('a'=>1), 60);
 cache_set('pm2', 'x', 60);
@@ -614,6 +608,20 @@ $prev_all = thread_find_by_fids(array($curfid), 1, 4, 'lastpid', 30, 'prev');
 $prev_page = thread_cursor_trim($prev_all, 3, 'prev');
 ck('游标上一页多取一条裁剪后落在紧邻页', count($nxt_all) === 4 && array_keys($nxt_page) === array_slice(array_keys($nxt_all), 0, 3)
 	&& count($prev_all) === 4 && array_values(array_map(function($t) { return $t['subject']; }, $prev_page)) === array('c6', 'c5', 'c4'));
+// 持续写入后的资源不变量：打开过单行查询游标后，WAL 仍必须被回收且主库确实增长
+$db->exec('CREATE TABLE bbs_walprobe (id INTEGER PRIMARY KEY AUTOINCREMENT, v TEXT)');
+db_find_one('group', array('gid' => 1));
+for($wi = 0; $wi < 1200; $wi++) db_insert('walprobe', array('v'=>'x'.$wi));
+clearstatcache(TRUE);
+$walsz = is_file($dbfile.'-wal') ? filesize($dbfile.'-wal') : 0;
+$dbsz = filesize($dbfile);
+$wst = $db->query('PRAGMA wal_checkpoint(PASSIVE)');
+$wrow = $wst === FALSE ? NULL : $wst->fetch(PDO::FETCH_ASSOC);
+$wst !== FALSE AND $wst->closeCursor();
+clearstatcache(TRUE);
+$walsz2 = is_file($dbfile.'-wal') ? filesize($dbfile.'-wal') : 0;
+ck('持续写入后 WAL 被检查点回收', $walsz <= 8 * 1024 * 1024 && $walsz2 <= 8 * 1024 * 1024 && $dbsz >= 65536
+	&& is_array($wrow) && (int)$wrow['checkpointed'] === (int)$wrow['log'] && (int)$wrow['busy'] === 0);
 $db->close();
 rmdir_recusive($tmp, 0);
 test_finish();
