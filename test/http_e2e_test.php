@@ -1046,6 +1046,48 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-delete-999999
 $j = json_decode($body, TRUE);
 ck('删除不存在版块返回错误', is_array($j) && ($j['code'] ?? '') === '-1');
 
+// 6.11 版块独立权限：开启后会员被拒、管理员仍可读；关闭后恢复用户组权限
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$fnow = $pdo->query('SELECT name, rank, brief FROM bbs_forum WHERE fid=1')->fetch();
+$pdo = NULL;
+$allowall = array();
+foreach(array(0, 1, 2, 3, 4, 5, 6, 7, 101) as $gid) {
+	$allowall['allowread'][$gid] = $gid === 101 ? 0 : 1;
+	$allowall['allowthread'][$gid] = 1;
+	$allowall['allowpost'][$gid] = 1;
+	$allowall['allowattach'][$gid] = 1;
+	$allowall['allowdown'][$gid] = 1;
+}
+$admin_cookie2 = $GLOBALS['cookie_file'];
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-update-1.htm', $allowall + array(
+	'_token'=>$itoken, 'name'=>(string)($fnow['name'] ?? ''), 'rank'=>(int)($fnow['rank'] ?? 0),
+	'brief'=>(string)($fnow['brief'] ?? ''), 'announcement'=>'', 'modnames'=>'', 'accesson'=>1,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$acc = $pdo->query('SELECT allowread FROM bbs_forum_access WHERE fid=1 AND gid=101')->fetch();
+$pdo = NULL;
+ck('开启版块独立权限落库', is_array($j) && ($j['code'] ?? '') === '0' && is_array($acc) && (int)$acc['allowread'] === 0);
+$GLOBALS['cookie_file'] = $tmp.'cookies_dl.txt';
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('会员无版块读权限被拒绝', $code === 200 && (str_contains($body, '权限不足') || str_contains($body, 'insufficient')));
+$GLOBALS['cookie_file'] = $admin_cookie2;
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('管理员不受版块独立权限限制', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-update-1.htm', array(
+	'_token'=>$itoken, 'name'=>(string)($fnow['name'] ?? ''), 'rank'=>(int)($fnow['rank'] ?? 0),
+	'brief'=>(string)($fnow['brief'] ?? ''), 'announcement'=>'', 'modnames'=>'', 'accesson'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$acc_left = (int)$pdo->query('SELECT COUNT(*) FROM bbs_forum_access WHERE fid=1')->fetchColumn();
+$pdo = NULL;
+$GLOBALS['cookie_file'] = $tmp.'cookies_dl.txt';
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('关闭独立权限后会员恢复访问', is_array($j) && ($j['code'] ?? '') === '0' && $acc_left === 0 && $code === 200
+	&& str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
+$GLOBALS['cookie_file'] = $admin_cookie2;
+
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
 list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');
