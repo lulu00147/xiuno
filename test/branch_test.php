@@ -258,6 +258,13 @@ $cdb2->db->exec("INSERT INTO bbs_cache (k, v, expiry) VALUES ('exp2', '\"v2\"', 
 $multi = $cdb2->get_multi(array('exp', 'exp2', 'missing'));
 ck('cache_db get_multi 清理过期项并补全缺键', $multi === array('exp' => NULL, 'exp2' => NULL, 'missing' => NULL)
 	&& $cdb2->get_multi(array()) === array());
+// TTL 边界：expiry == now 视为过期，expiry = now+1 仍有效
+$cdb2->set('ttl', 'v', 0);
+$cdb2->db->exec("UPDATE bbs_cache SET expiry = ".time()." WHERE k = 'ttl'");
+ck('cache_db TTL 等于当前时间即过期', $cdb2->get('ttl') === NULL && $cdb2->db->sql_find_one("SELECT k FROM bbs_cache WHERE k = 'ttl'") === NULL);
+$cdb2->set('ttl2', 'v2', 0);
+$cdb2->db->exec("UPDATE bbs_cache SET expiry = ".(time() + 1)." WHERE k = 'ttl2'");
+ck('cache_db TTL 未到期仍有效', $cdb2->get('ttl2') === 'v2');
 
 $bad_cache_db = new cache_db(array('db' => $dir_host, 'cachepre' => 'bbs_'));
 ck('cache_db 底层失败返回 FALSE 并同步错误', $bad_cache_db->set('a', 1) === FALSE && $bad_cache_db->get('a') === FALSE
