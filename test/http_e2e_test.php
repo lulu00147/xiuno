@@ -373,6 +373,8 @@ foreach(explode("\n", (string)file_get_contents($GLOBALS['cookie_file'])) as $li
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-logout.htm', array('_token' => $token2), TRUE);
 $j = json_decode($body, TRUE);
 ck('POST 退出成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-synlogin.htm');
+ck('同步登录非法 token 返回未授权', $code === 200 && str_contains($body, '未授权') && !str_contains($body, 'Warning'));
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $logout_row = $pdo->query('SELECT sid FROM bbs_session WHERE sid='.$pdo->quote($logout_sid))->fetch();
 $pdo = NULL;
@@ -638,6 +640,8 @@ ck('插件测试目录已创建', is_file($pdir.'/conf.json') && is_file($pdir.'
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-testmarker.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 ck('插件安装成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $pread) = e2e_req('GET', $base.'/admin/index.php?plugin-read-testmarker.htm');
+ck('插件详情页正常渲染', $code === 200 && str_contains($pread, 'Test Marker') && !str_contains($pread, 'lang['));
 ck('插件安装脚本可访问全局配置', is_file($pdir.'/script-install.txt') && trim((string)file_get_contents($pdir.'/script-install.txt')) === 'ok');
 list($code, $h1) = e2e_req('GET', $base.'/index.php');
 ck('插件模板钩子生效', $code === 200 && str_contains($h1, 'test-marker'));
@@ -842,6 +846,8 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', a
 $j = json_decode($body, TRUE);
 $scanned = is_array($j) && is_array($j['message'] ?? NULL) ? array_map('intval', $j['message']) : array();
 ck('后台主题扫描按关键词入队', is_array($j) && ($j['code'] ?? '') === '0' && in_array($btid, $scanned, TRUE));
+list($code, $foundpage) = e2e_req('GET', $base.'/admin/index.php?thread-found.htm');
+ck('后台队列主题页正常渲染', $code === 200 && !str_contains($foundpage, 'lang[') && !str_contains($foundpage, 'Warning'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-operation-close.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
