@@ -605,6 +605,27 @@ ck('卸载插件后钩子消失且状态复位', is_array($j) && ($j['code'] ?? 
 	&& empty($pconf['installed']) && empty($pconf['enable']));
 ck('插件卸载脚本可访问全局配置', is_file($pdir.'/script-unstall.txt') && trim((string)file_get_contents($pdir.'/script-unstall.txt')) === 'ok');
 e2e_rmdir($pdir);
+// 同后缀插件冲突：安装新插件自动卸载旧插件时，必须执行旧插件的 unstall.php
+$palpha = $tmp.'plugin/alpha_test';
+$pbeta = $tmp.'plugin/beta_test';
+foreach(array($palpha, $pbeta) as $pd) {
+	is_dir($pd) || mkdir($pd, 0777, TRUE);
+	file_put_contents($pd.'/conf.json', json_encode(array('name'=>basename($pd), 'uid'=>1, 'username'=>'admin', 'brief'=>'t',
+		'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0), JSON_UNESCAPED_UNICODE));
+}
+file_put_contents($palpha.'/unstall.php', "<?php\nfile_put_contents(APP_PATH.'plugin/alpha_test/unstalled.txt', 'ok');\n");
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-alpha_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('安装首个同后缀插件', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-beta_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$aconf = xn_json_decode((string)file_get_contents($palpha.'/conf.json'));
+$bconf = xn_json_decode((string)file_get_contents($pbeta.'/conf.json'));
+clearstatcache(TRUE);
+ck('同后缀冲突自动卸载旧插件并执行卸载脚本', is_array($j) && ($j['code'] ?? '') === '0'
+	&& empty($aconf['installed']) && !empty($bconf['installed']) && is_file($palpha.'/unstalled.txt'));
+e2e_rmdir($palpha);
+e2e_rmdir($pbeta);
 // 6.4 回帖编辑/引用/删除与关闭主题限制
 $admin_cookie = $GLOBALS['cookie_file'];
 list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'0', 'tidarr'=>array(1)), TRUE);

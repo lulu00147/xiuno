@@ -44,6 +44,11 @@ if($action === 'read') {
 		foreach($plugins as $_dir=>$_plugin) {
 			if($_dir !== $dir && plugin_dir_suffix($_dir) === $suffix) {
 				plugin_unstall($_dir) === FALSE AND message(-1, lang('write_to_file_failed'));
+				// 自动卸载与手动卸载保持一致：执行旧插件的卸载脚本，清理其数据/文件
+				$ufile = plugin_script_file($_dir, 'unstall');
+				if($ufile !== FALSE) {
+					include plugin_include($ufile);
+				}
 			}
 		}
 	}
