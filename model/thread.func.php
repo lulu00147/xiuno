@@ -106,7 +106,7 @@ function thread_create($arr, &$pid) {
 	// 关联
 	if($ok && post__update($pid, array('tid'=>$tid)) === FALSE) $ok = FALSE;
 
-	// 我参与的发帖（新主题 tid 必不存在，无需先查重）
+	// 记录到“我的主题”列表：仅创建主题时写入，新 tid 必定不存在，跳过查重
 	if($ok && $uid && mythread_create($uid, $tid, FALSE) === FALSE) $ok = FALSE;
 	
 	// 关联附件
