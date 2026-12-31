@@ -203,6 +203,8 @@ if(empty($action) || $action == 'list') {
 
 	$r = user_delete($_uid);
 	$r === FALSE AND message(-1, lang('delete_failed'));
+	// 删除用户后清理其全部会话，避免已删用户仍计入在线数并留下陈旧会话行
+	sess_delete_by_uid($_uid);
 	
 	// hook admin_user_delete_end.php
 	

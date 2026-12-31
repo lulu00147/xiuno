@@ -504,6 +504,16 @@ $grow0 = $pdo->query('SELECT allowthread, allowpost, allowattach FROM bbs_group 
 ck('游客组发帖类权限强制关闭', is_array($j) && ($j['code'] ?? '') === '0' && (int)($grow0['allowthread'] ?? 1) === 0
 	&& (int)($grow0['allowpost'] ?? 0) === 0 && (int)($grow0['allowattach'] ?? 1) === 0);
 $pdo->exec("UPDATE bbs_group SET allowread=1, allowdown=1 WHERE gid=0");
+$delcookie = $tmp.'cookies_deluser.txt';
+$admin_save = $GLOBALS['cookie_file'];
+$GLOBALS['cookie_file'] = $delcookie;
+list($code, $dlp) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$dltok = test_csrf_token($dlp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$dltok, 'email'=>'crud2@example.com', 'password'=>'NewPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+$dsess = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
+ck('待删除用户已建立登录会话', is_array($j) && ($j['code'] ?? '') === '0' && $dsess > 0);
+$GLOBALS['cookie_file'] = $admin_save;
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-delete.htm', array('_token'=>$utoken, 'uid'=>1), TRUE);
 $j = json_decode($body, TRUE);
 ck('后台不能删除管理员', is_array($j) && ($j['code'] ?? '') === '-1');
@@ -511,6 +521,8 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-delete.htm', a
 $j = json_decode($body, TRUE);
 $gone = $pdo->query('SELECT uid FROM bbs_user WHERE uid='.$cuid)->fetch();
 ck('后台删除用户生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone));
+$dsess_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
+ck('删除用户同时清理其会话', $dsess_after === 0);
 $pdo = NULL;
 // 6.6 插件启停与编译缓存失效
 $pdir = $tmp.'plugin/testmarker';
