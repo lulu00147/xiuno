@@ -217,6 +217,8 @@ foreach(explode("\n", (string)file_get_contents($cookie_file)) as $line) {
 	if(count($cols) >= 7 && $cols[5] === 'bbs_sid') $sid_after = $cols[6];
 }
 ck('会话 ID 登录后重建', !empty($sess) && $sid_after !== '' && $sid_after === ($sess['sid'] ?? '') && $sid_before !== $sid_after);
+$oldsess = $pdo->query('SELECT sid FROM bbs_session WHERE sid='.$pdo->quote($sid_before))->fetch();
+ck('登录重建会话后旧 sid 行已删除', $sid_before !== '' && empty($oldsess));
 $pdo = NULL;
 
 // 3.5 前台注册：字段校验、重复拒绝、自动登录
@@ -297,9 +299,18 @@ ck('回帖成功返回楼层 HTML', is_array($j) && ($j['code'] ?? '') === '0' &
 list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm', null, TRUE);
 $j = json_decode($body, TRUE);
 ck('GET 退出被拒绝', is_array($j) && ($j['code'] ?? '') === '-1');
+$logout_sid = '';
+foreach(explode("\n", (string)file_get_contents($GLOBALS['cookie_file'])) as $line) {
+	$cols = explode("\t", trim($line));
+	if(count($cols) >= 7 && $cols[5] === 'bbs_sid') $logout_sid = $cols[6];
+}
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-logout.htm', array('_token' => $token2), TRUE);
 $j = json_decode($body, TRUE);
 ck('POST 退出成功', is_array($j) && ($j['code'] ?? '') === '0');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$logout_row = $pdo->query('SELECT sid FROM bbs_session WHERE sid='.$pdo->quote($logout_sid))->fetch();
+$pdo = NULL;
+ck('登出销毁当前会话行', $logout_sid !== '' && empty($logout_row));
 list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 ck('默认 runlevel 游客不可读主题', $code === 200 && !str_contains($body, 'reply-body') && str_contains($body, '会员可读写'));
 $conffile = $tmp.'conf/conf.php';
