@@ -510,6 +510,18 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-enable-testm
 $j = json_decode($body, TRUE);
 list($code, $h3) = e2e_req('GET', $base.'/index.php');
 ck('重新启用插件后钩子恢复', is_array($j) && ($j['code'] ?? '') === '0' && str_contains($h3, 'test-marker'));
+// 插件启用状态下清空编译缓存：钩子必须在后续请求中重建并继续生效
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?other-cache.htm', array('_token'=>$itoken, 'clear_tmp'=>1, 'clear_cache'=>1), TRUE);
+$j = json_decode($body, TRUE);
+clearstatcache(TRUE);
+$compiled = glob($tmp.'tmp/*.php');
+$compiled = is_array($compiled) ? count($compiled) : 0;
+ck('插件启用时清空编译缓存成功', is_array($j) && ($j['code'] ?? '') === '0' && $compiled === 0);
+list($code, $h3b) = e2e_req('GET', $base.'/index.php');
+clearstatcache(TRUE);
+$compiled2 = glob($tmp.'tmp/*.php');
+$compiled2 = is_array($compiled2) ? count($compiled2) : 0;
+ck('清空后插件钩子重建且继续生效', $code === 200 && str_contains($h3b, 'test-marker') && $compiled2 > 0);
 list($code, $setbody) = e2e_req('GET', $base.'/admin/index.php?plugin-setting-testmarker.htm');
 ck('插件设置脚本可执行且可访问全局状态', $code === 200 && str_contains($setbody, 'setting-script-run:conf-ok:plugins-ok:user-ok'));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-testmarker.htm', array('_token'=>$itoken), TRUE);
