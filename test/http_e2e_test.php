@@ -1213,6 +1213,32 @@ $j = json_decode($body, TRUE);
 $restored = include $tmp.'conf/conf.php';
 ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
 
+// 6.5.1 站点语言切换：英文模式下页面不得出现缺失的 lang[...] 键
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'],
+	'user_create_on'=>1, 'lang'=>'en-us', 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+e2e_conf_touch($tmp.'conf/conf.php');
+$saveden = include $tmp.'conf/conf.php';
+ck('后台切换到英文', is_array($j) && ($j['code'] ?? '') === '0' && ($saveden['lang'] ?? '') === 'en-us');
+$en_bad = array(); $en_login = '';
+foreach(array('index.php', 'forum-1.htm', 'thread-1.htm', 'user-login.htm') as $u) {
+	list($code, $body) = e2e_req('GET', $base.'/index.php?'.$u);
+	($code !== 200 || str_contains($body, 'lang[')) AND $en_bad[] = $u;
+	$u === 'user-login.htm' AND $en_login = $body;
+}
+ck('英文模式页面无缺失语言键', !$en_bad);
+ck('英文登录页显示 Login', str_contains($en_login, 'Login'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'],
+	'user_create_on'=>1, 'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+e2e_conf_touch($tmp.'conf/conf.php');
+$savedzh = include $tmp.'conf/conf.php';
+ck('切回中文并落盘', is_array($j) && ($j['code'] ?? '') === '0' && ($savedzh['lang'] ?? '') === $curconf['lang']);
+
 // 15. 长会话 WAL 资源不变量：真实 HTTP 请求持续回帖，检查读游标未阻塞被动检查点
 list($code, $longpage) = e2e_req('GET', $base.'/index.php?thread-1.htm');
 $ltoken = test_csrf_token($longpage);
