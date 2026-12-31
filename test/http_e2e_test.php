@@ -1088,6 +1088,62 @@ ck('关闭独立权限后会员恢复访问', is_array($j) && ($j['code'] ?? '')
 	&& str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
 $GLOBALS['cookie_file'] = $admin_cookie2;
 
+// 6.13 后台用户组批量保存/删除：组内用户迁移到 101，系统组不可删
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$groups = $pdo->query('SELECT gid, name, creditsfrom, creditsto FROM bbs_group ORDER BY gid')->fetchAll();
+$pdo = NULL;
+$gidsub = array(); $gnamesub = array(); $gfromsub = array(); $gtosub = array();
+foreach($groups as $g) {
+	$gid = (int)$g['gid'];
+	$gidsub[$gid] = $gid; $gnamesub[$gid] = (string)$g['name'];
+	$gfromsub[$gid] = (int)$g['creditsfrom']; $gtosub[$gid] = (int)$g['creditsto'];
+}
+$gidsub[889] = 889; $gnamesub[889] = '迁移组'; $gfromsub[889] = 0; $gtosub[889] = 99999999;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-list.htm', array(
+	'_token'=>$itoken, '_gid'=>$gidsub, 'name'=>$gnamesub, 'creditsfrom'=>$gfromsub, 'creditsto'=>$gtosub,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$g889 = $pdo->query('SELECT gid FROM bbs_group WHERE gid=889')->fetchColumn();
+$pdo->exec("INSERT INTO bbs_user (gid,email,username,password,create_date) VALUES (889,'mig@example.com','miguser','x',0)");
+$mig_uid = (int)$pdo->query("SELECT uid FROM bbs_user WHERE username='miguser'")->fetchColumn();
+$uc_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$pdo = NULL;
+ck('批量创建用户组并落库', is_array($j) && ($j['code'] ?? '') === '0' && (int)$g889 === 889 && $mig_uid > 0);
+$gidsub = $gnamesub = $gfromsub = $gtosub = array();
+foreach($groups as $g) {
+	$gid = (int)$g['gid'];
+	$gidsub[$gid] = $gid; $gnamesub[$gid] = (string)$g['name'];
+	$gfromsub[$gid] = (int)$g['creditsfrom']; $gtosub[$gid] = (int)$g['creditsto'];
+}
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-list.htm', array(
+	'_token'=>$itoken, '_gid'=>$gidsub, 'name'=>$gnamesub, 'creditsfrom'=>$gfromsub, 'creditsto'=>$gtosub,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$g889_gone = $pdo->query('SELECT gid FROM bbs_group WHERE gid=889')->fetch();
+$mig_gid = (int)$pdo->query('SELECT gid FROM bbs_user WHERE uid='.$mig_uid)->fetchColumn();
+$uc_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user')->fetchColumn();
+$pdo = NULL;
+ck('批量删除有成员的组并迁移到默认组', is_array($j) && ($j['code'] ?? '') === '0' && empty($g889_gone)
+	&& $mig_gid === 101 && $uc_after === $uc_before);
+// 批量提交省略系统组：0/1/101 必须保留
+$gidsub = $gnamesub = $gfromsub = $gtosub = array();
+foreach($groups as $g) {
+	$gid = (int)$g['gid'];
+	if(in_array($gid, array(0, 1, 101), TRUE)) continue;
+	$gidsub[$gid] = $gid; $gnamesub[$gid] = (string)$g['name'];
+	$gfromsub[$gid] = (int)$g['creditsfrom']; $gtosub[$gid] = (int)$g['creditsto'];
+}
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-list.htm', array(
+	'_token'=>$itoken, '_gid'=>$gidsub, 'name'=>$gnamesub, 'creditsfrom'=>$gfromsub, 'creditsto'=>$gtosub,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$syscnt = (int)$pdo->query('SELECT COUNT(*) FROM bbs_group WHERE gid IN (0,1,101)')->fetchColumn();
+$pdo = NULL;
+ck('批量删除跳过系统保留组', is_array($j) && ($j['code'] ?? '') === '0' && $syscnt === 3);
+
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
 list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');
