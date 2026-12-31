@@ -523,6 +523,11 @@ $gone = $pdo->query('SELECT uid FROM bbs_user WHERE uid='.$cuid)->fetch();
 ck('后台删除用户生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone));
 $dsess_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
 ck('删除用户同时清理其会话', $dsess_after === 0);
+$today0 = strtotime('today');
+$db_today_users_now = (int)$pdo->query('SELECT COUNT(*) FROM bbs_user WHERE create_date>='.$today0)->fetchColumn();
+$rtrow = $pdo->query("SELECT v FROM bbs_cache WHERE k='bbs_runtime'")->fetch();
+$rtnow = $rtrow ? json_decode((string)$rtrow['v'], TRUE) : NULL;
+ck('删除今日注册用户后 todayusers 同步递减', is_array($rtnow) && (int)($rtnow['todayusers'] ?? -1) === $db_today_users_now);
 $pdo = NULL;
 // 6.6 插件启停与编译缓存失效
 $pdir = $tmp.'plugin/testmarker';

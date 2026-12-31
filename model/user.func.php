@@ -177,7 +177,7 @@ function user_read_cache_multi($uids, $lite = FALSE) {
 }
 
 function user_delete($uid) {
-	global $conf;
+ 	global $conf, $time;
 	// hook model_user_delete_start.php
 	
 	$user = user_read($uid);
@@ -218,6 +218,9 @@ function user_delete($uid) {
 	
 	// 全站统计
 	runtime_set('users-', 1);
+ 	// 今日注册统计：删除今天创建的用户要同步递减，否则首页今日注册长期虚高
+ 	$today = strtotime('today', $time);
+ 	(int)$user['create_date'] >= $today AND runtime_set('todayusers-', 1);
 	if(model_tx_commit($snapshot, TRUE) === FALSE) return FALSE;
 	
 	// 删除头像
