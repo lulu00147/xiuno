@@ -1313,6 +1313,26 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $arruser = $pdo->query("SELECT uid, gid FROM bbs_user WHERE username='arraygiduser'")->fetch();
 $pdo = NULL;
 ck('用户创建拒绝数组 _gid', is_array($j) && ($j['code'] ?? '') === '-1' && empty($arruser) && $u1count === 0);
+// 6.16 版主批量操作的数组参数：必须拒绝且不改变主题状态
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$t1state = $pdo->query('SELECT closed, top FROM bbs_thread WHERE tid=1')->fetch();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-top.htm', array('_token'=>$itoken, 'top'=>array(1), 'tidarr'=>array(1)), TRUE);
+$j = json_decode($body, TRUE);
+ck('版主置顶拒绝数组 top', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>array(0), 'tidarr'=>array(1)), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-move.htm', array('_token'=>$itoken, 'tidarr'=>array(1), 'newfid'=>array(2)), TRUE);
+$jm = json_decode($body, TRUE);
+list($code, $body) = e2e_req('POST', $base.'/index.php?mod-delete.htm', array('_token'=>$itoken, 'tidarr'=>'1'), TRUE);
+$jd = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$t1after2 = $pdo->query('SELECT closed, top FROM bbs_thread WHERE tid=1')->fetch();
+$pdo = NULL;
+ck('版主关闭拒绝数组 close', is_array($j) && is_array($jm) && is_array($jd)
+	&& ($jm['code'] ?? '') === '-1' && ($jd['code'] ?? '') === '-1'
+	&& (int)($t1after2['closed'] ?? -1) === (int)($t1state['closed'] ?? -1)
+	&& (int)($t1after2['top'] ?? -1) === (int)($t1state['top'] ?? -1));
 
 // 6.5.1 站点语言切换：英文模式下页面不得出现缺失的 lang[...] 键
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
