@@ -58,8 +58,13 @@ if(empty($action) || $action == 'list') {
 		
 		include plugin_include(ADMIN_PATH."view/htm/user_create.htm");
 
-	} elseif($method == 'POST') {
+	} elseif($method == 'POST') {	
 
+ 		// 用户字段必须是标量：数组形式会被参数层转成 0/空串，导致用户被建到或改到 0 组
+ 		foreach(array('email', 'username', 'password', '_gid') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_scalar($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 
 		$email = param('email', '');
 		$username = param('username', '');
 		$password = param('password', '');
@@ -125,8 +130,13 @@ if(empty($action) || $action == 'list') {
 		
 		include plugin_include(ADMIN_PATH."view/htm/user_update.htm");
 
-	} elseif($method == 'POST') {
+	} elseif($method == 'POST') {	
 
+ 		// 用户字段必须是标量：数组形式会被参数层转成 0/空串，导致用户被改到 0 组
+ 		foreach(array('email', 'username', 'password', '_gid') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_scalar($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 
 		$email = param('email', '');
 		$username = param('username', '');
 		$password = param('password', '');

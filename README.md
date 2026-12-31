@@ -453,6 +453,13 @@ flowchart LR
 - 复现：`POST setting-base` 携带 `runlevel[]=5` 与 `sitename[]=原站名` → 返回成功，conf 的 runlevel 变 0、sitename 变空，首页进入 maintenance；
 - 修复：设置项（sitename/sitebrief/runlevel/user_create_on/url_rewrite_on/cdn_on/pagesize/postlist_pagesize/lang）提交为非标量时直接拒绝；版块编辑（name/rank/brief/announcement/modnames/accesson）与用户组编辑（name/creditsfrom/creditsto/各权限）同样校验；
 - 回归：e2e 新增设置数组、版块编辑数组 name、用户组编辑数组 name 三项，修复前设置项断言失败，修复后全部拒绝且配置不变、站点不停站；15 个套件全绿，约 35.8 秒。
+### 6.15 后台用户编辑 `_gid` 以数组提交会把用户降为游客组（已修复）
+
+`intval(param('_gid', 0))` 收到数组时按默认值返回 0，而 0 是合法的游客组：畸形编辑会把已有用户直接降到 0 组，创建用户也会把新用户建到 0 组，返回值仍是成功。
+
+- 复现：`POST user-update-2` 携带 `_gid[]=1` → 用户 gid 从 101 变 0；`POST user-create` 携带 `_gid[]=101` → 新用户建在 0 组；
+- 修复：用户创建/编辑的 `email/username/password/_gid` 提交为非标量时直接拒绝；
+- 回归：e2e 新增两项断言，修复前两项失败，修复后拒绝且用户 gid 不变、不会创建新用户；15 个套件全绿，约 35.7 秒。
 
 ## 7. 术语表
 

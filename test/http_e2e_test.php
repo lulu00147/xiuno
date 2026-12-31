@@ -1289,6 +1289,26 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $gname4 = (string)$pdo->query('SELECT name FROM bbs_group WHERE gid=101')->fetchColumn();
 $pdo = NULL;
 ck('用户组编辑拒绝数组 name', is_array($j) && ($j['code'] ?? '') === '-1' && $gname4 === $gname3);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$u1gid = (int)$pdo->query('SELECT gid FROM bbs_user WHERE uid=2')->fetchColumn();
+$u1count = (int)$pdo->query("SELECT COUNT(*) FROM bbs_user WHERE username='arraygiduser'")->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-update-2.htm', array(
+	'_token'=>$itoken, 'email'=>'user1@example.com', 'username'=>'user1', '_gid'=>array(1, 101),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$u1gid_after = (int)$pdo->query('SELECT gid FROM bbs_user WHERE uid=2')->fetchColumn();
+$pdo = NULL;
+ck('用户编辑拒绝数组 _gid', is_array($j) && ($j['code'] ?? '') === '-1' && $u1gid_after === $u1gid);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-create.htm', array(
+	'_token'=>$itoken, 'email'=>'arraygid@example.com', 'username'=>'arraygiduser', 'password'=>'Passw0rd!2026', '_gid'=>array(101),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$arruser = $pdo->query("SELECT uid, gid FROM bbs_user WHERE username='arraygiduser'")->fetch();
+$pdo = NULL;
+ck('用户创建拒绝数组 _gid', is_array($j) && ($j['code'] ?? '') === '-1' && empty($arruser) && $u1count === 0);
 
 // 6.5.1 站点语言切换：英文模式下页面不得出现缺失的 lang[...] 键
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
