@@ -1204,6 +1204,29 @@ ck('关闭独立权限后会员恢复访问', is_array($j) && ($j['code'] ?? '')
 	&& str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
 $GLOBALS['cookie_file'] = $admin_cookie2;
 
+// 6.11.1 仅携带 bbs_token 的自动登录：会话行删除后仍能凭 token 恢复登录
+$tokjar = $tmp.'cookies_token.txt';
+$GLOBALS['cookie_file'] = $tokjar;
+list($code, $lp3) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$ltok3 = test_csrf_token($lp3);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$ltok3, 'email'=>'user1@example.com', 'password'=>'ResetPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+$tokval = '';
+foreach(explode("\n", (string)file_get_contents($tokjar)) as $line) {
+	$cols = explode("\t", trim($line));
+	if(count($cols) >= 7 && $cols[5] === 'bbs_token') $tokval = $cols[6];
+}
+ck('登录下发 bbs_token', is_array($j) && ($j['code'] ?? '') === '0' && $tokval !== '');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pdo->exec('DELETE FROM bbs_session WHERE uid=2');
+$pdo = NULL;
+list($code, $body) = e2e_req('GET', $base.'/index.php?my.htm');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$tok_sess = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid=2')->fetchColumn();
+$pdo = NULL;
+ck('仅凭 token 自动登录并重建会话', $code === 200 && str_contains($body, 'user1@example.com') && $tok_sess > 0);
+$GLOBALS['cookie_file'] = $admin_cookie2;
+
 // 6.12 用户自助改密：校验旧密码、当前会话保留、其他会话立即失效
 $admin_cookie3 = $GLOBALS['cookie_file'];
 $pwa = $tmp.'cookies_pw_a.txt';
