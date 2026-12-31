@@ -1365,6 +1365,29 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', 
 $j = json_decode($body, TRUE);
 $restored = include $tmp.'conf/conf.php';
 ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
+// 6.5.2 站名/简介特殊字符：conf 仍为合法 PHP，前台输出转义
+$special_name = "A'B \"C\" <x>";
+$special_brief = "line1\nline2 <script>alert(1)</script>";
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$special_name, 'sitebrief'=>$special_brief, 'runlevel'=>(int)$curconf['runlevel'],
+	'user_create_on'=>1, 'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+e2e_conf_touch($tmp.'conf/conf.php');
+$spconf = include $tmp.'conf/conf.php';
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+ck('特殊字符站名落盘且前台转义', is_array($j) && ($j['code'] ?? '') === '0'
+	&& is_array($spconf) && ($spconf['sitename'] ?? '') === $special_name
+	&& str_contains($body, 'A&#039;B &quot;C&quot; &lt;x&gt;')
+	&& !str_contains($body, '<script>alert(1)</script>'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>$curconf['sitename'], 'sitebrief'=>$curconf['sitebrief'], 'runlevel'=>(int)$curconf['runlevel'],
+	'user_create_on'=>1, 'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0, 'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+e2e_conf_touch($tmp.'conf/conf.php');
+$backconf = include $tmp.'conf/conf.php';
+ck('特殊字符设置可恢复', is_array($j) && ($j['code'] ?? '') === '0' && ($backconf['sitename'] ?? '') === $curconf['sitename']);
 // 6.5.0 设置项必须是标量：数组形式提交不得把 runlevel 变 0（停站）或清空站名
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
 	'_token'=>$stoken, 'sitename'=>array($curconf['sitename']), 'sitebrief'=>$curconf['sitebrief'],
