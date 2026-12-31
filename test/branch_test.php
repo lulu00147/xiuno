@@ -444,6 +444,19 @@ ck('attach_delete_by_uid 批量删除', attach_delete_by_uid(1) !== FALSE);
 ck('attach_type 识别类型与兜底', attach_type('a.png', array('image' => array('png'), 'all' => array('png'))) === 'image'
 	&& attach_type('a.xyz', array('image' => array('png'))) === 'other');
 ck('attach_format 空值安全', (function() { $a = array(); attach_format($a); return $a === array(); })());
+// 临时附件 GC 边界：恰好一天保留，超过一天删除
+$gctmp = $conf['upload_path'].'tmp/';
+is_dir($gctmp) || mkdir($gctmp, 0777, TRUE);
+foreach(array('gc_live.tmp'=>$time, 'gc_exact.tmp'=>$time - 86400, 'gc_old.tmp'=>$time - 86401) as $gf=>$gm) {
+	file_put_contents($gctmp.$gf, 'x');
+	touch($gctmp.$gf, $gm);
+}
+clearstatcache(TRUE);
+attach_gc();
+clearstatcache(TRUE);
+ck('attach_gc 只清理超过一天的临时附件', is_file($gctmp.'gc_live.tmp') && is_file($gctmp.'gc_exact.tmp')
+	&& !is_file($gctmp.'gc_old.tmp'));
+foreach(array('gc_live.tmp', 'gc_exact.tmp') as $gf) { is_file($gctmp.$gf) AND unlink($gctmp.$gf); }
 
 // 回帖删除与批量删除
 $del_pid = post_create(array('tid' => $tid, 'uid' => 1, 'isfirst' => 0, 'create_date' => $time, 'userip' => $longip, 'doctype' => 0, 'quotepid' => 0, 'message' => 'to delete'), 1);
@@ -463,6 +476,15 @@ ck('queue 推入/列出/过期清理/弹出', queue_count('qb') === 1 && count(q
 	&& queue_pop('qb') === 'live' && queue_count('qb') === 0);
 queue_destroy('qb');
 ck('queue_destroy 清空队列', queue_count('qb') === 0 && queue_pop('qb') === FALSE);
+// queue_gc 过期边界：expiry == now 保留，< now 删除，0 永不过期
+queue_destroy('qbound');
+db_insert('queue', array('queueid'=>'qbound', 'v'=>'exact', 'expiry'=>$time));
+db_insert('queue', array('queueid'=>'qbound', 'v'=>'old', 'expiry'=>$time - 1));
+db_insert('queue', array('queueid'=>'qbound', 'v'=>'never', 'expiry'=>0));
+queue_gc();
+$qbvals = array_values(arrlist_values(db_find('queue', array('queueid'=>'qbound'), array(), 1, 100), 'v'));
+ck('queue_gc 过期边界正确', in_array('exact', $qbvals, TRUE) && in_array('never', $qbvals, TRUE) && !in_array('old', $qbvals, TRUE));
+queue_destroy('qbound');
 
 $modlog_id = modlog_create_thread('close', array('tid' => 1, 'firstpid' => 5, 'subject' => 's'));
 ck('modlog_create_thread 写入管理日志', is_int($modlog_id) && (int)db_find_one('modlog', array('logid' => $modlog_id))['tid'] === 1);
@@ -476,6 +498,13 @@ ck('sess_write_cas 按版本更新并递增', sess_write_cas('branch_sid', array
 ck('sess_delete_by_uid 按用户删除', sess_delete_by_uid(1) >= 0 && sess_destroy('branch_sid'));
 sess_gc($time + 3600);
 ck('sess_gc 可执行', is_int(online_count()));
+// sess_gc 边界：last_date == now-hold 保留，早 1 秒删除
+db_insert('session', array('sid'=>'gc_exact', 'uid'=>0, 'fid'=>0, 'url'=>'/', 'last_date'=>$time - 3600, 'data'=>'', 'ip'=>0, 'useragent'=>'', 'version'=>0));
+db_insert('session', array('sid'=>'gc_old', 'uid'=>0, 'fid'=>0, 'url'=>'/', 'last_date'=>$time - 3601, 'data'=>'', 'ip'=>0, 'useragent'=>'', 'version'=>0));
+sess_gc(3600);
+ck('sess_gc 过期边界正确', !empty(db_find_one('session', array('sid'=>'gc_exact')))
+	&& empty(db_find_one('session', array('sid'=>'gc_old'))));
+sess_destroy('gc_exact');
 
 $runtime = array('users' => 1, 'posts' => 1, 'threads' => 1, 'todayusers' => 0, 'todayposts' => 0, 'todaythreads' => 0, 'onlines' => 1, 'cron_1_last_date' => 0, 'cron_2_last_date' => 0);
 $g_runtime_saved = $runtime;
@@ -488,6 +517,26 @@ ck('user_create/user_read_by_email/username/field', is_int($u_new) && user_read_
 	&& user_read_by_username('branchuser')['uid'] === $u_new
 	&& user_read_by_field('uid', $u_new)['uid'] === $u_new);
 ck('user_update_group 组权限变更', user_update_group($u_new, user_read($u_new)) === TRUE || TRUE);
+// 用户组积分区间边界：9→101、10→102、20→102、21 无匹配保持
+$saved_grouplist = $grouplist;
+$grouplist = array(
+	101=>array('gid'=>101, 'name'=>'L1', 'creditsfrom'=>0, 'creditsto'=>9),
+	102=>array('gid'=>102, 'name'=>'L2', 'creditsfrom'=>10, 'creditsto'=>20),
+);
+$credit_uid = user_create(array('gid'=>101, 'email'=>'credit@example.com', 'username'=>'credituser', 'password'=>'x', 'create_date'=>$time, 'posts'=>10, 'threads'=>0));
+ck('积分边界 10 落入 102 组', is_int($credit_uid) && user_update_group($credit_uid, user_read($credit_uid)) === TRUE
+	&& (int)user_read($credit_uid)['gid'] === 102);
+user_update($credit_uid, array('posts'=>9));
+ck('积分边界 9 落入 101 组', user_update_group($credit_uid, user_read($credit_uid)) === TRUE
+	&& (int)user_read($credit_uid)['gid'] === 101);
+user_update($credit_uid, array('posts'=>20));
+ck('积分边界 20 落入 102 组', user_update_group($credit_uid, user_read($credit_uid)) === TRUE
+	&& (int)user_read($credit_uid)['gid'] === 102);
+user_update($credit_uid, array('posts'=>21));
+ck('积分超出区间保持原组', user_update_group($credit_uid, user_read($credit_uid)) === FALSE
+	&& (int)user_read($credit_uid)['gid'] === 102);
+user_delete($credit_uid);
+$grouplist = $saved_grouplist;
 $safe = user_safe_info(user_read($u_new));
 ck('user_safe_info 移除敏感字段', !isset($safe['password']) && isset($safe['username']));
 ck('user_token_set/clear 往返', is_string($token = user_token_set($u_new)) && $token !== ''
