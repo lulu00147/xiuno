@@ -533,6 +533,20 @@ ck('forum_update 更新并清缓存', forum_read($f_new)['name'] === '改名版�
 ck('forum_today_dec 非今日返回 FALSE 今日扣减', forum_today_dec($time - 86400 * 365, 'todayposts') === FALSE);
 $runtime['todayposts'] = 2;
 ck('forum_today_dec 今日统计扣减', forum_today_dec($time, 'todayposts') === TRUE && $runtime['todayposts'] === 1);
+// 置顶主题跨版块移动：thread_top 的 fid 必须跟随，映射缓存要失效；全站置顶保持全站
+$f2 = forum_create(array('name' => '目标版块', 'brief' => 'b2', 'rank' => 2));
+$pid_new = 0;
+$tid_top = thread_create(array('fid'=>$f_new, 'uid'=>1, 'subject'=>'TOP-MOVE', 'message'=>'tm', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $pid_new);
+ck('置顶测试主题创建', is_int($tid_top) && $tid_top > 0 && is_int($f2) && $f2 > 0);
+ck('版块置顶写入并可见', thread_top_change($tid_top, 1) !== FALSE && isset(thread_top_find($f_new)[$tid_top]));
+ck('移动后版块置顶跟随到新版块', thread_update($tid_top, array('fid'=>$f2)) !== FALSE
+	&& (int)db_find_one('thread_top', array('tid'=>$tid_top))['fid'] === (int)$f2
+	&& isset(thread_top_find($f2)[$tid_top]) && !isset(thread_top_find($f_new)[$tid_top]));
+ck('全站置顶移动后仍为全站', thread_top_change($tid_top, 3) !== FALSE && thread_update($tid_top, array('fid'=>$f_new)) !== FALSE
+	&& isset(thread_top_find(0)[$tid_top]) && (int)db_find_one('thread_top', array('tid'=>$tid_top))['top'] === 3);
+thread_top_change($tid_top, 0);
+thread_delete($tid_top);
+forum_delete($f2);
 ck('forum_delete 清理版块', forum_delete($f_new) !== FALSE);
 forum_list_cache();
 ck('forum_delete 后不可读', forum_read($f_new) === array());
