@@ -1182,6 +1182,48 @@ $syscnt = (int)$pdo->query('SELECT COUNT(*) FROM bbs_group WHERE gid IN (0,1,101
 $pdo = NULL;
 ck('批量删除跳过系统保留组', is_array($j) && ($j['code'] ?? '') === '0' && $syscnt === 3);
 
+// 6.14 批量保存畸形参数：标量代替数组必须拒绝，不能把名称清空
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$fname_before = (string)$pdo->query('SELECT name FROM bbs_forum WHERE fid=1')->fetchColumn();
+$gname_before = (string)$pdo->query('SELECT name FROM bbs_group WHERE gid=101')->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken, 'fid'=>array(1=>1), 'name'=>'SCALAR-NAME', 'rank'=>array(1=>0), 'icon'=>array(1=>''),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$fname_after = (string)$pdo->query('SELECT name FROM bbs_forum WHERE fid=1')->fetchColumn();
+$pdo = NULL;
+ck('版块批量保存拒绝标量 name', is_array($j) && ($j['code'] ?? '') === '-1' && $fname_after === $fname_before);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-list.htm', array(
+	'_token'=>$itoken, '_gid'=>array(101=>101), 'name'=>'SCALAR-GROUP', 'creditsfrom'=>array(101=>0), 'creditsto'=>array(101=>10000),
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$gname_after = (string)$pdo->query('SELECT name FROM bbs_group WHERE gid=101')->fetchColumn();
+$pdo = NULL;
+ck('用户组批量保存拒绝标量 name', is_array($j) && ($j['code'] ?? '') === '-1' && $gname_after === $gname_before);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array('_token'=>$itoken, 'fid'=>'1', 'name'=>'x'), TRUE);
+$j = json_decode($body, TRUE);
+ck('版块批量保存拒绝标量 fid', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-list.htm', array('_token'=>$itoken, '_gid'=>'101', 'name'=>'x'), TRUE);
+$j = json_decode($body, TRUE);
+ck('用户组批量保存拒绝标量 _gid', is_array($j) && ($j['code'] ?? '') === '-1');
+$perm_arr = array();
+foreach(array(0, 1, 2, 4, 5, 6, 7, 101) as $gid) { $perm_arr[$gid] = 1; }
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-update-1.htm', array(
+	'_token'=>$itoken, 'name'=>(string)($fnow['name'] ?? ''), 'rank'=>(int)($fnow['rank'] ?? 0),
+	'brief'=>(string)($fnow['brief'] ?? ''), 'announcement'=>'', 'modnames'=>'', 'accesson'=>1,
+	'allowread'=>'scalar', 'allowthread'=>$perm_arr, 'allowpost'=>$perm_arr, 'allowattach'=>$perm_arr, 'allowdown'=>$perm_arr,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$foaccess = $pdo->query('SELECT accesson FROM bbs_forum WHERE fid=1')->fetch();
+$farows = (int)$pdo->query('SELECT COUNT(*) FROM bbs_forum_access WHERE fid=1')->fetchColumn();
+$pdo = NULL;
+ck('版块独立权限拒绝标量 allowread', is_array($j) && ($j['code'] ?? '') === '-1'
+	&& (int)($foaccess['accesson'] ?? 0) === 0 && $farows === 0);
+
 // 6.5 后台站点设置落盘与参数归一
 $curconf = include $tmp.'conf/conf.php';
 list($code, $spage) = e2e_req('GET', $base.'/admin/index.php?setting-base.htm');

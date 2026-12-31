@@ -439,6 +439,13 @@ flowchart LR
 - 修复：缓存缺失时按 `create_date >= 今日零点` 从数据库重建三个今日计数；`cron_1_last_date` 初始化为当前时间、`cron_2_last_date` 初始化为今日零点，避免误触发每日重置；
 - 回归：e2e 新增「清理缓存后 runtime 今日统计与数据库一致」；原有「清空持久缓存」「清空编译产物」「首页自愈」断言仍通过；15 个套件全绿，约 37.7 秒；
 - 性能：重建只在缓存缺失时发生（安装首屏、后台清缓存），正常请求仍直接读缓存。
+### 6.13 后台批量保存把标量字段当空数组清空名称（已修复）
+
+`param('name', array(''))` 在字段以标量形式提交时会返回空数组，随后 `array_value(..., '')` 回落为空串：一次畸形的批量保存就能把版块名或用户组名清空。开启版块独立权限时，标量 `allowread` 同理会被当成“全部未勾选”，把整块授权写成 0。
+
+- 复现：`POST forum-list` 携带 `fid[1]=1` 与标量 `name=SCALAR-NAME` → 返回成功且版块名变空；用户组批量保存同样；`forum-update` 开启 accesson 且 `allowread` 为标量 → 写入全 0 授权；
+- 修复：读取前校验 `isset($_REQUEST[$field]) && !is_array($_REQUEST[$field])` 即返回 `data_malformation`；覆盖版块 `fid/name/rank/icon`、用户组 `_gid/name/creditsfrom/creditsto`、开启独立权限时的 `allowread/allowthread/allowpost/allowattach/allowdown`；
+- 回归：e2e 新增 5 项断言，修复前「标量 name」两项失败（名称被清空），修复后全部拒绝且名称、授权行保持不变；15 个套件全绿，约 33.2 秒。
 
 ## 7. 术语表
 

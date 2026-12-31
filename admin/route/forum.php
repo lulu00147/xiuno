@@ -28,6 +28,11 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {
 		
+ 		// 批量字段必须是数组：标量会被参数层转成空数组，导致版块名称/排名被静默清空
+ 		foreach(array('fid', 'name', 'rank', 'icon') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_array($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 		
 		$fidarr = param('fid', array(0));
 		$namearr = param('name', array(''));
 		$rankarr = param('rank', array(0));
@@ -149,6 +154,12 @@ if(empty($action) || $action == 'list') {
 		$modnames = param('modnames', '');
 		$accesson = param('accesson', 0) ? 1 : 0;
 		$moduids = user_names_to_ids($modnames);
+ 		// 独立权限的每个权限字段都必须是数组；标量会被当成空数组而把授权全部清零
+ 		if($accesson) {
+ 			foreach(array('allowread', 'allowthread', 'allowpost', 'allowattach', 'allowdown') as $pk) {
+ 				isset($_REQUEST[$pk]) && !is_array($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 			}
+ 		}
 		
 		// hook admin_forum_update_post_start.php
 		

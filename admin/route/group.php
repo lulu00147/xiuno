@@ -27,6 +27,11 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {
 		
+ 		// 批量字段必须是数组：标量会被参数层转成空数组，导致组名与积分区间被静默清空
+ 		foreach(array('_gid', 'name', 'creditsfrom', 'creditsto') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_array($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 		
 		$gidarr = param('_gid', array());
 		$namearr = param('name', array(''));
 		$creditsfromarr = param('creditsfrom', array(0));
