@@ -224,6 +224,19 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_
 $j = json_decode($body, TRUE);
 ck('登录错误密码被拒绝', is_array($j) && ($j['code'] ?? '') === 'password');
 $GLOBALS['cookie_file'] = $login_ok_save;
+// 畸形/超长 Cookie：必须有安全降级，不产生 5xx 或 PHP 警告
+$badsid_jar = $tmp.'cookies_bad_sid.txt';
+$badtok_jar = $tmp.'cookies_bad_token.txt';
+$jar_save = $GLOBALS['cookie_file'];
+file_put_contents($badsid_jar, "127.0.0.1\tFALSE\t/\tFALSE\t0\tbbs_sid\t".str_repeat('g', 100)."\n");
+file_put_contents($badtok_jar, "127.0.0.1\tFALSE\t/\tFALSE\t0\tbbs_token\t".str_repeat('!', 2000)."\n");
+$GLOBALS['cookie_file'] = $badsid_jar;
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+ck('畸形 bbs_sid 降级为访客', $code === 200 && !str_contains($body, 'Warning') && !str_contains($body, 'Fatal error'));
+$GLOBALS['cookie_file'] = $badtok_jar;
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+ck('畸形 bbs_token 降级为访客', $code === 200 && !str_contains($body, 'Warning') && !str_contains($body, 'Fatal error'));
+$GLOBALS['cookie_file'] = $jar_save;
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $sess = $pdo->query('SELECT * FROM bbs_session WHERE uid=2 ORDER BY last_date DESC LIMIT 1')->fetch();
 ck('登录后会话记录 uid=2', !empty($sess));
@@ -1776,6 +1789,28 @@ ck('版主关闭拒绝数组 close', is_array($j) && is_array($jm) && is_array($
 	&& ($jm['code'] ?? '') === '-1' && ($jd['code'] ?? '') === '-1'
 	&& (int)($t1after2['closed'] ?? -1) === (int)($t1state['closed'] ?? -1)
 	&& (int)($t1after2['top'] ?? -1) === (int)($t1state['top'] ?? -1));
+// 6.17 写路由非 POST 方法矩阵：不得 5xx、不得写入
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pcv_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$pdo = NULL;
+$m_bad = array();
+foreach(array('PUT', 'DELETE', 'OPTIONS') as $fm) {
+	list($code, $body) = e2e_req($fm, $base.'/index.php?post-create-1.htm', array('_token'=>$itoken, 'message'=>'method-'.$fm, 'doctype'=>0), TRUE);
+	($code >= 500 || $code === 0 || str_contains($body, 'Warning') || str_contains($body, 'Fatal error'))
+		AND $m_bad[] = 'post-create '.$fm.' -> '.$code;
+	list($code, $body) = e2e_req($fm, $base.'/admin/index.php?setting-base.htm', array('_token'=>$stoken, 'sitename'=>'METHOD-WRITE'), TRUE);
+	($code >= 500 || $code === 0 || str_contains($body, 'Warning') || str_contains($body, 'Fatal error'))
+		AND $m_bad[] = 'setting '.$fm.' -> '.$code;
+}
+list($code, $body) = e2e_req('DELETE', $base.'/admin/index.php?user-delete.htm&uid=2', array('_token'=>$itoken), TRUE);
+($code >= 500 || $code === 0) AND $m_bad[] = 'user-delete DELETE -> '.$code;
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pcv_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$u1still = $pdo->query('SELECT uid FROM bbs_user WHERE uid=2')->fetch();
+$pdo = NULL;
+$mconf = include $tmp.'conf/conf.php';
+ck('写路由非 POST 方法不产生写入或 5xx', !$m_bad && $pcv_after === $pcv_before
+	&& !empty($u1still) && ($mconf['sitename'] ?? '') !== 'METHOD-WRITE');
 
 // 6.5.1 站点语言切换：英文模式下页面不得出现缺失的 lang[...] 键
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
