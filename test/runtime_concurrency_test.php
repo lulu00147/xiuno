@@ -86,6 +86,50 @@ ck('并发建主题计数一致', is_array($rt2) && (int)$rt2['threads'] === $db
 	&& (int)$rt2['todaythreads'] === $db_today_threads2
 	&& (int)$forum2['threads'] === $db_threads2 && (int)$forum2['todaythreads'] === $db_today_threads2
 	&& (int)$urow2['threads'] === $db_threads2);
+// 第三轮：4 进程各注册 5 个用户，校验 runtime/用户表计数
+$procs = array();
+for($w = 0; $w < 4; $w++) {
+	$cmd = array_merge($phpcmd, array(__DIR__.'/runtime_concurrency_worker.php', $root, $dbfile, '0', '5', 'user'));
+	$p = proc_open($cmd, array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
+	$procs[] = array($p, $pipes);
+}
+$ucodes = array();
+foreach($procs as $item) {
+	list($p, $pipes) = $item;
+	fclose($pipes[0]);
+	stream_get_contents($pipes[1]); fclose($pipes[1]);
+	stream_get_contents($pipes[2]); fclose($pipes[2]);
+	$ucodes[] = proc_close($p);
+}
+$rt3 = cache_get('runtime');
+$db_users3 = user_count();
+$db_todayusers3 = user_count(array('create_date'=>array('>='=>strtotime('today', $time))));
+ck('并发注册进程全部正常退出', count(array_filter($ucodes, function($c) { return $c === 0; })) === 4);
+ck('并发注册计数一致', is_array($rt3) && (int)$rt3['users'] === $db_users3 && (int)$rt3['todayusers'] === $db_todayusers3);
+// 第四轮：4 进程同时注册同名用户，唯一索引只允许一个成功，失败请求不得增加计数
+$users_before = user_count();
+$todayusers_before = user_count(array('create_date'=>array('>='=>strtotime('today', $time))));
+$procs = array();
+for($w = 0; $w < 4; $w++) {
+	$cmd = array_merge($phpcmd, array(__DIR__.'/runtime_concurrency_worker.php', $root, $dbfile, '0', '1', 'dup'));
+	$p = proc_open($cmd, array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
+	$procs[] = array($p, $pipes);
+}
+$dok = 0;
+foreach($procs as $item) {
+	list($p, $pipes) = $item;
+	fclose($pipes[0]);
+	$out = trim(stream_get_contents($pipes[1])); fclose($pipes[1]);
+	stream_get_contents($pipes[2]); fclose($pipes[2]);
+	$j = json_decode($out, TRUE);
+	is_array($j) && !empty($j['ok']) AND $dok++;
+	proc_close($p);
+}
+$dupcount = user_count(array('username'=>'dupuser'));
+$rt4 = cache_get('runtime');
+ck('并发同名注册仅成功一次', $dok === 1 && $dupcount === 1);
+ck('失败注册不增加 runtime 计数', is_array($rt4) && (int)$rt4['users'] === $users_before + 1
+	&& (int)$rt4['todayusers'] === $todayusers_before + 1 && (int)$rt4['users'] === user_count());
 
 $db->close();
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));

@@ -25,6 +25,14 @@ if($mode === 'thread') {
 		$pid_t = 0;
 		thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'CT-'.getmypid().'-'.$i, 'message'=>'ct'.$i, 'time'=>$time, 'longip'=>0, 'doctype'=>0), $pid_t);
 	}
+} elseif($mode === 'user') {
+	for($i = 0; $i < $n; $i++) {
+		user_create(array('gid'=>101, 'email'=>'u'.getmypid().'_'.$i.'@example.com', 'username'=>'wu'.getmypid().'_'.$i, 'password'=>'x', 'create_date'=>$time));
+	}
+} elseif($mode === 'dup') {
+	$r = user_create(array('gid'=>101, 'email'=>'dup@example.com', 'username'=>'dupuser', 'password'=>'x', 'create_date'=>$time));
+	echo json_encode(array('ok'=>is_int($r) && $r > 0)), PHP_EOL;
+	exit;
 } else {
 	for($i = 0; $i < $n; $i++) {
 		post_create(array('tid'=>$tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'c'.$i, 'doctype'=>0), 1);
