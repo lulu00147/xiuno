@@ -43,6 +43,8 @@ if($action === 'read') {
 	if($suffix !== '') {
 		foreach($plugins as $_dir=>$_plugin) {
 			if($_dir !== $dir && plugin_dir_suffix($_dir) === $suffix) {
+				// 不能自动卸载新插件的依赖：否则安装完成后依赖立即缺失，插件无法工作
+				if(!empty($plugins[$dir]['dependencies'][$_dir])) continue;
 				plugin_unstall($_dir) === FALSE AND message(-1, lang('write_to_file_failed'));
 				// 自动卸载与手动卸载保持一致：执行旧插件的卸载脚本，清理其数据/文件
 				$ufile = plugin_script_file($_dir, 'unstall');

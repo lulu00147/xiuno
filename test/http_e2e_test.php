@@ -679,6 +679,38 @@ ck('同后缀冲突自动卸载旧插件并执行卸载脚本', is_array($j) && 
 	&& empty($aconf['installed']) && !empty($bconf['installed']) && is_file($palpha.'/unstalled.txt'));
 e2e_rmdir($palpha);
 e2e_rmdir($pbeta);
+// 插件依赖矩阵：缺依赖拒绝安装、被依赖拒绝卸载、解除后可卸载
+$pbase = $tmp.'plugin/base_test';
+$pdep = $tmp.'plugin/dep_test';
+is_dir($pbase) || mkdir($pbase, 0777, TRUE);
+is_dir($pdep) || mkdir($pdep, 0777, TRUE);
+file_put_contents($pbase.'/conf.json', json_encode(array('name'=>'Base', 'uid'=>1, 'username'=>'admin', 'brief'=>'b',
+	'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0), JSON_UNESCAPED_UNICODE));
+file_put_contents($pdep.'/conf.json', json_encode(array('name'=>'Dep', 'uid'=>1, 'username'=>'admin', 'brief'=>'d',
+	'version'=>'1.0', 'bbs_version'=>'4.0', 'installed'=>0, 'enable'=>0, 'dependencies'=>array('base_test'=>'1.0')), JSON_UNESCAPED_UNICODE));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-dep_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$dconf0 = xn_json_decode((string)file_get_contents($pdep.'/conf.json'));
+ck('缺依赖插件安装被拒绝', is_array($j) && ($j['code'] ?? '') === '-1' && empty($dconf0['installed']));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-base_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('安装被依赖的基础插件', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-install-dep_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$dconf1 = xn_json_decode((string)file_get_contents($pdep.'/conf.json'));
+ck('依赖满足后安装成功', is_array($j) && ($j['code'] ?? '') === '0' && !empty($dconf1['installed']));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-base_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+$bconf1 = xn_json_decode((string)file_get_contents($pbase.'/conf.json'));
+ck('被其他插件依赖时拒绝卸载', is_array($j) && ($j['code'] ?? '') === '-1' && !empty($bconf1['installed']));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-dep_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('解除依赖后卸载依赖插件', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?plugin-unstall-base_test.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('依赖解除后可卸载基础插件', is_array($j) && ($j['code'] ?? '') === '0');
+e2e_rmdir($pbase);
+e2e_rmdir($pdep);
 // 6.4 回帖编辑/引用/删除与关闭主题限制
 $admin_cookie = $GLOBALS['cookie_file'];
 list($code, $body) = e2e_req('POST', $base.'/index.php?mod-close.htm', array('_token'=>$itoken, 'close'=>'0', 'tidarr'=>array(1)), TRUE);
