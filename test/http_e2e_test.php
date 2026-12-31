@@ -1012,6 +1012,21 @@ list($code, $j) = $e2e_upload('../../evil.gif', $e2e_b64);
 $u3 = (string)($j['message']['url'] ?? '');
 ck('附件上传拒绝路径穿越', $code === 200 && ($j['code'] ?? '') === '0' && str_ends_with($u3, '.gif')
 	&& !str_contains($u3, '..') && is_file($tmp.'upload/tmp/'.basename($u3)));
+list($code, $j) = $e2e_upload('evil.PHP', $e2e_b64);
+$u4 = (string)($j['message']['url'] ?? '');
+$a4 = (string)($j['message']['aid'] ?? '');
+ck('附件上传大写扩展名同样隔离', $code === 200 && ($j['code'] ?? '') === '0' && str_ends_with($u4, '._php')
+	&& is_file($tmp.'upload/tmp/'.basename($u4)));
+list($code, $j) = $e2e_upload("evil.\0png", $e2e_b64);
+$u5 = (string)($j['message']['url'] ?? '');
+$a5 = (string)($j['message']['aid'] ?? '');
+ck('附件上传 NUL 扩展名被安全化', $code === 200 && ($j['code'] ?? '') === '0'
+	&& !str_contains($u5, "\0") && !str_contains($u5, '..')
+	&& str_starts_with((string)pathinfo($u5, PATHINFO_EXTENSION), '_')
+	&& is_file($tmp.'upload/tmp/'.basename($u5)));
+foreach(array($a4, $a5) as $taid) {
+	$taid !== '' AND e2e_req('POST', $base.'/index.php?attach-delete-'.$taid.'.htm', array('_token'=>$e2e_token), TRUE);
+}
 list($code, $j) = $e2e_upload('empty.jpg', '');
 ck('附件上传空数据被拒绝', $code === 200 && is_array($j) && ($j['code'] ?? '') === '-1');
 list($code, $body) = e2e_req('GET', $base.'/index.php?attach-create.htm', NULL, TRUE);
@@ -1201,6 +1216,15 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $avrow = $pdo->query('SELECT avatar FROM bbs_user WHERE uid=1')->fetch();
 $pdo = NULL;
 ck('头像时间戳写入用户表', is_array($avrow) && (int)($avrow['avatar'] ?? 0) > 0);
+$im1k = imagecreatetruecolor(1000, 1);
+imagefill($im1k, 0, 0, imagecolorallocate($im1k, 0, 200, 0));
+ob_start(); imagepng($im1k); $png1k = (string)ob_get_clean(); imagedestroy($im1k);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>'data:image/png;base64,'.base64_encode($png1k)), TRUE);
+$j = json_decode($body, TRUE);
+clearstatcache(TRUE);
+$av1kinfo = is_file($avpath) ? getimagesize($avpath) : FALSE;
+ck('头像 1000 像素边界可用', $code === 200 && ($j['code'] ?? '') === '0' && is_array($av1kinfo)
+	&& $av1kinfo[0] === 1000 && $av1kinfo[1] === 1);
 // 重复上传头像：同路径覆盖写必须成功，文件内容更新
 $avhash1 = hash_file('sha256', $avpath);
 $im2 = imagecreatetruecolor(4, 4);
@@ -1282,6 +1306,32 @@ $pdo = NULL;
 ck('新版权块与主题已建立', is_array($j) && ($j['code'] ?? '') === '0' && $bfid === 2 && is_array($bthread));
 clearstatcache(TRUE);
 ck('批量创建版块图标落盘', $bficon > 0 && is_file($iconpath));
+$ihash1 = hash_file('sha256', $iconpath);
+$im2000 = imagecreatetruecolor(2000, 1);
+imagefill($im2000, 0, 0, imagecolorallocate($im2000, 10, 20, 30));
+ob_start(); imagepng($im2000); $i2000 = (string)ob_get_clean(); imagedestroy($im2000);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken, 'fid'=>array(1=>1, 2=>2),
+	'name'=>array(1=>(string)($f1row['name'] ?? ''), 2=>'bulk-forum'),
+	'rank'=>array(1=>(int)($f1row['rank'] ?? 0), 2=>0),
+	'icon'=>array(1=>'', 2=>'data:image/png;base64,'.base64_encode($i2000)),
+), TRUE);
+$j = json_decode($body, TRUE);
+clearstatcache(TRUE);
+$ihash2 = hash_file('sha256', $iconpath);
+ck('版块图标 2000 像素边界可用', is_array($j) && ($j['code'] ?? '') === '0' && $ihash2 !== $ihash1 && is_file($iconpath));
+$im2001 = imagecreatetruecolor(2001, 1);
+imagefill($im2001, 0, 0, imagecolorallocate($im2001, 40, 50, 60));
+ob_start(); imagepng($im2001); $i2001 = (string)ob_get_clean(); imagedestroy($im2001);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
+	'_token'=>$itoken, 'fid'=>array(1=>1, 2=>2),
+	'name'=>array(1=>(string)($f1row['name'] ?? ''), 2=>'bulk-forum'),
+	'rank'=>array(1=>(int)($f1row['rank'] ?? 0), 2=>0),
+	'icon'=>array(1=>'', 2=>'data:image/png;base64,'.base64_encode($i2001)),
+), TRUE);
+clearstatcache(TRUE);
+$ihash3 = hash_file('sha256', $iconpath);
+ck('版块图标 2001 像素被忽略', is_array($j) && ($j['code'] ?? '') === '0' && $ihash3 === $ihash2);
 // 这次请求只提交版块 1（省略版块 2），同时改版块 1 名称：应在任何写入前被拒绝
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
 	'_token'=>$itoken,
