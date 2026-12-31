@@ -851,8 +851,11 @@ list($code, $j) = $e2e_upload('pic.png', $e2e_b64, 1);
 $uimg = (string)($j['message']['url'] ?? '');
 list($code, $j) = $e2e_upload('doc.bin', $e2e_b64, 0);
 $ufile = (string)($j['message']['url'] ?? '');
+list($code, $j) = $e2e_upload('<img src="x" onerror="alert(1)">.txt', $e2e_b64, 0);
+$uxss = (string)($j['message']['url'] ?? '');
+ck('带 HTML 标签的附件文件名仍按扩展名落盘', str_ends_with($uxss, '.txt') && is_file($tmp.'upload/tmp/'.basename($uxss)));
 list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array(
-	'_token'=>$e2e_token, 'fid'=>1, 'subject'=>'attach-e2e', 'message'=>'attach-e2e body '.$uimg.' '.$ufile, 'doctype'=>0,
+ 	'_token'=>$e2e_token, 'fid'=>1, 'subject'=>'attach-e2e', 'message'=>'attach-e2e body '.$uimg.' '.$ufile.' '.$uxss, 'doctype'=>0,
 ), TRUE);
 $j = json_decode($body, TRUE);
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
@@ -861,8 +864,8 @@ $thread2 = $pdo->query('SELECT * FROM bbs_thread WHERE tid='.$tid2)->fetch();
 $attach2 = $pdo->query('SELECT * FROM bbs_attach WHERE pid='.(int)($thread2['firstpid'] ?? 0))->fetchAll();
 $pdo = NULL;
 ck('带附件发主题成功', $code === 200 && is_array($j) && ($j['code'] ?? '') === '0' && !empty($thread2) && str_contains((string)$thread2['subject'], 'attach-e2e'));
-ck('附件关联后计数一致', count($attach2) === 2 && (int)$thread2['images'] === 1 && (int)$thread2['files'] === 1);
-$okfiles = count($attach2) === 2;
+ ck('附件关联后计数一致', count($attach2) === 3 && (int)$thread2['images'] === 1 && (int)$thread2['files'] === 2);
+ $okfiles = count($attach2) === 3;
 foreach($attach2 as $a) {
 	$okfiles = $okfiles && is_file($tmp.'upload/attach/'.$a['filename']);
 }
@@ -877,6 +880,7 @@ ck('正文临时地址被改写为正式地址', !empty($msgrow) && str_contains
 	&& !str_contains((string)$msgrow['message'], 'upload/tmp/'));
 list($code, $page) = e2e_req('GET', $base.'/index.php?thread-'.$tid2.'.htm');
 ck('主题页展示关联附件', $code === 200 && str_contains($page, 'upload/attach/'));
+ck('附件原始文件名在主题页被转义', str_contains($page, '&lt;img src=&quot;x&quot;') && !str_contains($page, '<img src="x"'));
 $aidfile = 0;
 $afile = '';
 foreach($attach2 as $a) {
@@ -946,9 +950,9 @@ $pdo = NULL;
 clearstatcache(TRUE);
 ck('删除已存附件行与磁盘文件同步', is_array($j) && ($j['code'] ?? '') === '0' && $left_attach === 0
 	&& $afile !== '' && !is_file($tmp.'upload/attach/'.$afile));
-ck('删除附件后主题/首帖计数同步', is_array($t2row) && is_array($p2row)
-	&& (int)$t2row['files'] === 0 && (int)$t2row['images'] === 1
-	&& (int)$p2row['files'] === 0 && (int)$p2row['images'] === 1);
+ ck('删除附件后主题/首帖计数同步', is_array($t2row) && is_array($p2row)
+ 	&& (int)$t2row['files'] === 1 && (int)$t2row['images'] === 1
+ 	&& (int)$p2row['files'] === 1 && (int)$p2row['images'] === 1);
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array('_token'=>$itoken,
 	'name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000, 'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>1), TRUE);
 $j = json_decode($body, TRUE);
