@@ -294,6 +294,34 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array
 ), TRUE);
 $j = json_decode($body, TRUE);
 ck('回帖成功返回楼层 HTML', is_array($j) && ($j['code'] ?? '') === '0' && str_contains((string)($j['message'] ?? ''), 'reply-body'));
+// 标题/正文边界：128 字可用、129 字拒绝；空正文与非法 doctype 拒绝且不落库
+$subj128 = str_repeat('A', 128);
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$token2, 'fid'=>1, 'subject'=>$subj128, 'message'=>'len-ok', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$ltid = (int)$pdo->query('SELECT MAX(tid) FROM bbs_thread')->fetchColumn();
+$lfirst = (int)$pdo->query('SELECT firstpid FROM bbs_thread WHERE tid='.$ltid)->fetchColumn();
+$pdo = NULL;
+ck('128 字标题可发主题', is_array($j) && ($j['code'] ?? '') === '0' && $ltid > 0);
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.$lfirst.'.htm', array('_token'=>$token2), TRUE);
+$j = json_decode($body, TRUE);
+ck('清理边界标题主题', is_array($j) && ($j['code'] ?? '') === '0');
+$subj129 = str_repeat('B', 129);
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$token2, 'fid'=>1, 'subject'=>$subj129, 'message'=>'too-long', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+ck('129 字标题被拒绝', is_array($j) && ($j['code'] ?? '') === 'subject');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$postcnt_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$token2, 'message'=>'', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+list($code, $body2) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$token2, 'message'=>'x', 'doctype'=>2), TRUE);
+$jm = json_decode($body2, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$postcnt_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$pdo = NULL;
+ck('空正文与非法 doctype 被拒绝且不落库', is_array($j) && ($j['code'] ?? '') === 'message'
+	&& is_array($jm) && ($jm['code'] ?? '') === '-1' && $postcnt_after === $postcnt_before);
 
 // 5. 后台：退出后以管理员登录，校验二次密码登录与版块编辑输出转义
 list($code, $body) = e2e_req('GET', $base.'/index.php?user-logout.htm', null, TRUE);
@@ -1093,6 +1121,16 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $avrow = $pdo->query('SELECT avatar FROM bbs_user WHERE uid=1')->fetch();
 $pdo = NULL;
 ck('头像时间戳写入用户表', is_array($avrow) && (int)($avrow['avatar'] ?? 0) > 0);
+// 重复上传头像：同路径覆盖写必须成功，文件内容更新
+$avhash1 = hash_file('sha256', $avpath);
+$im2 = imagecreatetruecolor(4, 4);
+imagefill($im2, 0, 0, imagecolorallocate($im2, 0, 0, 255));
+ob_start(); imagepng($im2); $png2 = (string)ob_get_clean(); imagedestroy($im2);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>'data:image/png;base64,'.base64_encode($png2)), TRUE);
+$j = json_decode($body, TRUE);
+clearstatcache(TRUE);
+$avhash2 = is_file($avpath) ? hash_file('sha256', $avpath) : '';
+ck('头像重复上传覆盖写成功', $code === 200 && ($j['code'] ?? '') === '0' && $avhash2 !== '' && $avhash2 !== $avhash1);
 list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>base64_encode('not-an-image')), TRUE);
 $j = json_decode($body, TRUE);
 ck('头像非图片数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
