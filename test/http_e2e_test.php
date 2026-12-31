@@ -609,6 +609,23 @@ ck('CLI resetpw 在 runlevel=3 下可执行', $rc === 0 && str_contains($out, 'R
 $pdo = NULL;
 list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/save_remote_image.php', '1'));
 ck('CLI save_remote_image 可执行', $rc === 0 && str_contains($out, '已处理 1 篇帖子'));
+// CLI png2jpg：PNG 转 JPEG 写回原文件名，并保留 .backup_png 原图
+$gpng = $tmp.'upload/png2jpg-test.png';
+$gim = imagecreatetruecolor(4, 4);
+imagealphablending($gim, FALSE);
+imagesavealpha($gim, TRUE);
+imagefill($gim, 0, 0, imagecolorallocatealpha($gim, 255, 0, 0, 64));
+ob_start(); imagepng($gim); $gorig = (string)ob_get_clean(); imagedestroy($gim);
+file_put_contents($gpng, $gorig);
+clearstatcache(TRUE);
+list($rc, $out, $err) = e2e_cli($phpcmd, array($tmp.'tool/png2jpg.php'));
+clearstatcache(TRUE);
+$ginfo = is_file($gpng) ? getimagesize($gpng) : FALSE;
+$gbackup = is_file($gpng.'.backup_png') ? file_get_contents($gpng.'.backup_png') : '';
+ck('CLI png2jpg 转换并保留备份', $rc === 0 && str_contains($out, '已转换') && is_array($ginfo)
+	&& $ginfo[2] === IMAGETYPE_JPEG && $gbackup === $gorig);
+is_file($gpng) AND unlink($gpng);
+is_file($gpng.'.backup_png') AND unlink($gpng.'.backup_png');
 
 // 8. 插件写操作拒绝 GET 请求
 list($code, $body) = e2e_req('GET', $base.'/admin/index.php?plugin-enable-nonexistent.htm', null, TRUE);
