@@ -514,6 +514,25 @@ $j = json_decode($body, TRUE);
 $dsess = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
 ck('待删除用户已建立登录会话', is_array($j) && ($j['code'] ?? '') === '0' && $dsess > 0);
 $GLOBALS['cookie_file'] = $admin_save;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-update-'.$cuid.'.htm', array(
+	'_token'=>$etoken, 'email'=>'crud2@example.com', 'username'=>'cruduser2', 'password'=>'ThirdPass!2026', '_gid'=>101,
+), TRUE);
+$j = json_decode($body, TRUE);
+$dsess_reset = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
+$hash3 = (string)$pdo->query('SELECT password FROM bbs_user WHERE uid='.$cuid)->fetchColumn();
+ck('管理员改密后该用户会话全部失效', is_array($j) && ($j['code'] ?? '') === '0' && $dsess_reset === 0
+	&& password_verify('ThirdPass!2026', $hash3));
+$GLOBALS['cookie_file'] = $delcookie;
+list($code, $dlp2) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$dltok2 = test_csrf_token($dlp2);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$dltok2, 'email'=>'crud2@example.com', 'password'=>'NewPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('改密后旧密码不能登录', is_array($j) && ($j['code'] ?? '') === 'password');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$dltok2, 'email'=>'crud2@example.com', 'password'=>'ThirdPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+$dsess_new = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid='.$cuid)->fetchColumn();
+ck('改密后新密码可登录并建立会话', is_array($j) && ($j['code'] ?? '') === '0' && $dsess_new > 0);
+$GLOBALS['cookie_file'] = $admin_save;
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?user-delete.htm', array('_token'=>$utoken, 'uid'=>1), TRUE);
 $j = json_decode($body, TRUE);
 ck('后台不能删除管理员', is_array($j) && ($j['code'] ?? '') === '-1');
