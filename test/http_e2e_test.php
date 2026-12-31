@@ -859,6 +859,29 @@ $gone = $pdo->query('SELECT tid FROM bbs_thread WHERE tid='.$btid)->fetch();
 $qleft2 = (int)$pdo->query('SELECT COUNT(*) FROM bbs_queue')->fetchColumn();
 $pdo = NULL;
 ck('批量删除生效并清空队列', is_array($j) && ($j['code'] ?? '') === '0' && empty($gone) && $qleft2 === 0);
+// 后台扫描的有效日期区间与 UID/用户名过滤
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$itoken, 'fid'=>1, 'subject'=>'scan-date-target', 'message'=>'scan body', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$stid = (int)$pdo->query("SELECT tid FROM bbs_thread WHERE subject='scan-date-target'")->fetchColumn();
+$sfirst = (int)$pdo->query('SELECT firstpid FROM bbs_thread WHERE tid='.$stid)->fetchColumn();
+$pdo = NULL;
+ck('扫描过滤测试主题创建', is_array($j) && ($j['code'] ?? '') === '0' && $stid > 0);
+list($code, $tp2) = e2e_req('GET', $base.'/admin/index.php?thread-list.htm');
+ck('扫描前初始化队列', $code === 200 && $tp2 !== '');
+$today = date('Y-m-d');
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'admin', 'create_date_start'=>$today, 'create_date_end'=>$today, 'userip'=>'', 'keyword'=>'', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+$scanned = is_array($j['message'] ?? NULL) ? array_map('intval', $j['message']) : array();
+ck('扫描按今天日期区间命中', is_array($j) && ($j['code'] ?? '') === '0' && in_array($stid, $scanned, TRUE));
+$tomorrow = date('Y-m-d', strtotime('+1 day'));
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?thread-scan.htm', array('_token'=>$itoken, 'fid'=>1, 'uid'=>'', 'create_date_start'=>$tomorrow, 'create_date_end'=>'', 'userip'=>'', 'keyword'=>'', 'page'=>1), TRUE);
+$j = json_decode($body, TRUE);
+$future = is_array($j['message'] ?? NULL) ? array_map('intval', $j['message']) : array();
+ck('扫描未来起始日期不命中', is_array($j) && ($j['code'] ?? '') === '0' && !in_array($stid, $future, TRUE));
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.$sfirst.'.htm', array('_token'=>$itoken), TRUE);
+$j = json_decode($body, TRUE);
+ck('扫描过滤测试主题清理', is_array($j) && ($j['code'] ?? '') === '0');
 foreach(array(
 	'user-list-username-user1.htm' => 'user1',
 	'user-list-uid-2.htm' => 'user1',
@@ -1188,6 +1211,30 @@ $j = json_decode($body, TRUE);
 clearstatcache(TRUE);
 $avhash2 = is_file($avpath) ? hash_file('sha256', $avpath) : '';
 ck('头像重复上传覆盖写成功', $code === 200 && ($j['code'] ?? '') === '0' && $avhash2 !== '' && $avhash2 !== $avhash1);
+// 用户主页/我的主题的真实内容：创建主题后各列表可见，删除后清理
+$profile_cookie = $tmp.'cookies_dl.txt';
+$admin_before_profile = $GLOBALS['cookie_file'];
+$GLOBALS['cookie_file'] = $profile_cookie;
+list($code, $ptp) = e2e_req('GET', $base.'/index.php?thread-create.htm');
+$ptoken = test_csrf_token($ptp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array('_token'=>$ptoken, 'fid'=>1, 'subject'=>'profile-thread', 'message'=>'profile body', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$ptid = (int)$pdo->query("SELECT tid FROM bbs_thread WHERE subject='profile-thread'")->fetchColumn();
+$pfirst = (int)$pdo->query('SELECT firstpid FROM bbs_thread WHERE tid='.$ptid)->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('GET', $base.'/index.php?user-2.htm');
+list($code, $ut) = e2e_req('GET', $base.'/index.php?user-thread-2.htm');
+list($code, $myt) = e2e_req('GET', $base.'/index.php?my-thread.htm');
+ck('用户主题列表显示真实主题', is_array($j) && ($j['code'] ?? '') === '0' && $ptid > 0
+	&& str_contains($ut, 'profile-thread') && str_contains($myt, 'profile-thread'));
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-delete-'.$pfirst.'.htm', array('_token'=>$ptoken), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pgone = $pdo->query('SELECT tid FROM bbs_thread WHERE tid='.$ptid)->fetch();
+$pdo = NULL;
+ck('清理用户页测试主题', is_array($j) && ($j['code'] ?? '') === '0' && empty($pgone));
+$GLOBALS['cookie_file'] = $admin_before_profile;
 list($code, $body) = e2e_req('POST', $base.'/index.php?my-avatar.htm', array('_token'=>$avtoken, 'data'=>base64_encode('not-an-image')), TRUE);
 $j = json_decode($body, TRUE);
 ck('头像非图片数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
