@@ -1288,6 +1288,66 @@ ck('关闭独立权限后会员恢复访问', is_array($j) && ($j['code'] ?? '')
 	&& str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
 $GLOBALS['cookie_file'] = $admin_cookie2;
 
+// 6.11.2 用户组级权限矩阵：逐项关闭后会员请求被拒
+$grp_base = array('name'=>'会员', 'creditsfrom'=>0, 'creditsto'=>10000000,
+	'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>1);
+$member_cookie = $tmp.'cookies_dl.txt';
+$admin_now = $GLOBALS['cookie_file'];
+// allowread=0
+$gargs = $grp_base; $gargs['allowread'] = 0; $gargs['_token'] = $itoken;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+$j = json_decode($body, TRUE);
+$GLOBALS['cookie_file'] = $member_cookie;
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+ck('关闭 allowread 后会员不能读主题', is_array($j) && ($j['code'] ?? '') === '0' && $code === 200
+	&& (str_contains($body, '权限不足') || str_contains($body, 'insufficient')));
+$GLOBALS['cookie_file'] = $admin_now;
+$gargs = $grp_base; $gargs['allowread'] = 1; $gargs['_token'] = $itoken;
+e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+// allowpost=0
+$gargs = $grp_base; $gargs['allowpost'] = 0; $gargs['_token'] = $itoken;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+$j = json_decode($body, TRUE);
+$GLOBALS['cookie_file'] = $member_cookie;
+list($code, $tpage3) = e2e_req('GET', $base.'/index.php?thread-1.htm');
+$mtok3 = test_csrf_token($tpage3);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pc_before = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/index.php?post-create-1.htm', array('_token'=>$mtok3, 'message'=>'deny-reply', 'doctype'=>0), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pc_after = (int)$pdo->query('SELECT COUNT(*) FROM bbs_post')->fetchColumn();
+$pdo = NULL;
+ck('关闭 allowpost 后会员不能回帖', is_array($j) && ($j['code'] ?? '') === '-1' && $pc_after === $pc_before);
+$GLOBALS['cookie_file'] = $admin_now;
+$gargs = $grp_base; $gargs['allowpost'] = 1; $gargs['_token'] = $itoken;
+e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+// allowthread=0
+$gargs = $grp_base; $gargs['allowthread'] = 0; $gargs['_token'] = $itoken;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+$j = json_decode($body, TRUE);
+$GLOBALS['cookie_file'] = $member_cookie;
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread-create.htm');
+ck('关闭 allowthread 后会员不能发主题', is_array($j) && ($j['code'] ?? '') === '0' && $code === 200
+	&& (str_contains($body, '权限不足') || str_contains($body, 'insufficient')));
+$GLOBALS['cookie_file'] = $admin_now;
+$gargs = $grp_base; $gargs['allowthread'] = 1; $gargs['_token'] = $itoken;
+e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+// allowattach=0
+$gargs = $grp_base; $gargs['allowattach'] = 0; $gargs['_token'] = $itoken;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+$j = json_decode($body, TRUE);
+$GLOBALS['cookie_file'] = $member_cookie;
+list($code, $tpage4) = e2e_req('GET', $base.'/index.php?thread-create.htm');
+$mtok4 = test_csrf_token($tpage4);
+list($code, $body) = e2e_req('POST', $base.'/index.php?attach-create.htm', array('_token'=>$mtok4, 'name'=>'deny.png', 'data'=>'data:image/png;base64,'.base64_encode(str_repeat('x', 64)), 'is_image'=>1), TRUE);
+$j = json_decode($body, TRUE);
+ck('关闭 allowattach 后会员不能上传附件', is_array($j) && ($j['code'] ?? '') === '-1');
+$GLOBALS['cookie_file'] = $admin_now;
+$gargs = $grp_base; $gargs['_token'] = $itoken;
+e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', $gargs, TRUE);
+
 // 6.11.1 仅携带 bbs_token 的自动登录：会话行删除后仍能凭 token 恢复登录
 $tokjar = $tmp.'cookies_token.txt';
 $GLOBALS['cookie_file'] = $tokjar;
