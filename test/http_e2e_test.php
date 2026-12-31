@@ -208,6 +208,22 @@ ck('缺少 CSRF 的登录被拒绝', is_array($j) && ($j['code'] ?? '') === '-1'
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'user1@example.com', 'password' => 'UserPass!2026', '_token' => $token), TRUE);
 $j = json_decode($body, TRUE);
 ck('带头部/表单 CSRF 登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+// 登录失败分支使用独立访客会话，避免影响已登录测试
+$loginfail_cookie = $tmp.'cookies_loginfail.txt';
+$login_ok_save = $GLOBALS['cookie_file'];
+$GLOBALS['cookie_file'] = $loginfail_cookie;
+list($code, $lfpage) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$lftok = test_csrf_token($lfpage);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$lftok, 'email'=>'', 'password'=>'x'), TRUE);
+$j = json_decode($body, TRUE);
+ck('登录空邮箱被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$lftok, 'email'=>'none@example.com', 'password'=>'UserPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('登录不存在用户被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$lftok, 'email'=>'user1@example.com', 'password'=>'WrongPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('登录错误密码被拒绝', is_array($j) && ($j['code'] ?? '') === 'password');
+$GLOBALS['cookie_file'] = $login_ok_save;
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $sess = $pdo->query('SELECT * FROM bbs_session WHERE uid=2 ORDER BY last_date DESC LIMIT 1')->fetch();
 ck('登录后会话记录 uid=2', !empty($sess));
@@ -258,6 +274,15 @@ ck('注册含空格用户名被拒绝', is_array($j) && ($j['code'] ?? '') === '
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'regx@example.com', 'username'=>'regx', 'password'=>'123'), TRUE);
 $j = json_decode($body, TRUE);
 ck('注册密码过短被拒绝', is_array($j) && ($j['code'] ?? '') === 'password');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'longname@example.com', 'username'=>str_repeat('u', 17), 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册超长用户名被拒绝', is_array($j) && ($j['code'] ?? '') === 'username');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>str_repeat('a', 30).'@example.com', 'username'=>'longmail', 'password'=>'RegPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册超长邮箱被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'longpass@example.com', 'username'=>'longpass', 'password'=>str_repeat('x', 65)), TRUE);
+$j = json_decode($body, TRUE);
+ck('注册超长密码被拒绝', is_array($j) && ($j['code'] ?? '') === 'password');
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-create.htm', array('_token'=>$rtok2, 'email'=>'user1@example.com', 'username'=>'regy', 'password'=>'RegPass!2026'), TRUE);
 $j = json_decode($body, TRUE);
 ck('注册重复邮箱被拒绝', is_array($j) && ($j['code'] ?? '') === 'email');
