@@ -34,6 +34,11 @@ if($action == 'base') {
 		
 	} elseif($method == 'POST') {
 		
+ 		// 设置项必须是标量：数组形式会被参数层转成默认值（runlevel 变 0 导致停站、名称变空）
+ 		foreach(array('sitename', 'sitebrief', 'runlevel', 'user_create_on', 'url_rewrite_on', 'cdn_on', 'pagesize', 'postlist_pagesize', 'lang') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_scalar($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 		
 		$sitebrief = param('sitebrief', '');
 		$sitename = param('sitename', '');
 		$runlevel = intval(param('runlevel', 0));

@@ -446,6 +446,13 @@ flowchart LR
 - 复现：`POST forum-list` 携带 `fid[1]=1` 与标量 `name=SCALAR-NAME` → 返回成功且版块名变空；用户组批量保存同样；`forum-update` 开启 accesson 且 `allowread` 为标量 → 写入全 0 授权；
 - 修复：读取前校验 `isset($_REQUEST[$field]) && !is_array($_REQUEST[$field])` 即返回 `data_malformation`；覆盖版块 `fid/name/rank/icon`、用户组 `_gid/name/creditsfrom/creditsto`、开启独立权限时的 `allowread/allowthread/allowpost/allowattach/allowdown`；
 - 回归：e2e 新增 5 项断言，修复前「标量 name」两项失败（名称被清空），修复后全部拒绝且名称、授权行保持不变；15 个套件全绿，约 33.2 秒。
+### 6.14 设置项以数组提交会把站点置为停站（已修复）
+
+`param('runlevel', 0)` 收到数组时按默认值返回 0，而 0 是合法运行级别（停站），于是畸形提交可以通过白名单并写入 `conf.php`：首页立即变成维护提示，站名、分页大小等也会被清空或归零。
+
+- 复现：`POST setting-base` 携带 `runlevel[]=5` 与 `sitename[]=原站名` → 返回成功，conf 的 runlevel 变 0、sitename 变空，首页进入 maintenance；
+- 修复：设置项（sitename/sitebrief/runlevel/user_create_on/url_rewrite_on/cdn_on/pagesize/postlist_pagesize/lang）提交为非标量时直接拒绝；版块编辑（name/rank/brief/announcement/modnames/accesson）与用户组编辑（name/creditsfrom/creditsto/各权限）同样校验；
+- 回归：e2e 新增设置数组、版块编辑数组 name、用户组编辑数组 name 三项，修复前设置项断言失败，修复后全部拒绝且配置不变、站点不停站；15 个套件全绿，约 35.8 秒。
 
 ## 7. 术语表
 

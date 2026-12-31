@@ -145,8 +145,13 @@ if(empty($action) || $action == 'list') {
 		
 		include plugin_include(ADMIN_PATH."view/htm/forum_update.htm");
 	
-	} elseif($method == 'POST') {	
+	} elseif($method == 'POST') {
 		
+ 		// 单版块编辑字段必须是标量；数组形式会把名称清空、排名归零
+ 		foreach(array('name', 'rank', 'brief', 'announcement', 'modnames', 'accesson') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_scalar($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 		
 		$name = param('name', '');
 		$rank = intval(param('rank', 0));
 		$brief = param('brief', '');

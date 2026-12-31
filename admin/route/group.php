@@ -112,6 +112,11 @@ if(empty($action) || $action == 'list') {
 	
 	} elseif($method == 'POST') {	
 		
+ 		// 用户组编辑字段必须是标量；数组形式会把组名清空、权限归零
+ 		foreach(array('name', 'creditsfrom', 'creditsto', 'allowread', 'allowthread', 'allowpost', 'allowattach', 'allowdown', 'allowtop', 'allowupdate', 'allowdelete', 'allowmove', 'allowbanuser', 'allowdeleteuser', 'allowviewip') as $pk) {
+ 			isset($_REQUEST[$pk]) && !is_scalar($_REQUEST[$pk]) AND message(-1, lang('data_malformation'));
+ 		}
+ 		
 		$name = param('name', '');
 		$creditsfrom = intval(param('creditsfrom', 0));
 		$creditsto = intval(param('creditsto', 0));

@@ -1254,6 +1254,41 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', 
 $j = json_decode($body, TRUE);
 $restored = include $tmp.'conf/conf.php';
 ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
+// 6.5.0 设置项必须是标量：数组形式提交不得把 runlevel 变 0（停站）或清空站名
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
+	'_token'=>$stoken, 'sitename'=>array($curconf['sitename']), 'sitebrief'=>$curconf['sitebrief'],
+	'runlevel'=>array(5), 'user_create_on'=>1, 'lang'=>$curconf['lang'], 'url_rewrite_on'=>0, 'cdn_on'=>0,
+	'pagesize'=>20, 'postlist_pagesize'=>20,
+), TRUE);
+$j = json_decode($body, TRUE);
+e2e_conf_touch($tmp.'conf/conf.php');
+$guardedconf = include $tmp.'conf/conf.php';
+list($code, $homebody) = e2e_req('GET', $base.'/index.php');
+ck('设置项数组提交被拒绝且站点不停站', is_array($j) && ($j['code'] ?? '') === '-1'
+	&& (int)$guardedconf['runlevel'] === (int)$curconf['runlevel']
+	&& (string)$guardedconf['sitename'] === (string)$curconf['sitename']
+	&& $code === 200 && !str_contains($homebody, 'maintenance'));
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$fname3 = (string)$pdo->query('SELECT name FROM bbs_forum WHERE fid=1')->fetchColumn();
+$gname3 = (string)$pdo->query('SELECT name FROM bbs_group WHERE gid=101')->fetchColumn();
+$pdo = NULL;
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-update-1.htm', array(
+	'_token'=>$itoken, 'name'=>array('X'), 'rank'=>0, 'brief'=>'b', 'announcement'=>'', 'modnames'=>'', 'accesson'=>0,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$fname4 = (string)$pdo->query('SELECT name FROM bbs_forum WHERE fid=1')->fetchColumn();
+$pdo = NULL;
+ck('版块编辑拒绝数组 name', is_array($j) && ($j['code'] ?? '') === '-1' && $fname4 === $fname3);
+list($code, $body) = e2e_req('POST', $base.'/admin/index.php?group-update-101.htm', array(
+	'_token'=>$itoken, 'name'=>array('X'), 'creditsfrom'=>0, 'creditsto'=>10000000,
+	'allowread'=>1, 'allowthread'=>1, 'allowpost'=>1, 'allowattach'=>1, 'allowdown'=>1,
+), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$gname4 = (string)$pdo->query('SELECT name FROM bbs_group WHERE gid=101')->fetchColumn();
+$pdo = NULL;
+ck('用户组编辑拒绝数组 name', is_array($j) && ($j['code'] ?? '') === '-1' && $gname4 === $gname3);
 
 // 6.5.1 站点语言切换：英文模式下页面不得出现缺失的 lang[...] 键
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', array(
