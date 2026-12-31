@@ -1027,12 +1027,17 @@ ck('空头像数据被拒绝', $code === 200 && ($j['code'] ?? '') === '-1');
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $f1row = $pdo->query('SELECT name, rank FROM bbs_forum WHERE fid=1')->fetch();
 $pdo = NULL;
+$fim = imagecreatetruecolor(2, 2);
+imagesetpixel($fim, 0, 0, imagecolorallocate($fim, 0, 128, 255));
+ob_start(); imagepng($fim); $fraw = (string)ob_get_clean(); imagedestroy($fim);
+$ficon64 = 'data:image/png;base64,'.base64_encode($fraw);
+$iconpath = $tmp.'upload/forum/2.png';
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
 	'_token'=>$itoken,
 	'fid'=>array(1=>1, 2=>2),
 	'name'=>array(1=>(string)($f1row['name'] ?? ''), 2=>'bulk-forum'),
 	'rank'=>array(1=>(int)($f1row['rank'] ?? 0), 2=>0),
-	'icon'=>array(1=>'', 2=>''),
+ 	'icon'=>array(1=>'', 2=>$ficon64),
 ), TRUE);
 $j = json_decode($body, TRUE);
 ck('后台批量创建版块', is_array($j) && ($j['code'] ?? '') === '0');
@@ -1044,9 +1049,12 @@ list($code, $body) = e2e_req('POST', $base.'/index.php?thread-create.htm', array
 $j = json_decode($body, TRUE);
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $bfid = (int)$pdo->query("SELECT fid FROM bbs_forum WHERE name='bulk-forum'")->fetchColumn();
+$bficon = (int)$pdo->query('SELECT icon FROM bbs_forum WHERE fid=2')->fetchColumn();
 $bthread = $pdo->query("SELECT tid, firstpid FROM bbs_thread WHERE fid=2 AND subject='bulk-thread'")->fetch();
 $pdo = NULL;
 ck('新版权块与主题已建立', is_array($j) && ($j['code'] ?? '') === '0' && $bfid === 2 && is_array($bthread));
+clearstatcache(TRUE);
+ck('批量创建版块图标落盘', $bficon > 0 && is_file($iconpath));
 // 这次请求只提交版块 1（省略版块 2），同时改版块 1 名称：应在任何写入前被拒绝
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-list.htm', array(
 	'_token'=>$itoken,
@@ -1080,7 +1088,9 @@ $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMOD
 $f2gone = $pdo->query('SELECT fid FROM bbs_forum WHERE fid=2')->fetch();
 $t2gone = $pdo->query("SELECT tid FROM bbs_thread WHERE subject='bulk-thread'")->fetch();
 $pdo = NULL;
-ck('清空主题后批量删除版块生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($f2gone) && empty($t2gone));
+clearstatcache(TRUE);
+ck('清空主题后批量删除版块生效', is_array($j) && ($j['code'] ?? '') === '0' && empty($f2gone) && empty($t2gone)
+ 	&& !is_file($iconpath));
 list($code, $body) = e2e_req('POST', $base.'/admin/index.php?forum-delete-1.htm', array('_token'=>$itoken), TRUE);
 $j = json_decode($body, TRUE);
 ck('系统保留版块不可删除', is_array($j) && ($j['code'] ?? '') === '-1');
