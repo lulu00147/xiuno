@@ -69,7 +69,7 @@ if(empty($action)) {
 
 		// hook user_login_post_start.php
 
-		$email = param('email', '');			// 邮箱或者手机号 / email or mobile
+		$email = param('email', '');			// 登录账号：邮箱或用户名（mobile 字段存在，但当前登录不支持手机号）
 		$password = param('password', '');
 		empty($email) AND message('email', lang('email_is_empty'));
 		if(is_email($email, $err)) {
