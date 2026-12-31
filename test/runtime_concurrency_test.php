@@ -61,6 +61,31 @@ ck('并发回帖后 lastpid/lastuid/last_date 与最新回帖一致', is_array($
 	&& (int)$thread['lastpid'] === (int)$last['pid']
 	&& (int)$thread['lastuid'] === (int)$last['uid']
 	&& (int)$thread['last_date'] === (int)$last['create_date']);
+// 第二轮：4 进程各创建 5 个主题，校验 runtime/版块/用户/今日主题计数
+$procs = array();
+for($w = 0; $w < 4; $w++) {
+	$cmd = array_merge($phpcmd, array(__DIR__.'/runtime_concurrency_worker.php', $root, $dbfile, '0', '5', 'thread'));
+	$p = proc_open($cmd, array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w')), $pipes);
+	$procs[] = array($p, $pipes);
+}
+$tcodes = array();
+foreach($procs as $item) {
+	list($p, $pipes) = $item;
+	fclose($pipes[0]);
+	stream_get_contents($pipes[1]); fclose($pipes[1]);
+	stream_get_contents($pipes[2]); fclose($pipes[2]);
+	$tcodes[] = proc_close($p);
+}
+$rt2 = cache_get('runtime');
+$db_threads2 = thread_count();
+$db_today_threads2 = thread_count(array('create_date'=>array('>='=>strtotime('today', $time))));
+$forum2 = db_find_one('forum', array('fid'=>1));
+$urow2 = db_find_one('user', array('uid'=>1));
+ck('并发建主题进程全部正常退出', count(array_filter($tcodes, function($c) { return $c === 0; })) === 4);
+ck('并发建主题计数一致', is_array($rt2) && (int)$rt2['threads'] === $db_threads2
+	&& (int)$rt2['todaythreads'] === $db_today_threads2
+	&& (int)$forum2['threads'] === $db_threads2 && (int)$forum2['todaythreads'] === $db_today_threads2
+	&& (int)$urow2['threads'] === $db_threads2);
 
 $db->close();
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));

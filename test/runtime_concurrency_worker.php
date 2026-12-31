@@ -5,6 +5,7 @@ $root = rtrim($argv[1], '/\\.').DIRECTORY_SEPARATOR;
 $dbfile = (string)$argv[2];
 $tid = (int)$argv[3];
 $n = (int)$argv[4];
+$mode = (string)($argv[5] ?? 'post');
 include $root.'test/bootstrap.php';
 $root = rtrim($root, '/\\.').DIRECTORY_SEPARATOR;
 $conf = array(
@@ -19,8 +20,15 @@ foreach(array('misc','form','check','group','forum','forum_access','user','threa
 $GLOBALS['runtime'] = runtime_init();
 $GLOBALS['grouplist'] = group_find(); $GLOBALS['forumlist'] = forum_find();
 $time = $GLOBALS['time'];
-for($i = 0; $i < $n; $i++) {
-	post_create(array('tid'=>$tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'c'.$i, 'doctype'=>0), 1);
+if($mode === 'thread') {
+	for($i = 0; $i < $n; $i++) {
+		$pid_t = 0;
+		thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'CT-'.getmypid().'-'.$i, 'message'=>'ct'.$i, 'time'=>$time, 'longip'=>0, 'doctype'=>0), $pid_t);
+	}
+} else {
+	for($i = 0; $i < $n; $i++) {
+		post_create(array('tid'=>$tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'c'.$i, 'doctype'=>0), 1);
+	}
 }
 runtime_save();
 echo json_encode(array('posts'=>runtime_get('posts'), 'todayposts'=>runtime_get('todayposts'))), PHP_EOL;

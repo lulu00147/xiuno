@@ -245,7 +245,7 @@ flowchart LR
 | 分页模糊测试 | `fuzz_db_test.php` | 真实 SQLite 上主题/回帖游标与数字页码契约：不重不漏、连续切片、前后翻页往返、反向深页、楼层号 |
 | 模型写路径模糊测试 | `fuzz_model_test.php` | 随机发主题/回帖/编辑/移动/删除后，校验 forum/thread/user/runtime 计数与 lastpid/last_date 一致 |
 | 会话并发测试 | `session_concurrency_test.php` | 4 个进程对同一会话交替 CAS 写入：写入不丢失、版本号与成功数一致、data 与 useragent 不撕裂 |
-| runtime 并发测试 | `runtime_concurrency_test.php` | 4 个进程同时回帖：runtime 计数必须与数据库、版块/主题计数一致，防止整段 JSON 覆盖写丢增量 |
+| runtime 并发测试 | `runtime_concurrency_test.php` | 4 个进程同时回帖/建主题：runtime 计数必须与数据库、版块/用户/今日计数一致，防止整段 JSON 覆盖写丢增量 |
  | 队列并发测试 | `queue_concurrency_test.php` | 8 个进程同时弹出同一队列：每个值只能被弹出一次，弹出总数等于入队数且队列最终为空 |
 | HTTP 端到端测试 | `http_e2e_test.php` | 临时站点副本 + 内置服务器：安装与重装保护、插件启停/脚本执行/启用时清缓存、runlevel 0–4 矩阵、语言切换、登录、发帖、附件全链路（含 HEAD 语义）与已存附件删除、用户主页/我的主页/头像上传/关键词高亮/版块独立权限、后台 CRUD/用户组批量迁移/批量队列/搜索、版主、CLI、游标分页、畸形请求 fuzz、长会话 WAL 资源断言 |
 
