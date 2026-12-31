@@ -1388,6 +1388,23 @@ list($code, $body) = e2e_req('POST', $base.'/admin/index.php?setting-base.htm', 
 $j = json_decode($body, TRUE);
 $restored = include $tmp.'conf/conf.php';
 ck('后台设置恢复默认', is_array($j) && ($j['code'] ?? '') === '0' && (int)$restored['pagesize'] === 20 && (int)$restored['postlist_pagesize'] === 20);
+// 6.5.1 伪静态模式 2 的真实 HTTP 请求：?route/param 经规范化后正确路由
+$rewconf = include $tmp.'conf/conf.php';
+$confsrc2 = preg_replace("/'url_rewrite_on'\s*=>\s*\d+/", "'url_rewrite_on' => 2", file_get_contents($tmp.'conf/conf.php'), 1);
+file_put_contents($tmp.'conf/conf.php', $confsrc2);
+e2e_conf_touch($tmp.'conf/conf.php');
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread/1');
+ck('模式 2 主题页路由', $code === 200 && str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?thread/1&page=2');
+ck('模式 2 主题第二页路由', $code === 200 && !str_contains($body, 'post_not_exists'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?forum/1');
+ck('模式 2 版块页路由', $code === 200 && str_contains($body, 'A&amp;B &quot;quote&quot; &lt;x&gt;'));
+list($code, $body) = e2e_req('GET', $base.'/index.php?user/2');
+ck('模式 2 用户页路由', $code === 200 && str_contains($body, 'user1'));
+$confsrc2 = preg_replace("/'url_rewrite_on'\s*=>\s*2/", "'url_rewrite_on' => ".(int)($rewconf['url_rewrite_on'] ?? 0), file_get_contents($tmp.'conf/conf.php'), 1);
+file_put_contents($tmp.'conf/conf.php', $confsrc2);
+e2e_conf_touch($tmp.'conf/conf.php');
+
 // 6.5.2 站名/简介特殊字符：conf 仍为合法 PHP，前台输出转义
 $special_name = "A'B \"C\" <x>";
 $special_brief = "line1\nline2 <script>alert(1)</script>";
