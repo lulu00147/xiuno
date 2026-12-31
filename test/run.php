@@ -60,6 +60,7 @@ $tests = array(
 	'compat_test.php'    => '官方写法收敛测试',
 	'sqlite_test.php'    => 'SQLite 集成测试',
 	'branch_test.php'    => '分支覆盖测试',
+ 	'function_coverage_test.php' => '函数级覆盖测试',
 	'security_test.php'  => '安全与边界测试',
 	'fuzz_test.php'      => '模糊测试',
 	'fuzz_db_test.php'   => '分页模糊测试',
