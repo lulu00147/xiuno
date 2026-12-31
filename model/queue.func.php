@@ -32,12 +32,6 @@ function queue_pop($queueid) {
 	return $row ? $row['v'] : FALSE;
 }
 
-// 删除某个值
-function queue_delete($queueid, $v) {
-	$r = db_delete('queue', array('queueid'=>$queueid, 'v'=>$v));
-	return $r;
-}
-
 // 销毁某个队列
 function queue_destroy($queueid) {
 	$r = db_delete('queue', array('queueid'=>$queueid));
