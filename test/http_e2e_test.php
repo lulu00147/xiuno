@@ -1157,6 +1157,39 @@ ck('关闭独立权限后会员恢复访问', is_array($j) && ($j['code'] ?? '')
 	&& str_contains($body, '&lt;b&gt;XSS?&lt;/b&gt;'));
 $GLOBALS['cookie_file'] = $admin_cookie2;
 
+// 6.12 用户自助改密：校验旧密码、当前会话保留、其他会话立即失效
+$admin_cookie3 = $GLOBALS['cookie_file'];
+$pwa = $tmp.'cookies_pw_a.txt';
+$GLOBALS['cookie_file'] = $pwa;
+list($code, $lp) = e2e_req('GET', $base.'/index.php?user-login.htm');
+$ltok = test_csrf_token($lp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('_token'=>$ltok, 'email'=>'user1@example.com', 'password'=>'ResetPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('改密前用户在新会话登录成功', is_array($j) && ($j['code'] ?? '') === '0');
+list($code, $mp) = e2e_req('GET', $base.'/index.php?my-password.htm');
+$mtok = test_csrf_token($mp);
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-password.htm', array('_token'=>$mtok, 'password_old'=>'WrongPass!2026', 'password_new'=>'NewPass!2026', 'password_new_repeat'=>'NewPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+ck('改密拒绝错误旧密码', is_array($j) && ($j['code'] ?? '') === 'password_old');
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-password.htm', array('_token'=>$mtok, 'password_old'=>'ResetPass!2026', 'password_new'=>'NewPass!2026', 'password_new_repeat'=>'NewPass!2027'), TRUE);
+$j = json_decode($body, TRUE);
+ck('改密拒绝两次新密码不一致', is_array($j) && ($j['code'] ?? '') === '-1');
+list($code, $body) = e2e_req('POST', $base.'/index.php?my-password.htm', array('_token'=>$mtok, 'password_old'=>'ResetPass!2026', 'password_new'=>'NewPass!2026', 'password_new_repeat'=>'NewPass!2026'), TRUE);
+$j = json_decode($body, TRUE);
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pwrow = $pdo->query("SELECT password FROM bbs_user WHERE username='user1'")->fetch();
+$pdo = NULL;
+ck('改密成功且新散列落库', is_array($j) && ($j['code'] ?? '') === '0' && password_verify('NewPass!2026', (string)($pwrow['password'] ?? '')));
+list($code, $body) = e2e_req('GET', $base.'/index.php?my.htm');
+ck('改密后当前会话保持登录', $code === 200 && str_contains($body, 'user1@example.com'));
+$GLOBALS['cookie_file'] = $tmp.'cookies_dl.txt';
+list($code, $body) = e2e_req('GET', $base.'/index.php?my.htm');
+$pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
+$pw_sess = (int)$pdo->query('SELECT COUNT(*) FROM bbs_session WHERE uid=2')->fetchColumn();
+$pdo = NULL;
+ck('改密后其他会话立即失效', !str_contains($body, 'user1@example.com') && $pw_sess === 1);
+$GLOBALS['cookie_file'] = $admin_cookie3;
+
 // 6.13 后台用户组批量保存/删除：组内用户迁移到 101，系统组不可删
 $pdo = new PDO('sqlite:'.$dbfile, '', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 $groups = $pdo->query('SELECT gid, name, creditsfrom, creditsto FROM bbs_group ORDER BY gid')->fetchAll();
