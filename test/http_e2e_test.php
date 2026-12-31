@@ -312,6 +312,32 @@ ck('游客不显示引用/回复入口', $code === 200 && str_contains($body, 'r
 $confsrc = preg_replace("/'runlevel'\s*=>\s*4/", "'runlevel' => 3", $confsrc, 1);
 file_put_contents($conffile, $confsrc);
 e2e_conf_touch($conffile);
+// runlevel 0/1/2 的真实 HTTP 行为：停站、仅管理员、会员只读；登录页始终可用
+$confsrc = preg_replace("/'runlevel'\s*=>\s*3/", "'runlevel' => 0", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+$hcode = $code;
+list($code, $login0) = e2e_req('GET', $base.'/index.php?user-login.htm');
+ ck('runlevel=0 停站且登录页可用', $hcode === 200 && str_contains($body, 'maintenance') && $code === 200
+	&& str_contains($login0, 'name="password"') && strlen(test_csrf_token($login0)) === 64);
+$confsrc = preg_replace("/'runlevel'\s*=>\s*0/", "'runlevel' => 1", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+$hcode = $code;
+list($code, $login1) = e2e_req('GET', $base.'/index.php?user-login.htm');
+ ck('runlevel=1 仅管理员可读写', $hcode === 200 && str_contains($body, '管理员可读写') && $code === 200 && str_contains($login1, 'name="password"'));
+$confsrc = preg_replace("/'runlevel'\s*=>\s*1/", "'runlevel' => 2", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
+list($code, $body) = e2e_req('GET', $base.'/index.php');
+$hcode = $code;
+list($code, $login2) = e2e_req('GET', $base.'/index.php?user-login.htm');
+ ck('runlevel=2 游客只读被拒且登录页可用', $hcode === 200 && str_contains($body, '会员只读') && $code === 200 && str_contains($login2, 'name="password"'));
+$confsrc = preg_replace("/'runlevel'\s*=>\s*2/", "'runlevel' => 3", $confsrc, 1);
+file_put_contents($conffile, $confsrc);
+e2e_conf_touch($conffile);
 list($code, $loginhtml) = e2e_req('GET', $base.'/index.php?user-login.htm');
 $token = test_csrf_token($loginhtml);
 list($code, $body) = e2e_req('POST', $base.'/index.php?user-login.htm', array('email' => 'admin@example.com', 'password' => 'Passw0rd!2026', '_token' => $token), TRUE);
