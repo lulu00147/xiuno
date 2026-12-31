@@ -517,6 +517,24 @@ $runtime = array('users' => 1, 'posts' => 1, 'threads' => 1, 'todayusers' => 0, 
 $g_runtime_saved = $runtime;
 cron_run(1);
 ck('cron_run 强制执行并写入上次执行时间', (int)runtime_get('cron_1_last_date') > 0 && (int)runtime_get('cron_2_last_date') > 0);
+// 每日归零后同请求内新建主题/回帖：今日计数必须从 0 正确增长
+$runtime['todayposts'] = 5; $runtime['todaythreads'] = 5; $runtime['todayusers'] = 5;
+$runtime['cron_2_last_date'] = $time - 86401;
+$g_runtime_saved = $runtime; $g_runtime_ops = array();
+forum__update(1, array('todayposts'=>5, 'todaythreads'=>5));
+cron_run();
+ck('每日任务把今日统计归零', (int)runtime_get('todayposts') === 0 && (int)runtime_get('todaythreads') === 0
+	&& (int)forum__read(1)['todayposts'] === 0 && (int)forum__read(1)['todaythreads'] === 0);
+$cron_pid = 0;
+$cron_tid = thread_create(array('fid'=>1, 'uid'=>1, 'subject'=>'cron-thread', 'message'=>'cron', 'time'=>$time, 'longip'=>0, 'doctype'=>0), $cron_pid);
+post_create(array('tid'=>$cron_tid, 'uid'=>1, 'isfirst'=>0, 'create_date'=>$time, 'userip'=>0, 'message'=>'cron-reply', 'doctype'=>0), 1);
+runtime_save();
+$cron_rt = cache_get('runtime');
+$cron_forum = forum__read(1);
+ck('归零后新主题/回帖今日计数正确', is_array($cron_rt) && $cron_tid > 0
+	&& (int)$cron_rt['todayposts'] === 1 && (int)$cron_rt['todaythreads'] === 1
+	&& (int)$cron_forum['todayposts'] === 1 && (int)$cron_forum['todaythreads'] === 1);
+thread_delete($cron_tid);
 
 // 用户、用户组与版块分支
 $u_new = user_create(array('gid' => 101, 'email' => 'branch@example.com', 'username' => 'branchuser', 'password' => user_password_hash('Pass!123')));
